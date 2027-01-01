@@ -10,6 +10,7 @@
 
 #include "input/controls.h"
 #include "video/truce.h"
+#include "video/village.h"
 #include "world/world_map.h"
 #include "world/world_people.h"
 
@@ -164,6 +165,16 @@ static void make_cottage(void)
 /* The model camera and the ground share the same eye and reciprocal depth.
    The ground alone compensates for the perspective already in its artwork. */
 static const float lens = 1.0f / 0.0012f;
+/* Woodland runs follow the 1000 AD shoreline and stop at paths,
+   houses, the fair and the mountain pass. Keep the spacing irregular. */
+static const struct {
+    int x, y, trees;
+} woods[] = {{352, 141, 3},  {403, 158, 3}, {414, 170, 7}, {334, 173, 2}, {337, 188, 9},  {434, 189, 4},
+             {320, 201, 8},  {450, 205, 4}, {312, 212, 9}, {448, 220, 4}, {303, 223, 10}, {441, 231, 3},
+             {251, 240, 10}, {276, 251, 7}, {298, 262, 4}, {303, 273, 3}, {177, 177, 4},  {176, 191, 6},
+             {181, 204, 7},  {199, 218, 6}, {212, 231, 5}, {191, 245, 6}, {173, 261, 8},  {184, 274, 5},
+             {287, 314, 3},  {281, 324, 4}, {299, 331, 1}, {195, 332, 4}, {206, 345, 3},  {213, 356, 2}};
+
 static void buildings(nshvc_material material)
 {
     if (!cottage.id) return;
@@ -179,6 +190,17 @@ static void buildings(nshvc_material material)
     nshvc_draw_mesh(layers[LAYER_2], cottage, &camera, green, COUNT(green), &material);
     material.inputs[7] = 2;
     nshvc_draw_mesh(layers[LAYER_2], cottage, &camera, blue, COUNT(blue), &material);
+    nshvc_instance trees[COUNT(woods) * 10];
+    unsigned count = 0;
+    for (unsigned i = 0; i < COUNT(woods); i++) {
+        for (int j = 0; j < woods[i].trees && count < COUNT(trees); j++) {
+            int k = (i * 17 + j * 23) % 31;
+            int x = woods[i].x + 10 * j + k % 4, y = woods[i].y + k % 6;
+            if (abs(x - focus_x) > view.margin + 185 || abs(y - focus_y) > 191) continue;
+            trees[count++] = (nshvc_instance){x, y, 1, .28f + .0035f * k};
+        }
+    }
+    village_forest(layers[LAYER_2], &camera, material, trees, count);
 }
 
 /* Sink the old painted roofs under the mesh and keep each foundation's

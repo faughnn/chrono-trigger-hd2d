@@ -51,10 +51,21 @@ python3 native/ct/tests/truce.py "$PWD/build/null/ct"
 
 The replay uses the original English script and default controls. It starts a new game twice, meets Marle, returns her pendant, visits the lower square, stops at the candy stand, runs the Telepod experiment and follows her through the Gate. It compares map and story changes by update number, checks graphics switches and compares the two stereo mixes byte for byte. It uses temporary save directories. These are offline mixer tests. Check output through the speakers separately.
 
+## Check the models without cartridges
+
+With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes.
+
+```sh
+cc -std=c11 -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c -lm -o build/check-models
+build/check-models
+```
+
 ## Rendering
 
-- The camera projects the world grid and the party's feet through the same lens. The engine draws a shared cottage mesh with two roof colours at 15 sites. The live world tiles supply the coastline, moving palette and relief elsewhere.
-- The house and fair use a perspective grid with shaped roofs, terraces, awnings and furniture. The window light follows the curtains. The fair adds swaying pennants, fountain ripples, torchlight and glowing Telepod pads. The two field layers keep separate priority bands, with the original window rows reserved for dialogue.
+- The camera projects the world grid and the party's feet through the same lens. The engine draws a shared cottage mesh with two roof colours at 15 sites. The woods near Truce use smaller tree models. The live world tiles supply the coastline, moving palette and relief elsewhere.
+- Both floors of the house are cutaway scenes with timber frames, stairs, windows and furniture. The light in the bedroom follows the original curtain tiles. The camera looks down more steeply in the house than in the market.
+- The fair has striped tents, stalls, a tiered fountain, stone railings, trees, flower beds and lamps. The bell hangs in a new arch and still uses its original animation. The two squares draw their own shadows and reserve the third layer's window rows for text. The Telepod machines, many paths and other details keep their original art.
+- The actors remain sprites. Changing the view changes how their feet reach the screen. The camera follows the game and has no free rotation. For placement and material definitions see [village.c](native/ct/src/video/village.c) and [village.shade](native/ct/shaders/village.shade).
 - The side areas include Gato's arena, the dance area and the Tent of Horrors. Menus, battles, incompatible screen effects and locations outside this slice use the original renderer. The game continues after the Gate. Movement, event scripts, collision, saves and audio use the upstream systems.
 
 The branch builds with [NativeSHVC 6.44.0](https://github.com/jeff-strutb/nativeshvc/tree/beb4c571e256dd5b59a7cddc3982976b5610b665). The packaged Mac build includes its notice, AGPL-3.0 licence and links to the corresponding source. See [the upstream port](https://github.com/jeff-strutb/chronotrigger) for the rights and licence information for the game and tools.

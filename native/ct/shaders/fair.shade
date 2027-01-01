@@ -31,7 +31,7 @@ float dust(vec2 p, float t) {
 }
 
 vec3 morning(vec3 c, vec2 p, float t, bool upstairs) {
-    vec2 windowAt = upstairs ? vec2(392,56) : vec2(104,24);
+    vec2 windowAt = upstairs ? vec2(391,76) : vec2(103,62);
     vec2 q = p - windowAt;
     float distanceDown = max(0.0,q.y);
     float across = q.x+0.42*distanceDown;
@@ -47,7 +47,7 @@ vec3 morning(vec3 c, vec2 p, float t, bool upstairs) {
     }
     float light = glow + shaft*bars;
     c *= mix(vec3(0.78,0.78,0.96),vec3(1.38,1.20,0.96),min(light,1.0));
-    c += vec3(1.0,0.71,0.32)*(0.18*glow+0.16*shaft*bars+0.82*dust(p,t)*light);
+    c += vec3(1.0,0.74,0.39)*(0.18*glow+0.16*shaft*bars+0.82*dust(p,t)*light);
     if (!upstairs) c += vec3(0.19,0.10,0.035)*pool(p-vec2(200,43),vec2(30,40));
     return c;
 }
@@ -77,27 +77,54 @@ vec3 festival(vec3 c, vec2 p, float scene, float t) {
         c += vec3(0.025,0.28,0.42)*pool(pad,vec2(32,23))*pulse;
         c += vec3(0.20,0.55,0.78)*exp(-abs(ring-17.0))*pulse;
     }
+    float haze=smoothstep(.13,.65,-(p.y-nshvc_input(4)-232.0)/nshvc_input(6));
+    c=mix(c,vec3(.47,.601,.665),haze*.30+.045);
+    if (c.g>c.r*.92 && c.g>c.b*1.4) c*=vec3(.72,.85,.96);
     return c+vec3(0.94,0.76,0.43)*dust(p,t)*sun;
+}
+
+/* New ground beneath the meshes. No art from other games is loaded. */
+vec3 floorColour(int n, vec2 p) {
+    if (n==131) return vec3(.074,.042,.027);
+    if (n==129) {
+        float f=seed(floor(p));
+        vec3 grass=vec3(.224,.318,.142)*(.78+.45*sky(.21*p)+.30*f);
+        grass+=vec3(.82,.67,.40)*smoothstep(.968,.998,f)*sky(p*.082);
+        return grass;
+    }
+    if (n==130) {
+        float x=floor(p.x/6.0);
+        vec2 q=vec2(p.x/6.0,p.y/42.0+seed(vec2(x,2)));
+        float seams=min(smoothstep(0.,.078,fract(q.x)),smoothstep(0.,.011,fract(q.y)));
+        float boards=.79+.23*seed(floor(q))+.17*sky(p*vec2(1.3,.092));
+        return vec3(.559,.364,.245)*boards*(.62+.38*seams);
+    }
+    vec2 at=p/vec2(6.6,4.);
+    at.x+=.5*mod(floor(at.y),2.);
+    vec2 grout=abs(fract(at)-.5);
+    float seam=smoothstep(.32,.54,max(grout.x,grout.y));
+    return vec3(.638,.535,.447)*(.75+.19*seed(floor(at))+.14*sky(p*.53)-.26*seam);
 }
 
 vec4 shade(vec2 uv) {
     vec4 data = nshvc_image(ivec2(uv));
     if (data.a == 0.0 || (data.a > 0.5) != (nshvc_input(0) > 0.5)) return vec4(0.0);
     float scene = nshvc_input(1), t = nshvc_input(2);
-    vec2 delta = uv-vec2(400,nshvc_input(7)*0.5);
+    vec2 delta = uv-vec2(464,nshvc_input(7)*0.5);
     vec2 pos = delta/vec2(nshvc_input(5),nshvc_input(6));
     vec2 p = uv+vec2(nshvc_input(3),nshvc_input(4));
-    vec3 c = pigment(data);
+    int n=int(data.r*255.0+.5);
+    vec3 c = n<128 ? pigment(data) : floorColour(n,p);
     // The matte beyond the walls should meet the black sides of the window.
     if (scene <= 2.0 && all(lessThanEqual(c,vec3(0.102,0.04,0.04)))) return vec4(0.0,0.0,0.0,1.0);
     float blur = smoothstep(0.22,0.64,abs(pos.y-0.035));
-    if (blur > 0.02) {
+    if (blur > 0.02 && n<128) {
         vec3 sum = c*2.0;
         float weight = 2.0;
         for (int i = 0; i < 8; i++) {
             float a = float(i)*2.39996;
             vec4 d = nshvc_image(ivec2(uv+vec2(cos(a),sin(a))*blur*sqrt(float(i+1))));
-            if (d.a > 0.0) { sum += pigment(d); weight++; }
+            if (d.a > 0.0 && d.r<0.5) { sum += pigment(d); weight++; }
         }
         c = mix(c,sum/weight,blur);
     }
@@ -113,6 +140,11 @@ vec4 shade(vec2 uv) {
         c += vec3(0.97,0.50,0.20)*dust(p,t)*spot;
     } else c = festival(c,p,scene,t);
     c += vec3(0.008,0.012,0.029) + vec3(0.085,0.064,0.035)*smoothstep(0.26,0.65,-pos.y);
-    c *= 1.0-0.45*dot(pos,pos);
+    c *= 1.0-0.62*dot(pos,pos);
+    if (scene > 2. && scene != 434.) {
+        c*=1.-.24*smoothstep(.28,.50,pos.y);
+        float soft=smoothstep(.04,.54,-pos.y);
+        c=mix(c,vec3(.50,.6,.654),soft*.12);
+    }
     return vec4(clamp(c,0.0,1.0),1.0);
 }

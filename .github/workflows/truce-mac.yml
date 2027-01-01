@@ -30,10 +30,13 @@ jobs:
           test ! -f build/mac/ct.app/Contents/Resources/game.dat
           test -s build/mac/ct.app/Contents/Resources/shaders/truce.metallib
           test -s build/mac/ct.app/Contents/Resources/shaders/fair.metallib
+          test -s build/mac/ct.app/Contents/Resources/shaders/village.metallib
           lipo build/mac/ct.app/Contents/MacOS/ct -verify_arch arm64 x86_64
           mv build/mac/ct.app "build/mac/Truce.app"
           resources=build/mac/Truce.app/Contents/Resources
           engine=$(find build -maxdepth 1 -name 'nativeshvc-*' -type d | head -1)
+          cc -std=c11 -I"$engine/include" -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c -lm -o build/check-models
+          build/check-models
           cp "$engine/NOTICE" "$resources/NOTICE"
           cp "$engine/LICENSE" "$resources/LICENSE"
           cp LICENSE "$resources/ChronoTrigger-CC0.txt"

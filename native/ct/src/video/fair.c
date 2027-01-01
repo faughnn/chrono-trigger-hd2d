@@ -1,6 +1,6 @@
 /*
  * The opening's field maps. Keep the two sprite priority bands, the game's
- * window rows and the third layer (the light in the house and the clouds).
+ * window rows and the light in the house. The market casts its own shadows.
  * Nothing here is saved. The same picture can be drawn again after run-ahead.
  */
 #include <math.h>
@@ -12,15 +12,21 @@
 #include "system/system.h"
 #include "video/picture_lines.h"
 #include "video/truce.h"
+#include "video/village.h"
 
 enum {
-    HOUSE = 1, BEDROOM = 2, SOUTH = 5, WEST = 6, EAST = 7, TELEPOD = 8, TENT = 434, NORTH = 439,
-    W = 800, H = 336, STEP = 4, COLS = W / STEP + 1, ROWS = H / STEP + 1, BATCH = 8,
+    W = 928,
+    H = 464,
+    STEP = 4,
+    COLS = W / STEP + 1,
+    ROWS = H / STEP + 1,
+    BATCH = 8,
     MASK = FIELD_MAP_CELLS * 8 - 1
 };
 
 typedef struct Stage {
     nshvc_image sheet;
+    nshvc_map letters;
     nshvc_shader shader;
     nshvc_draw_list bands[2];
     u32 ink[W * (H + 1)];
@@ -31,6 +37,8 @@ typedef struct Stage {
 static Stage *stage;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
 static bool showing;
+static float pitch, tilt, zoom;
+static const float lens = 435;
 
 bool fair_place(void)
 {
@@ -45,32 +53,13 @@ bool fair_place(void)
     }
 }
 
-/* Roof folds, stalls, the bell arch and the back walls. Coordinates are in
-   each map's own dots, including the offset of the upstairs room. The canvas
-   peaks and the ridges of the awnings have different cross sections. */
+/* Relief for the remaining painted scenery and animated props. */
 typedef struct Rise {
     int scene, x, y, rx, ry, height;
     bool round;
 } Rise;
 static const Rise rises[] = {
-    { BEDROOM, 376,  64, 80, 40, 16, false }, { BEDROOM, 424, 124, 24, 36, 7, false },
-    { HOUSE,   80,  44, 56, 36, 15, false }, { HOUSE, 184, 60, 48, 36, 12, false },
-    { HOUSE,   80, 132, 28, 32,  8, false }, { HOUSE, 152, 124, 28, 36, 8, false },
-    { SOUTH,  696, 400, 60, 64, 32, true }, { SOUTH, 304, 456, 36, 44, 23, true },
-    { SOUTH,  512, 456, 36, 44, 23, true }, { SOUTH, 240, 552, 36, 48, 24, true },
-    { SOUTH,  384, 516, 32, 40, 16, true },
-    { SOUTH,  128, 404, 40, 32, 13, false }, { SOUTH, 80, 424, 24, 32, 12, false },
-    { SOUTH,  352, 432, 20, 32, 12, false }, { SOUTH, 416, 432, 20, 32, 12, false },
-    { SOUTH,  336, 580, 24, 32, 12, false }, { SOUTH, 432, 580, 24, 32, 12, false },
-    { SOUTH,  480, 560, 40, 32, 14, false },
-    { NORTH,  320, 104, 36, 48, 24, true }, { NORTH, 592, 120, 36, 48, 24, true },
-    { NORTH,  160, 112, 40, 36, 12, false }, { NORTH, 256, 116, 20, 36, 12, false },
-    { NORTH,  128, 212, 20, 44, 12, false }, { NORTH, 192, 228, 20, 44, 12, false },
-    { NORTH,  448,  48, 20, 32, 12, false }, { NORTH, 504, 80, 44, 36, 12, false },
-    { NORTH,  656, 128, 36, 44, 12, false }, { NORTH, 592, 224, 20, 44, 12, false },
-    { NORTH,  392, 124, 36, 28, 17, false },
-    { WEST,   208,  30, 36, 44, 21, true },
-    { EAST,    88, 124, 28, 36,  9, false }, { EAST, 168, 124, 28, 36, 9, false },
+    { SOUTH, 80, 424, 24, 32, 12, false },
     { TENT,    88,  54, 24, 32,  9, true }, { TENT, 168, 54, 24, 32, 9, true },
     { TELEPOD, 66, 49, 28, 32, 16, true }, { TELEPOD, 190, 49, 28, 32, 16, true }
 };
@@ -116,22 +105,30 @@ static void build_stage(void)
    the original dialogue window and must never wrap into the scenery. */
 static u32 dot_at(int x, int y)
 {
-    /* The house shares a map with other interiors. Do not let the
-       extra reach of the lens reveal the adjoining rooms at its edges. */
-    if (place == BEDROOM && (x < 288 || x >= 464 || y < 16 || y >= 224)) return 0;
     if (place == TENT && (y < 0 || y >= 224)) return 0;
-    if (place == HOUSE && (x < 16 || x >= 240 || y < 0 || y >= 224)) return 0;
+
     int at = ((y & MASK) >> 3) * FIELD_MAP_CELLS + ((x & MASK) >> 3);
     const Cell *a = field_maps[0].cells + at, *b = field_maps[1].cells + at;
     if (b->priority > a->priority) {
-        const Cell *swap = a; a = b; b = swap;
+        const Cell *swap = a;
+        a = b;
+        b = swap;
     }
     for (int i = 0; i < 2; i++) {
         const Cell *c = i ? b : a;
         const Tile *tile = field_ground_tiles.tiles + c->tile;
         int col = (x & 7) ^ (c->hflip ? 7 : 0), row = (y & 7) ^ (c->vflip ? 7 : 0);
         unsigned dot = tile->dots[row][col];
-        if (dot) return (c->priority ? 0xff000000u : 0x40000000u) | ((16*c->palette + dot) << 16);
+        if (dot) {
+            /* The mesh is depth-tested with the lower ground. A painted
+               canopy in the upper list would slice straight through it. */
+            bool high = c->priority;
+            if (place == TELEPOD || place == WEST || place == EAST ||
+                (place == NORTH && (y < 328 || x < 100 || x > 690)) ||
+                (place == SOUTH && (y >= 548 || y <= 383 || x < 94 || x > 650)))
+                high = false;
+            return (high ? 0xff000000u : 0x40000000u) | ((16 * c->palette + dot) << 16);
+        }
     }
     return 0;
 }
@@ -155,6 +152,7 @@ static void paint(int left, int right)
         }
         stage->ink[W*H + 128] = 0xff000000u | (light / 140);
     }
+    if (place == HOUSE || place == BEDROOM) return;
     for (int y = 0; y < H; y++) {
         int j = y / STEP;
         for (int x = left; x < right; x += STEP) {
@@ -165,9 +163,9 @@ static void paint(int left, int right)
             for (int d = 1; d <= 5 && i+d < COLS && j >= d; d++) {
                 shade = fmaxf(shade, (stage->z[j-d][i+d] - z - 2*d) / (4 + d));
             }
-            u32 light = (u32)(160 + 32*unit(slope/3) - 36*unit(-slope/3) - 48*unit(shade));
+            u32 light = (u32)(160 + 32 * unit(slope / 3) - 36 * unit(-slope / 3) - 48 * unit(shade));
             for (int k = 0; k < STEP; k++) {
-                stage->ink[y*W + x+k] = dot_at(origin_x + x+k, origin_y + y) | (light << 8);
+                stage->ink[y * W + x + k] = dot_at(origin_x + x + k, origin_y + y) | (light << 8);
             }
         }
     }
@@ -204,12 +202,14 @@ static nshvc_vertex project(float x, float y, float z)
 {
     float dx = x - centre_x, dy = y - centre_y;
     float dz = z - floor_z(centre_y);
-    float depth = 0.39f*dy + 0.92f*dz;
-    float w = 1 - 0.00155f*depth;
-    return (nshvc_vertex){
-        .x = half_w + dx / w, .y = SCREEN_LINES/2 + picture_rows_above() + (0.945f*dy - 0.39f*dz)/w,
-        .z = 0.5f - depth/256, .w = w, .u = x - origin_x, .v = y - origin_y
-    };
+    float depth = tilt * dy + pitch * dz;
+    float w = 1 - depth / lens;
+    return (nshvc_vertex){.x = half_w + zoom * dx / w,
+                          .y = SCREEN_LINES / 2 + picture_rows_above() + zoom * (pitch * dy - tilt * dz) / w,
+                          .z = 0.5f - depth / (900 * w),
+                          .w = w,
+                          .u = x - origin_x,
+                          .v = y - origin_y};
 }
 
 /* A line between two posts. The cable sags in world space. Only the
@@ -248,12 +248,19 @@ static void pennants(int x, int end, int y, float t)
 static void draw(void)
 {
     int width = half_w*2, height = half_h*2;
-    int left = ((W/2 - half_w*11/10 - 8) / STEP) * STEP;
+    bool indoor = place == BEDROOM || place == HOUSE;
+    bool market = place == NORTH || place == SOUTH;
+    pitch = indoor ? .755f : market ? .725f : .90f;
+    tilt = sqrtf(1 - pitch * pitch);
+    zoom = indoor ? 1.18f : market ? 1.09f : 1.04f;
+    int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
         .inputs = { 0, place, t, origin_x, origin_y, width, height, H } };
     build_stage();
     paint(left, W-left);
+    Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
+    village_place(&village);
     shadows();
     nshvc_image_write(stage->sheet, stage->ink);
     for (int band = 0; band < 2; band++) nshvc_draw_list_clear(stage->bands[band], width, height);
@@ -275,6 +282,18 @@ static void draw(void)
         }
         count = 0;
     }
+    /* The model eye matches project(), including the depth of the terrace. */
+    nshvc_view camera = {.eye = {centre_x, centre_y + tilt * lens, floor_z(centre_y) + pitch * lens},
+                         .rot = {1, 0, 0, 0, pitch, -tilt, 0, -tilt, -pitch},
+                         .f = zoom * lens,
+                         .cx = half_w,
+                         .cy = SCREEN_LINES / 2 + picture_rows_above(),
+                         .near = 1,
+                         .depth_a = .5f + lens / 900,
+                         .depth_b = lens * lens / 900,
+                         .depth_max = 1};
+    m.inputs[0] = W / 2;
+    village_draw(stage->bands[LAYER_2], &camera, m);
     if (place == SOUTH) {
         pennants(312, 456, 680, t);
         pennants(156, 268, 502, t);
@@ -299,11 +318,16 @@ void fair_prepare(bool allow, bool trace)
         !field_maps[0].cells || !field_maps[1].cells) return;
     half_w = SCREEN_WIDTH/2 + view.margin;
     half_h = SCREEN_LINES/2 + view.margin_rows;
-    if (half_w*11/10 + 12 > W/2 || half_h > 132) return;
+    if (half_w*13/10 + 12 > W/2 || half_h > 132 || !village_ready()) return;
     if (!stage) {
         stage = calloc(1, sizeof *stage);
         if (!stage) return;
         stage->shader = nshvc_shader_load("fair");
+        stage->letters = nshvc_map_create(FIELD_MAP_CELLS, FIELD_MAP_ROWS);
+        if (stage->letters.id) {
+            static const Cell blank[FIELD_MAP_CELLS * FIELD_WINDOW_ROWS];
+            nshvc_map_write(stage->letters, 0, 0, FIELD_MAP_CELLS, FIELD_WINDOW_ROWS, blank);
+        }
         stage->sheet = nshvc_image_create(W, H+1, NSHVC_IMAGE_RGBA);
         for (int i = 0; i < 2; i++) stage->bands[i] = nshvc_draw_list_create();
     }
@@ -321,7 +345,25 @@ void fair_prepare(bool allow, bool trace)
 
 bool fair_layer(unsigned layer, nshvc_layer *to)
 {
-    if (!showing || layer > LAYER_2) return false;
+    if (!showing) return false;
+    /* The third layer has shadows painted for the flat awnings. Their
+       outlines would cross the new canvas when the eye moves. Only its
+       reserved window rows are needed over the rebuilt markets. */
+    if (layer == LAYER_3 && (place == SOUTH || place == NORTH) && stage->letters.id &&
+        picture.layer[layer].map == field_maps + layer && picture.layer[layer].tiles == &field_over_tiles) {
+        const Layer *from = picture.layer + layer;
+        to->tiles = field_over_tiles.handle;
+        to->tile_size = 8;
+        to->map = stage->letters;
+        to->scroll_x = from->scroll_x;
+        to->scroll_y = from->scroll_y - picture_rows_above();
+        to->wrap = 1;
+        if (dialogue_is_open())
+            nshvc_map_write(stage->letters, 0, FIELD_WINDOW_ROWS, FIELD_MAP_CELLS, FIELD_WINDOW_ROWS_COUNT,
+                            field_maps[layer].cells + FIELD_WINDOW_ROWS * FIELD_MAP_CELLS);
+        return true;
+    }
+    if (layer > LAYER_2) return false;
     to->draw_list = stage->bands[layer];
     to->draw_list_place = layer == LAYER_1 ? NSHVC_LIST_FRONT : NSHVC_LIST_BACK;
     if (layer == LAYER_1 && dialogue_is_open() && beside_on[NSHVC_LINE_SCROLL_Y]) {

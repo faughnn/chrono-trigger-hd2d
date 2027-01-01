@@ -1,0 +1,21 @@
+#ifndef CT_VILLAGE_H
+#define CT_VILLAGE_H
+
+#include <stdbool.h>
+#include "nshvc/nshvc.h"
+
+enum { HOUSE = 1, BEDROOM = 2, SOUTH = 5, WEST = 6, EAST = 7, TELEPOD = 8, TENT = 434, NORTH = 439 };
+
+typedef struct Village {
+    int scene, x, y, width, height, stride;
+    uint32_t *dots;
+    float (*floor_z)(float y);
+} Village;
+
+bool village_ready(void);
+void village_place(const Village *v);
+void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material material);
+void village_forest(nshvc_draw_list list, const nshvc_view *view, nshvc_material m, const nshvc_instance *trees,
+                    unsigned count);
+
+#endif
