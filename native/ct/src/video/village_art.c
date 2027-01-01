@@ -17,27 +17,36 @@ typedef struct Print {
     Cut cut;
 } Print;
 
+/* Keep the room's finished surfaces in one piece, including the small
+   painted details. Wood on the cut edges uses repeating strips. */
 static const Print upstairs[] = {
-    {OAK_WOOD, {350, 89, 15, 6}},     {WALNUT, {369, 85, 19, 4}},    {BRASS, {344, 53, 4, 5}},
-    {MARBLE, {361, 53, 6, 6}},        {LINEN, {418, 126, 12, 12}},   {INDIGO, {424, 74, 7, 5}},
-    {WINE, {421, 66, 8, 7}},          {TEAL, {392, 91, 5, 4}},       {MOSS, {392, 90, 6, 5}},
-    {BARK, {368, 120, 26, 16}},       {LANTERN, {357, 76, 5, 7}},    {PLASTER, {352, 60, 12, 8}},
-    {WINDOW, {373, 43, 38, 35}},      {LEATHER, {325, 99, 10, 5}},   {PAPER, {339, 88, 9, 5}},
-    {IRON, {417, 84, 11, 6}},         {DRAPES, {373, 47, 5, 26}},    {CUSHION, {415, 128, 12, 14}},
-    {LINEN_FOLD, {416, 114, 16, 10}}, {QUILT, {408, 124, 32, 24}},   {HEADBOARD, {409, 147, 30, 13}},
-    {FRAMED, {338, 51, 12, 12}},      {OPEN_BOOK, {337, 87, 13, 9}}, {SHELVES, {417, 63, 29, 18}},
-    {CABINET, {321, 97, 15, 7}}};
+    {OAK_WOOD, {350, 89, 15, 6}},     {WALNUT, {369, 85, 19, 4}},       {BRASS, {344, 53, 4, 5}},
+    {LINEN, {418, 126, 12, 12}},      {BARK, {368, 120, 16, 16}},       {PLASTER, {352, 60, 12, 8}},
+    {WINDOW, {368, 40, 48, 41}},      {LEATHER, {325, 99, 10, 5}},      {CUSHION, {415, 128, 12, 14}},
+    {LINEN_FOLD, {411, 115, 26, 10}}, {QUILT, {408, 124, 32, 24}},      {HEADBOARD, {409, 147, 30, 13}},
+    {WALL_PANELS, {320, 49, 48, 31}}, {ROUND_FRAME, {354, 49, 11, 12}}, {FRAMED, {338, 51, 12, 12}},
+    {OPEN_BOOK, {337, 87, 13, 9}},    {SHELVES, {416, 56, 32, 28}},     {CABINET, {320, 96, 16, 16}},
+    {TRUNK, {320, 81, 15, 13}},       {DESK, {336, 80, 32, 18}},        {DESK_LAMP, {355, 74, 9, 12}},
+    {BOOKCASE, {416, 99, 32, 13}},    {SHIP, {433, 81, 13, 14}},        {TYPEWRITER, {417, 84, 14, 11}},
+    {DESK_CHAIR, {346, 105, 12, 15}}, {SILL, {368, 84, 48, 12}},        {BASKET, {370, 97, 12, 14}},
+    {STAIR_TREAD, {377, 182, 7, 5}}};
 
 static const Print kitchen[] = {
-    {OAK_WOOD, {68, 118, 22, 10}}, {WALNUT, {68, 125, 22, 3}},  {BRASS, {149, 102, 5, 5}},
-    {MARBLE, {52, 55, 4, 5}},      {LINEN, {57, 120, 7, 13}},   {INDIGO, {55, 45, 6, 6}},
-    {WINE, {141, 146, 22, 6}},     {TEAL, {84, 131, 8, 8}},     {LEAVES, {36, 38, 9, 20}},
-    {MOSS, {82, 130, 10, 10}},     {LANTERN, {198, 42, 5, 6}},  {PLASTER, {142, 116, 16, 8}},
-    {WINDOW, {96, 19, 16, 26}},    {LEATHER, {117, 65, 8, 7}},  {BARK, {176, 144, 16, 16}},
-    {RUG, {48, 129, 8, 16}},       {PETAL, {117, 82, 7, 5}},    {PAPER, {97, 26, 6, 7}},
-    {IRON, {97, 69, 13, 7}},       {VELVET, {142, 140, 21, 4}}, {DRAPES, {95, 20, 3, 20}},
-    {CABINET, {65, 65, 15, 13}},   {SOFA, {135, 129, 34, 15}},  {TABLE_TOP, {66, 115, 28, 43}},
-    {CLOCK, {143, 96, 16, 16}},    {CARPET, {48, 112, 64, 64}}, {FRAMED, {162, 114, 11, 11}}};
+    {OAK_WOOD, {68, 118, 22, 10}},      {WALNUT, {67, 117, 18, 8}},        {BRASS, {149, 102, 5, 5}},
+    {MARBLE, {52, 55, 4, 5}},           {LEAVES, {36, 38, 9, 20}},         {MOSS, {82, 130, 10, 10}},
+    {PLASTER, {142, 116, 16, 8}},       {WINDOW, {96, 16, 16, 31}},        {LEATHER, {117, 65, 8, 7}},
+    {BARK, {48, 96, 16, 16}},           {LANTERN, {198, 42, 5, 6}},        {WALL_PANELS, {112, 16, 16, 32}},
+    {WALL_PICTURES, {128, 96, 48, 34}}, {ROUND_FRAME, {162, 97, 10, 12}},  {FRAMED, {162, 113, 10, 10}},
+    {CLOCK, {144, 96, 15, 16}},         {FRIDGE, {48, 51, 16, 26}},        {FRIDGE_TOP, {48, 40, 16, 11}},
+    {CUPBOARD, {48, 24, 16, 16}},       {CHIMNEY, {64, 16, 16, 34}},       {CROCKERY, {80, 16, 16, 32}},
+    {DRAINBOARD, {64, 49, 32, 16}},     {CABINET, {64, 65, 32, 14}},       {BURNERS, {96, 49, 16, 16}},
+    {OVEN, {96, 65, 16, 14}},           {DRAWERS, {112, 64, 16, 15}},      {TRUNK, {113, 49, 14, 14}},
+    {FRUIT, {113, 80, 14, 14}},         {PLANT, {33, 36, 13, 31}},         {PLANTER, {35, 67, 10, 10}},
+    {TABLE_TOP, {65, 113, 30, 46}},     {TABLE_PLANT, {81, 128, 13, 14}},  {CARPET, {48, 112, 64, 64}},
+    {RED_CHAIR, {65, 83, 14, 16}},      {SEAT_PAD, {66, 100, 12, 6}},      {SOFA, {135, 130, 34, 15}},
+    {SOFA_PAD, {136, 145, 32, 9}},      {SOFA_ARM, {129, 137, 6, 14}},     {STAIR_TREAD, {145, 38, 6, 21}},
+    {LANDING, {192, 32, 32, 48}},       {LANDING_WALL, {168, 32, 12, 36}}, {PORTRAIT, {179, 34, 11, 13}},
+    {THRESHOLD, {160, 180, 32, 15}}};
 
 static const Print lower[] = {
     {OAK_WOOD, {337, 463, 30, 6}},    {WALNUT, {343, 465, 17, 5}},      {BRASS, {382, 491, 5, 7}},
@@ -68,15 +77,14 @@ static void print_on(uint32_t *palette, VillageDot read_dot, int u, Cut src, int
         uint32_t *row = palette + (1 + j) * ART_WIDTH + u;
         for (int i = 0; i < src.w; i++) {
             int x = i, y = j;
-            if (kind == TABLE_TOP && j >= 12 && j < 30) {
-                /* Replace the painted bowl, plate and jar with complete
-                   boards. The 3D place settings occupy those spots. */
-                y = 2 + (j - 2) % 10;
+            if (kind == TABLE_TOP && i >= 16 && j >= 14 && j < 31) {
+                /* Continue the boards under the potted plant. Leave the
+                   painted dish and place setting in their exact positions. */
+                y = 4 + j % 8;
             } else if (kind == CARPET) {
-                /* The table was painted on the rug. Continue its cream
-                   weave inwards, retaining all four original borders. */
+                /* Extend only the hidden weave. Keep the checked hem all
+                   the way around the rug, including below the table legs. */
                 if (i >= 16 && i < 48) x = 9 + i % 6;
-                if (j >= 46 && j < 56 && i >= 8 && i < 56) y = 38 + j % 6;
             }
             unsigned index = (read_dot(src.x + x, src.y + y) >> 16) & 127;
             row[i] = palette[index];

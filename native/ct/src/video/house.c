@@ -23,7 +23,15 @@ static Room attic, kitchen;
 static Room *room;
 static nshvc_mesh_vertex *vertices;
 static unsigned limit;
-static float window_x, window_y;
+static const HouseWindow *window;
+
+const HouseWindow *house_window(int place)
+{
+    static const HouseWindow bedroom = {136, 73, 17, 48, 49};
+    static const HouseWindow downstairs = {104, 52, 22, 16, 42};
+    return place == BEDROOM ? &bedroom : &downstairs;
+}
+
 static const float pi = 3.14159265f;
 
 static Vec pt(float x, float y, float z)
@@ -60,8 +68,8 @@ static uint32_t rgba(float r, float g, float b, float a)
    Ignore the glass and the rear wall behind the casement. */
 static Vec light_view(Vec p)
 {
-    float y = p.y - window_y;
-    return pt(128 + 2 * (p.x - window_x + .46f * y), 32 + 2 * (p.z + .64f * y), p.y);
+    float y = p.y - window->y;
+    return pt(128 + 2 * (p.x - window->x + .36f * y), 32 + 2 * (p.z + .51f * y), p.y);
 }
 
 static void cast(Vec a, Vec b, Vec c, bool sun)
@@ -84,7 +92,7 @@ static void cast(Vec a, Vec b, Vec c, bool sun)
             float d = a.z + u * ab.z + v * ac.z;
             uint32_t *p = &room->light[y][x];
             if (sun) {
-                if (d > window_y + .5f && d < ((*p >> 16) & 255)) *p = (*p & 0xff00ffffu) | (byte(d) << 16);
+                if (d > window->y + .5f && d < ((*p >> 16) & 255)) *p = (*p & 0xff00ffffu) | (byte(d) << 16);
             } else if (d > 2 && d > ((*p >> 8) & 255)) {
                 *p = (*p & 0xffff00ffu) | (byte(d) << 8);
             }
@@ -110,7 +118,7 @@ static void panel(int k, Vec a, Vec b, Vec c, Vec d, float u, float v, float r, 
     float side = (normal.y * .8f + normal.z * .6f < 0 ? -1 : 1) / fmaxf(size, .001f);
     float nx = normal.x * side, ny = normal.y * side, nz = normal.z * side;
     float ambient = clamp(.65f + .27f * nz + .12f * nx, .24f, 1);
-    float sun = clamp((.46f * nx - ny + .64f * nz) * .79f, 0, 1);
+    float sun = clamp((.36f * nx - ny + .51f * nz) * .85f, 0, 1);
     uint32_t *data = room->face[n];
     float attr[] = {ambient * 255, sun * 255, 0, 0};
     for (int i = 0; i < 4; i++) data[i] = rgba(p[i].x, p[i].y, p[i].z + 32, attr[i]);
@@ -149,7 +157,7 @@ static void top(int k, float x, float y, float z, float w, float depth)
           pt(x + w / 2, y + depth / 2, z));
 }
 
-/* Square section beams, including the pitched rafters and stair stringers. */
+/* Square section beams, including the stair stringers and carved backs. */
 static void rail(int k, Vec a, Vec b, float width, float depth)
 {
     Vec delta = sub(b, a);
@@ -204,154 +212,109 @@ static void spindle(float x, float y, float z, float h)
     turn(OAK_WOOD, x, y, z + h * .53f, 1.62f, 1.08f, h * .28f, 6);
     turn(WALNUT, x, y, z + h * .81f, 1.08f, 1.6f, h * .19f, 6);
 }
-static void candle(float x, float y, float z, float h)
+
+/* Each run of boards shares the field's texture origin. In particular
+   the vertical grain continues around the rug and into the stairwell. */
+static void floorboards(int left, int right, int back, int end)
 {
-    vase(BRASS, x, y, z, 1.92f, 1.4f);
-    turn(LINEN, x, y, z + 1, .89f, .85f, h, 7);
-    turn(LANTERN, x, y, z + h + 1, 1, 0, 3.8f, 6);
+    timber(WALNUT, (left + right) * .5f, (back + end) * .5f, -9, right - left, end - back, 8.8f);
+    panel(BARK, pt(left, back, 0), pt(right, back, 0), pt(left, end, 0), pt(right, end, 0), left, back, right, end);
 }
 
-static void herb(float x, float y, float z, float r)
+static void fascia(int left, int right, int y)
 {
-    vase(TEAL, x, y, z, r * .68f, r * 1.14f);
-    for (int i = 0; i < 11; i++) {
-        float angle = i * 2.4f, dx = cosf(angle), dy = sinf(angle);
-        float h = z + r * (2.15f + .32f * (i % 4)), w = r * (.71f + .24f * (i % 3));
-        Vec a = pt(x, y, z + r), b = pt(x + dx * w, y + dy * w, h - .5f * r);
-        Vec c = pt(x + dx * w * .66f - dy * r * .29f, y + dy * w * .66f + dx * r * .29f, h);
-        Vec d = pt(x + dx * w * .66f + dy * r * .29f, y + dy * w * .66f - dx * r * .29f, h);
-        plane(i % 3 ? MOSS : TEAL, a, c, d, b);
+    float centre = (left + right) * .5f;
+    timber(OAK_WOOD, centre, y, -2, right - left, 1, 2);
+    for (int i = left + 6; i < right - 2; i += 14) timber(WALNUT, i, y, -10, 4, 3, 8);
+    timber(WALNUT, centre, y, -11, right - left, 2, 2);
+}
+
+/* Cut the side wall down to the height of the skirting board. */
+static void return_wall(float x, float back, float end, float height)
+{
+    float y = back + 24;
+    plane(PLASTER, pt(x, back, height), pt(x, y, height - 12), pt(x, back, 0), pt(x, y, 0));
+    timber(WALNUT, x, back, -6, 4, 4, height + 8);
+    timber(WALNUT, x, y, -6, 3, 4, height - 4);
+    for (int i = 0; i < 2; i++) {
+        float a = x - 2 + i * 2;
+        plane(i ? OAK_WOOD : WALNUT, pt(a, back, height), pt(a + 2, back, height), pt(a, y, height - 12),
+              pt(a + 2, y, height - 12));
     }
+    timber(WALNUT, x, (back + end) / 2, -8, 3, end - back, 13);
+    timber(OAK_WOOD, x, (back + end) / 2, 5, 3.4f, end - back, 1);
 }
 
-/* Broad planks, staggered joints, deep fascia and the cut ends of joists.
-   Leave a stairwell open in the front of the upper floor. */
-static void boards(int left, int right, int back, int end)
+/* The face of a cupboard, drawer, picture or wall retains the whole
+   original print. Only the returns have to borrow a neighbouring finish. */
+static void casework(int finish, float x, float front, float z, float w, float depth, float h)
 {
-    timber(WALNUT, (left + right) * .5f, (back + end) * .5f, -10, right - left, end - back, 9.5f);
-    int line = 0;
-    for (int y = back; y < end; y += 8, line++) {
-        int h = end - y < 8 ? end - y : 8;
-        int x = left;
-        while (x < right) {
-            int stop = x + ((x == left) ? 22 + line * 23 % 42 : 62 + line % 3 * 9);
-            if (stop > right - 13) stop = right;
-            float w = stop - x - .35f;
-            float offset = (x * 17 + line * 27) % 31;
-            panel(BARK, pt(x, y, 0), pt(x + w, y, 0), pt(x, y + h - .4f, 0), pt(x + w, y + h - .4f, 0), offset, 0,
-                  offset + w, h);
-            x = stop;
-        }
-    }
-    timber(OAK_WOOD, (left + right) * .5f, end, -3, right - left, 1.8f, 3.3f);
-    for (int i = left + 5; i < right - 2; i += 14) timber(WALNUT, i, end, -13, 4, 5, 10);
-    timber(WALNUT, (left + right) * .5f, end, -13, right - left + 1, 3, 2);
+    timber(WALNUT, x, front - .5f * depth, z, w, depth, h);
+    inset(finish, x, front + .15f, z, w, h);
 }
 
-/* Tapered corner returns reveal the room from the front while the ends
-   of the roof and the lower sill still have a silhouette from the side. */
-static void return_wall(float x, int direction, float y, float end)
+static void back_wall(float left, float right, float y, float height)
 {
-    for (int i = 0; i < 4; i++) {
-        float a = y + (end - y) * i / 4, b = y + (end - y) * (i + 1) / 4;
-        float h = 49 - 10 * i, n = h - 10;
-        plane(PLASTER, pt(x, a, h), pt(x, b, n), pt(x, a, -8), pt(x, b, -8));
-        timber(WALNUT, x, a, -8, 5, 5, h + 11);
-        timber(OAK_WOOD, x + direction * 2.7f, a, 1, 1, 4, h - 1);
-        for (int j = 0; j < 2; j++) {
-            float u = x + (j ? 4 : -4);
-            plane(j ? WALNUT : OAK_WOOD, pt(x, a, h + 2), pt(u, a, h + 2), pt(x, b, n + 2), pt(u, b, n + 2));
-            plane(WALNUT, pt(u, a, h + 2), pt(u, b, n + 2), pt(u, a, -10), pt(u, b, -10));
-        }
-    }
-    timber(WALNUT, x, end, -10, 8, 7, 23);
-    ledge(x, end, 14, 9, 8);
-    vase(BRASS, x, end, 14, 2, 2);
-    timber(WALNUT, x + direction, (end + y) / 2, 1, 3, end - y, 6);
+    float centre = (left + right) * .5f;
+    casework(PLASTER, centre, y, 0, right - left, 5, height);
+    timber(WALNUT, centre, y - 2, height, right - left + 1, 7, 2);
+    timber(OAK_WOOD, centre, y + 1, height, right - left, 1, .8f);
 }
 
-/* Gables of different heights over the window alcove and chimney bay. */
-static void gable(float left, float peak, float right, float y, float eave, float high)
-{
-    for (int s = -1; s <= 1; s += 2) {
-        float x = s < 0 ? left : right;
-        plane(PLASTER, pt(x, y, eave), pt(peak, y, high), pt(x, y, 0), pt(peak, y, 0));
-        rail(WALNUT, pt(x - s * 2, y + 2, eave + 1), pt(peak, y + 2, high + 1), 6, 9);
-        rail(OAK_WOOD, pt(x - s * 2, y + 7, eave - 1), pt(peak, y + 7, high - 1), 1.25f, 1);
-        timber(WALNUT, x, y, 0, 5, 8, eave + 2);
-        timber(OAK_WOOD, x, y + 4, 0, 2, 1, eave);
-        rail(WALNUT, pt(x, y + 3, eave - 21), pt(x - s * 20, y + 3, eave), 3.7f, 4);
-        for (int i = 1; i <= 3; i++) {
-            float a = i * .23f;
-            timber(WALNUT, x + (peak - x) * a, y + 1, eave, 2, 4, (high - eave) * a);
-        }
-    }
-    timber(WALNUT, (left + right) * .5f, y + 2, eave - 2, right - left + 2, 6, 4);
-    timber(WALNUT, (left + right) * .5f, y + 1, 0, right - left, 4, 11);
-    timber(OAK_WOOD, (left + right) * .5f, y + 3, 10, right - left, 2, 2);
-    timber(WALNUT, peak, y + 1, eave, 4, 5, high - eave + 3);
-}
-
+/* The SNES window includes the curtains and the flowers. Keep the
+   opening animation continuous over the folds, including when closed. */
 static void casement(void)
 {
-    float x = window_x, y = window_y;
-    float low = room == &attic ? 16 : 21;
-    /* A recessed, round-topped light, with continuous cartridge UVs
-       across the fan and panes. The sill stands proud of the curtain. */
-    inset(WINDOW, x, y, low, 38, 32);
-    for (int i = 0; i < 14; i++) {
-        float a = pi * i / 14, b = pi * (i + 1) / 14;
-        Vec o = pt(x, y, low + 32);
-        Vec p = pt(x + 19 * cosf(a), y, low + 32 + 12 * sinf(a));
-        Vec q = pt(x + 19 * cosf(b), y, low + 32 + 12 * sinf(b));
-        panel(WINDOW, p, q, o, o, 32 + 31 * cosf(a), 2, 32 + 31 * cosf(b), 10);
-        rail(OAK_WOOD, p, q, 2.4f, 3.2f);
-        if (i % 3 == 1) rail(BRASS, o, p, .82f, 1.5f);
-    }
-    for (int i = -2; i <= 2; i++)
-        timber(i % 2 == 0 ? WALNUT : OAK_WOOD, x + 9.4f * i, y + 1, low, i % 2 == 0 ? 1.5f : .82f, 1.8f, 32);
-    for (int i = 0; i < 3; i++)
-        timber(i == 2 ? WALNUT : OAK_WOOD, x, y + 1, low + 11 + i * 10.4f, 39, 2, i == 2 ? 2 : 1);
-    ledge(x, y + 3, low, 52, 10);
-    for (int side = -1; side <= 1; side += 2) {
-        /* Pleats gather at a brass tie and flare over the sill. */
-        for (int j = 0; j < 9; j++) {
-            float a = j / 9.f, b = (j + 1) / 9.f;
-            Vec p[2][3];
-            for (int i = 0; i < 2; i++) {
-                float f = i ? b : a, fold = 1.4f * ((j + i) % 2);
-                p[i][0] = pt(x + side * (14 + 12 * f), y + 3 + fold, low + 39);
-                p[i][1] = pt(x + side * (19 + 5 * f), y + 4 + fold, low + 11);
-                p[i][2] = pt(x + side * (16 + 10 * f), y + 4 + fold, low + .4f + fold);
-            }
-            for (int i = 0; i < 2; i++) plane(DRAPES, p[0][i], p[1][i], p[0][i + 1], p[1][i + 1]);
+    const HouseWindow *w = window;
+    float x = w->x, y = w->y, low = w->sill, r = w->width * .5f;
+    float high = low + w->height;
+    if (room == &attic) {
+        for (int i = 0; i < 24; i++) {
+            float a = x - r + 2 * i, b = a + 2;
+            float u = y + (i % 2) * .85f, v = y + ((i + 1) % 2) * .85f;
+            panel(WINDOW, pt(a, u, high), pt(b, v, high), pt(a, u, low), pt(b, v, low), i * 64.f / 24, 0,
+                  (i + 1) * 64.f / 24, 64);
         }
-        timber(BRASS, x + 21.5f * side, y + 5, low + 10, 7, 3, 1.6f);
-        vase(BRASS, x + side * 25, y + 4, low + 38, 2, 3);
+    } else {
+        inset(WINDOW, x, y, low, w->width, w->height);
     }
-    timber(WALNUT, x, y + 3, low + 39, 50, 2, 1.8f);
-    herb(x + 13, y + 6, low, 3.6f);
+    for (int sign = -1; sign <= 1; sign += 2) timber(OAK_WOOD, x + sign * (r + 1), y, low, 2, 4, w->height);
+    timber(WALNUT, x, y, high, w->width + 4, 4, 2);
+    ledge(x, y + 2, low, w->width + 2, 7);
 }
 
-static void picture_frame(int image, float x, float y, float z, float w, float h)
+/* Project a single cut of the artwork over a curved front. Keep the
+   centre fairly flat so the design reads from a high camera angle. */
+static void rounded(int finish, float x, float y, float z, float w, float h, float depth)
 {
-    timber(WALNUT, x, y, z, w + 3, 2, h + 3);
-    inset(BRASS, x, y + 1.1f, z + 1, w + 1, h + 1);
-    inset(image, x, y + 1.3f, z + 1.5f, w, h);
+    const float t[] = {0, .13f, .8f, 1};
+    const float width[] = {.31f, .5f, .48f, .29f};
+    for (int i = 0; i < 3; i++) {
+        float a = z + h * t[i], b = z + h * t[i + 1];
+        float f = w * width[i], g = w * width[i + 1];
+        for (int j = 0; j < 8; j++) {
+            float u = j * .25f - 1, v = u + .25f;
+            float m = y + depth * (1 - u * u * u * u), n = y + depth * (1 - v * v * v * v);
+            panel(finish, pt(x + u * g, m, b), pt(x + v * g, n, b), pt(x + u * f, m, a), pt(x + v * f, n, a), j * 8,
+                  64 * (1 - t[i + 1]), (j + 1) * 8, 64 * (1 - t[i]));
+        }
+    }
 }
 
-static void seat(float x, float y, int facing)
+/* A few leaves break up the silhouette. Use the same plant for
+   the small blades as for the centre of the canopy. */
+static void foliage(float x, float y, float z, bool tall)
 {
-    for (int a = -1; a <= 1; a += 2)
-        for (int b = -1; b <= 1; b += 2) {
-            float h = b == 1 ? 21 : 8;
-            timber(WALNUT, x + 5 * (facing ? b : a), y + 5 * (facing ? a : b), 0, 1.7f, 1.7f, h);
-        }
-    ledge(x, y, 8, 13, 12);
-    timber(WINE, x, y, 8, 11, 10, 1.6f);
-    for (int i = 0; i < 2; i++)
-        timber(OAK_WOOD, x + (facing ? 5 : 0), y + (facing ? 0 : 5), 13 + i * 5, facing ? 2 : 12, facing ? 12 : 2,
-               2.8f);
+    int kind = tall ? LEAVES : MOSS;
+    for (int i = 0; i < (tall ? 24 : 12); i++) {
+        float a = i * 2.4f, dx = cosf(a), dy = sinf(a);
+        float h = z + (tall ? i * 1.24f : (i % 5));
+        float r = 6.7f + .8f * sinf(i * 6.9f);
+        Vec base = pt(x, y, h), tip = pt(x + r * dx, y + r * dy, h + 3 + i % 3);
+        Vec l = pt(x + 4 * dx - 1.7f * dy, y + 4 * dy + 1.7f * dx, h + 5);
+        Vec m = pt(x + 4 * dx + 1.7f * dy, y + 4 * dy - 1.7f * dx, h + 5);
+        plane(kind, base, l, m, tip);
+    }
 }
 
 static void bed(void)
@@ -360,15 +323,15 @@ static void bed(void)
        embroidered cover draped down both sides in a single piece. */
     int x = 168;
     timber(WALNUT, x, 135, 5, 35, 55, 6);
-    timber(LINEN, x, 135, 11, 33, 51, 3);
+    timber(LINEN, x, 135, 11, 31, 49, 2);
     for (int j = 0; j < 2; j++) {
-        float y = j ? 161 : 108, h = j ? 14 : 24;
+        float y = j ? 161 : 112, h = j ? 13 : 21;
         inset(HEADBOARD, x, y + .5f, 4, 31, h - 4);
         timber(WALNUT, x, y - 1, 4, 32, 2, h - 4);
         for (int s = -1; s <= 1; s += 2) {
             float u = x + 16 * s;
             spindle(u, y, 0, h + 4);
-            vase(BRASS, u, y, h + 4, 2.2f, 3);
+            vase(OAK_WOOD, u, y, h + 4, 1.75f, 2);
             rail(OAK_WOOD, pt(u, y, h), pt(x, y, h + 3), 2, 3);
         }
     }
@@ -381,227 +344,237 @@ static void bed(void)
     }
     timber(CUSHION, x, 116, 14, 22, 10, 2);
     top(LINEN_FOLD, x, 116, 16.2f, 22, 10);
-    for (int j = 0; j < 2; j++) timber(LINEN, x, 123 + j * 2, 15.9f, 29, 2.2f, 1 - j * .4f);
+    for (int j = 0; j < 2; j++) timber(LINEN, x, 123 + j * 2, 16.03f, 29, 2.2f, 1 - j * .4f);
 }
 
 static void library(void)
 {
-    timber(WALNUT, 177, 80, 0, 32, 8, 47);
-    for (int i = 0; i < 3; i++) {
-        inset(SHELVES, 177, 84.5f, 5 + 13 * i, 28, 12);
-        ledge(177, 83, 5 + 13 * i, 32, 9);
-    }
-    for (int i = -1; i <= 1; i += 2) timber(OAK_WOOD, 177 + i * 15, 84, 0, 1.8f, 4, 46);
-    ledge(177, 81, 47, 35, 11);
-    vase(TEAL, 184, 81, 47, 3, 6);
-    candle(169, 81, 47, 4);
-    timber(WALNUT, 79, 91, 0, 19, 16, 16);
-    for (int j = 0; j < 3; j++) {
-        inset(CABINET, 79, 99.3f, 1 + 5 * j, 18, 4.7f);
-        vase(BRASS, 79, 100, 2 + 5 * j, 1.1f, 1);
-    }
-    for (int j = -1; j <= 1; j += 2) spindle(102, 90 + j * 7, 0, 16);
-    ledge(88, 91, 17, 45, 19);
-    /* Spine and two tilted leaves of an open book. */
-    for (int j = 0; j < 2; j++) {
-        float x = 79 + 8 * j;
-        panel(OPEN_BOOK, pt(x, 87, 18.7f - j), pt(x + 8, 87, 17.7f + j), pt(x, 97, 18.7f - j), pt(x + 8, 97, 17.7f + j),
-              j * 32, 0, (j + 1) * 32, 64);
-    }
-    candle(101, 89, 17, 7);
-    candle(98, 92, 17, 3.6f);
-    for (int i = 0; i < 3; i++) timber(i == 1 ? WINE : INDIGO, 73 + i % 2, 91, 17 + i * 2, 9, 9, 1.95f);
-    seat(88, 112, 0);
-    picture_frame(FRAMED, 84, 74, 30, 13, 16);
-    picture_frame(FRAMED, 68, 74, 27, 9, 10);
-    /* Travel chest beneath the window. */
-    timber(LEATHER, 132, 90, 0, 23, 11, 9);
-    ledge(132, 90, 11, 25, 12);
-    for (int i = -1; i <= 1; i += 2) timber(BRASS, 132 + 8 * i, 96, 0, 1.4f, 1.2f, 10);
-    timber(BRASS, 132, 96, 5, 3, 1, 3);
+    /* Cabinet, two shelves and the little ship on the right. */
+    casework(BOOKCASE, 176, 105, 0, 32, 19, 16);
+    ledge(176, 95, 17, 33, 21);
+    casework(SHELVES, 176, 84, 17, 32, 9, 36);
+    ledge(176, 80, 54, 33, 11);
+    for (int i = 0; i < 2; i++) ledge(176, 82, 19 + 14 * i, 32, 7);
+    casework(TYPEWRITER, 168, 98, 17, 14, 8, 11);
+    rounded(SHIP, 183, 96, 17, 13, 16, 2);
+    /* A low row of drawers below the windowsill and the wastebasket. */
+    casework(SILL, 136, 91, 0, 48, 18, 15);
+    ledge(136, 82, 16, 48, 18);
+    vase(LEATHER, 120, 103, 0, 6, 9);
+    rounded(BASKET, 120, 106, 0, 13, 13, 3);
 }
 
-/* A small oil lamp, suspended from a projecting bracket near the eaves. */
-static void hanging(float x, float y, float end, float z)
+static void writing_desk(void)
 {
-    rail(WALNUT, pt(x, y, z + 22), pt(end, y, z + 22), 2.6f, 3);
-    rail(OAK_WOOD, pt(x, y, z + 12), pt(end, y, z + 22), 1.6f, 1.8f);
-    timber(IRON, end, y, z + 11, .85f, .85f, 11);
-    turn(BRASS, end, y, z, 2.1f, 4.2f, 2, 8);
-    turn(LANTERN, end, y, z + 2, 3.2f, 3.6f, 6, 8);
-    for (int i = -1; i <= 1; i++) timber(IRON, end + 3.1f * i, y + 2.6f, z + 1, .65f, .7f, 8);
-    turn(IRON, end, y, z + 8, 5.1f, 1, 3, 8);
-    vase(BRASS, end, y, z + 11, 1.5f, 1.5f);
+    inset(WALL_PANELS, 88, 75.5f, 18, 48, 38);
+    casework(FRAMED, 88, 78, 39, 12, 2, 14);
+    rounded(ROUND_FRAME, 103.5f, 77, 42, 11, 13, 1);
+    casework(CABINET, 72, 111, 0, 16, 23, 16);
+    for (int side = -1; side <= 1; side += 2) spindle(110, 98 + 11 * side, 0, 17);
+    ledge(88, 98, 17, 48, 27);
+    top(DESK, 96, 98, 17.1f, 32, 26);
+    casework(TRUNK, 72, 104, 17, 15, 11, 11);
+    /* Spine and two tilted leaves of an open book. */
+    for (int j = 0; j < 2; j++) {
+        float x = 81 + 6.5f * j;
+        panel(OPEN_BOOK, pt(x, 95, 19 - j), pt(x + 6.5f, 95, 18 + j), pt(x, 108, 19 - j), pt(x + 6.5f, 108, 18 + j),
+              j * 32, 0, (j + 1) * 32, 64);
+    }
+    vase(BRASS, 103, 91, 17, 4, 3);
+    rounded(DESK_LAMP, 103, 92, 18, 9, 14, 2);
+    for (int s = -1; s <= 1; s += 2) {
+        spindle(96 + 5 * s, 117, 0, 8);
+        spindle(96 + 5 * s, 127, 0, 8);
+    }
+    ledge(96, 122, 8, 13, 12);
+    casework(DESK_CHAIR, 96, 127, 5, 12, 2, 16);
 }
 
 static void loft(void)
 {
-    boards(42, 199, 70, 168);
-    boards(42, 88, 168, 210);
-    gable(42, 135, 199, 69, 46, 74);
-    return_wall(42, 1, 70, 210);
-    return_wall(199, -1, 70, 168);
+    /* The notch at the foot of the bed and the narrow passage to the
+       left of the stairs are both part of the original walkable outline. */
+    floorboards(48, 192, 74, 144);
+    floorboards(144, 192, 144, 160);
+    floorboards(48, 128, 144, 176);
+    floorboards(48, 80, 176, 208);
+    fascia(48, 80, 208);
+    fascia(128, 144, 144);
+    fascia(144, 192, 160);
+    back_wall(48, 112, 75, 56);
+    back_wall(112, 160, 71, 66);
+    back_wall(160, 192, 75, 56);
+    return_wall(48, 75, 208, 56);
+    return_wall(192, 75, 160, 56);
     casement();
+    writing_desk();
     library();
     bed();
-    /* Descending stairs and a dogleg balustrade around the opening. */
-    for (int i = 0; i < 8; i++) {
-        float z = -i * 2.8f;
-        timber(WALNUT, 108, 172 + i * 5, z - 3, 40, 5, 3);
-        ledge(108, 172 + i * 5, z + .4f, 40, 5.3f);
+    for (int i = 0; i < 7; i++) {
+        float z = -i * 2.5f;
+        timber(WALNUT, 104, 178 + i * 4, z - 3, 48, 4, 3);
+        top(STAIR_TREAD, 104, 178 + i * 4, z + .2f, 48, 4);
     }
-    for (int i = 0; i <= 6; i++) {
-        spindle(87 + 7 * i, 169, 0, 14);
-        if (i < 6) spindle(87, 176 + 6 * i, 0, 14);
-    }
-    timber(OAK_WOOD, 108, 169, 14, 45, 3, 2);
-    timber(OAK_WOOD, 87, 190, 14, 3, 43, 2);
+    for (int i = 1; i < 6; i++) spindle(82 + 7 * i, 174, 0, 15);
+    timber(OAK_WOOD, 104, 174, 15, 46, 4, 3);
     for (int i = 0; i < 2; i++) {
-        int x = i ? 129 : 87;
-        timber(WALNUT, x, 169, 0, 4, 4, 18);
-        vase(BRASS, x, 169, 18, 2, 3);
+        int x = i ? 125 : 83;
+        timber(WALNUT, x, 174, 0, 6, 6, 19);
+        ledge(x, 174, 20, 7, 7);
     }
-    herb(55, 146, 0, 7);
-    hanging(42, 128, 54, 30);
-    timber(WALNUT, 42, 128, 1, 4, 5, 51);
-    herb(189, 158, 0, 4);
-    /* Narrow corner dresser and a lamp beside the landing. */
-    timber(WALNUT, 55, 97, 0, 13, 19, 20);
-    ledge(55, 97, 21, 15, 20);
-    inset(CABINET, 55, 107, 3, 12, 15);
-    vase(TEAL, 55, 96, 21, 3.7f, 7);
-    candle(52, 102, 21, 3);
+    timber(WALNUT, 104, 208, -20, 48, 3, 20);
+    ledge(104, 208, 1, 48, 4);
 }
 
-static void range(void)
+static void scullery(void)
 {
-    timber(MARBLE, 53, 64, 0, 24, 17, 21);
-    timber(IRON, 53, 64, 20, 26, 19, 3);
-    timber(WALNUT, 53, 73, 3, 17, 2, 14);
-    inset(IRON, 53, 74.2f, 4, 15, 12);
-    for (int i = 0; i < 5; i++) {
-        float x = 48 + 2.6f * i;
-        turn(LANTERN, x, 75, 5, 1.4f, 0, 3 + i % 3 * 1.6f, 5);
-        timber(IRON, x - .9f, 76, 4, .65f, 1, 7);
+    /* A continuous run of five 16-dot bays. The front edges line up
+       with the blocked map cells at y=80. Preserve the sink, taps,
+       bottle and burners on the worktop above their matching fronts. */
+    casework(FRIDGE, 56, 79, 0, 16, 22, 32);
+    top(FRIDGE_TOP, 56, 68, 32.2f, 16, 22);
+    casework(CUPBOARD, 56, 58, 33, 16, 9, 23);
+    casework(CABINET, 80, 79, 0, 32, 22, 18);
+    casework(OVEN, 104, 79, 0, 16, 22, 18);
+    casework(DRAWERS, 120, 79, 0, 16, 22, 18);
+    ledge(96, 68, 19, 64, 23);
+    /* The tap is part of the continuous print. Lift its pixels off the
+       counter without repeating the metal rim on the front edge. */
+    for (int i = 0; i < 3; i++) {
+        const float y[] = {56.5f, 58, 65, 79.5f};
+        const float z[] = {19.3f, 23, 19.3f, 19.3f};
+        const int v[] = {0, 8, 24, 64};
+        panel(DRAINBOARD, pt(64, y[i], z[i]), pt(96, y[i], z[i]), pt(64, y[i + 1], z[i + 1]),
+              pt(96, y[i + 1], z[i + 1]), 0, v[i], 64, v[i + 1]);
     }
-    ledge(53, 66, 33, 32, 20);
-    for (int j = 0; j < 4; j++) {
-        /* Stagger the joints of the tapering stone hood. */
-        int w = 28 - j * 5;
-        timber(IRON, 53, 60, 33 + j * 6, w, 11.5f, 6);
-        for (int x = 0; x < w;) {
-            int stop = x + (!x && j % 2 ? 5 : 10);
-            if (stop > w - 3) stop = w;
-            timber(MARBLE, 53 + (x + stop - w) * .5f, 60, 33 + j * 6, stop - x - .5f, 12, 5.45f);
-            x = stop;
-        }
-    }
-    timber(IRON, 53, 58, 56, 11, 10, 16);
-    timber(MARBLE, 53, 58, 69, 13, 11, 3);
-    vase(IRON, 56, 67, 23, 5, 6);
-    vase(BRASS, 46, 68, 23, 3, 4);
-    timber(WALNUT, 101, 64, 0, 61, 15, 16);
-    for (int i = 0; i < 4; i++) {
-        inset(CABINET, 79 + i * 14.5f, 71.8f, 1, 14, 13);
-        timber(BRASS, 79 + i * 14.5f, 72.5f, 10, 3, 1, 1);
-    }
-    ledge(101, 64, 17, 62, 18);
-    for (int i = 0; i < 4; i++) vase(i % 2 ? INDIGO : LINEN, 80 + 5 * i, 67, 17, 2.4f, 3.8f);
-    vase(TEAL, 115, 67, 17, 4, 6);
-    ledge(80, 60, 39, 17, 6);
-    for (int i = 0; i < 3; i++) vase(i == 1 ? MARBLE : TEAL, 75 + i * 5, 60, 39, 2, 5 - i);
-    herb(38, 89, 0, 8);
+    top(BURNERS, 104, 68, 19.2f, 16, 23);
+    casework(TRUNK, 120, 74, 19, 14, 11, 12);
+    casework(CHIMNEY, 72, 56, 20, 16, 8, 44);
+    casework(CROCKERY, 88, 55, 20, 16, 7, 44);
+    inset(WALL_PANELS, 120, 49, 20, 16, 44);
+    for (int i = 0; i < 2; i++) ledge(88, 55, 22 + 15 * i, 16, 5);
+    ledge(72, 56, 32, 17, 7);
+    /* Tall houseplant at the far left and the apples on the floor. */
+    vase(MARBLE, 40, 71, 0, 6, 9);
+    rounded(PLANTER, 40, 74, 0, 11, 10, 3);
+    rounded(PLANT, 40, 71, 8, 14, 39, 3);
+    foliage(40, 73, 11, true);
+    vase(LEATHER, 120, 88, 0, 6, 7);
+    top(FRUIT, 120, 88, 8, 11, 10);
+    rounded(FRUIT, 120, 91, 0, 14, 14, 2);
 }
 
 static void dining(void)
 {
-    top(CARPET, 80, 144, .68f, 66, 64);
+    top(CARPET, 80, 144, .45f, 64, 64);
     for (int i = -1; i <= 1; i += 2)
-        for (int j = -1; j <= 1; j += 2) spindle(80 + 13 * i, 141 + 18 * j, 0, 14);
-    timber(WALNUT, 80, 141, 11, 28, 40, 4);
-    /* Bevel the lip and keep the original tabletop continuous. */
+        for (int j = -1; j <= 1; j += 2) spindle(80 + 12 * i, 143 + 23 * j, 0, 14);
+    timber(WALNUT, 80, 143, 11, 27, 49, 4);
+    /* A rounded table with the checked carpet visible at every corner. */
     for (int i = 0; i < 5; i++) {
-        float w = 33 - 2 * abs(i - 2);
-        timber(OAK_WOOD, 80, 141, 14 + .35f * i, w, 42 + i * .6f, .37f);
+        float w = 32 - 2 * abs(i - 2);
+        timber(OAK_WOOD, 80, 143, 14 + .35f * i, w, 52 + i * .6f, .37f);
     }
-    top(TABLE_TOP, 80, 141, 15.9f, 32, 43);
-    seat(80, 103, 0);
-    seat(48, 142, 1);
+    top(TABLE_TOP, 80, 143, 15.9f, 30, 54);
+    vase(LEATHER, 88, 141, 16, 5, 6);
+    rounded(TABLE_PLANT, 88, 142, 16, 14, 15, 2);
+    foliage(88, 143, 23, false);
+    /* The red chair faces the table. The other chair backs onto the
+       left wall, outside the carpet. */
+    for (int i = -1; i <= 1; i += 2)
+        for (int j = -1; j <= 1; j += 2) {
+            spindle(72 + 6 * i, 104 + 6 * j, 0, 8);
+            spindle(40 + 6 * i, 138 + 6 * j, 0, 8);
+        }
+    ledge(72, 104, 8, 14, 13);
+    top(SEAT_PAD, 72, 104, 8.2f, 13, 12);
+    casework(RED_CHAIR, 72, 99, 8, 14, 2, 19);
+    ledge(40, 138, 8, 14, 13);
+    top(SEAT_PAD, 40, 138, 8.2f, 13, 12);
+    timber(WALNUT, 34, 138, 8, 2, 13, 19);
+    top(RED_CHAIR, 35, 138, 27.1f, 4, 14);
+    plane(RED_CHAIR, pt(35.2f, 131, 27), pt(35.2f, 145, 27), pt(35.2f, 131, 8), pt(35.2f, 145, 8));
+}
+
+static void staircase(void)
+{
+    /* The top of the flight is detached from the kitchen. Keep the
+       recess at x=128..144 open, even behind the clock wall. */
+    back_wall(144, 224, 77, 58);
+    inset(LANDING_WALL, 168, 77.3f, 0, 48, 58);
+    inset(LANDING, 208, 77.3f, 0, 32, 58);
+    casework(PORTRAIT, 184.5f, 79, 38, 11, 1.5f, 16);
+    timber(WALNUT, 200, 78, 8, 3, 2, 26);
+    ledge(200, 80, 32, 7, 7);
+    vase(BRASS, 200, 80, 32, 3, 2);
+    turn(LANTERN, 200, 80, 34, 1.8f, 0, 6, 8);
+    for (int i = 0; i < 8; i++) {
+        float x = 147 + i * 6, h = 40 - 5 * i;
+        timber(WALNUT, x, 92, 0, 6, 29, h);
+        top(STAIR_TREAD, x, 92, h + .1f, 6, 29);
+        timber(OAK_WOOD, x + 2.7f, 92, h - 1, .9f, 29, 1.2f);
+        spindle(x, 105, h, 11);
+    }
+    rail(OAK_WOOD, pt(146, 105, 52), pt(189, 105, 16), 3, 3.5f);
     for (int i = 0; i < 2; i++) {
-        float x = 75 + i * 9, y = 150 - i * 18;
-        turn(MARBLE, x, y, 16, 3.5f, 5, 1, 10);
-        turn(LINEN, x, y, 17, 5, 0, .1f, 10);
-        vase(i ? PETAL : WINE, x, y, 17, 2.6f, 2.5f);
-        vase(INDIGO, x + 6, y - 2, 16, 1.72f, 3);
+        float x = i ? 189 : 146, h = i ? 20 : 56;
+        timber(WALNUT, x, 105, 0, 5, 5, h);
+        ledge(x, 105, h, 6, 6);
     }
-    herb(84, 142, 16, 4);
-    candle(74, 128, 16, 6);
-    candle(77, 130, 16, 4);
 }
 
 static void parlour(void)
 {
-    /* Newel, steps and strings rise along the far wall. */
+    /* The clock wall is a separate projection in front of the steps. */
+    casework(WALL_PICTURES, 152, 134, 4, 48, 5, 42);
+    ledge(152, 131, 47, 48, 6);
+    casework(CLOCK, 151.5f, 136, 27, 15, 1.7f, 19);
+    rounded(ROUND_FRAME, 167, 135, 30, 10, 15, 1);
+    casework(FRAMED, 167, 136, 13, 10, 1.7f, 12);
+    /* Sweep the carved back along the three lobes of the original
+       upholstery. Its crest sits just below the portraits. */
+    static const float heights[] = {17, 22, 25, 25, 27, 31, 27, 25, 25, 22, 17};
+    timber(WALNUT, 152, 148, 3, 40, 17, 5);
     for (int i = 0; i < 10; i++) {
-        float x = 182 - i * 5, y = 100 - i * 3.3f, z = i * 4;
-        timber(WALNUT, x, y, 0, 5.1f, 23, z + 3.8f);
-        ledge(x, y, z + 4, 5.7f, 25);
-        if (i % 2 == 0) spindle(x, y + 11, z + 4, 16);
+        float u = 6.4f * i, x = 135 + 3.4f * i;
+        float a = heights[i], b = heights[i + 1];
+        panel(SOFA, pt(x, 140, a), pt(x + 3.4f, 140, b), pt(x, 140, 9), pt(x + 3.4f, 140, 9), u,
+              (31 - (a + b) * .5f) * 3, u + 6.4f, 64);
+        rail(OAK_WOOD, pt(x, 139.5f, a), pt(x + 3.4f, 139.5f, b), 1.6f, 2);
     }
-    rail(OAK_WOOD, pt(183, 112, 19), pt(136, 81, 56), 2.6f, 3);
-    timber(WALNUT, 183, 112, 0, 4, 4, 22);
-    vase(BRASS, 183, 112, 22, 2.3f, 3);
-    /* Stair cheek, family photographs and the mantel clock. */
-    timber(PLASTER, 151, 117, 0, 46, 5, 32);
-    for (int i = 0; i < 3; i++) timber(WALNUT, 130 + 21 * i, 119, 0, 3, 4, 32);
-    ledge(151, 117, 34, 48, 8);
-    picture_frame(CLOCK, 151, 121, 20, 12, 13);
-    picture_frame(FRAMED, 137, 121, 14, 9, 10);
-    candle(167, 117, 34, 5);
-    vase(TEAL, 135, 117, 34, 2, 4);
-    /* Split the red upholstered back along the original carved profile. */
-    timber(WALNUT, 152, 150, 3, 40, 16, 4);
-    for (int i = 0; i < 10; i++) {
-        float u = 6.4f * i, x = 132 + 4 * i;
-        float a = 16 + 9 * sinf(i * pi / 10), b = 16 + 9 * sinf((i + 1) * pi / 10);
-        panel(SOFA, pt(x, 147, a), pt(x + 4, 147, b), pt(x, 147, 7), pt(x + 4, 147, 7), u, 3, u + 6.4f, 64);
-        rail(OAK_WOOD, pt(x, 146, a), pt(x + 4, 146, b), 1.85f, 4);
-    }
+    top(SOFA_PAD, 152, 148, 9, 34, 16);
+    inset(SOFA_PAD, 152, 156.65f, 4, 33, 5);
     for (int i = -1; i <= 1; i += 2) {
-        float x = 152 + i * 19;
-        timber(VELVET, 152 + i * 8.6f, 152, 7, 17, 13, 4);
-        timber(LEATHER, x, 151, 2, 4, 15, 12);
-        vase(BRASS, x, 158, 12, 1.7f, 2);
-        spindle(x, 157, 0, 6);
+        float x = 152 + i * 20;
+        timber(LEATHER, x, 148, 3, 6, 16, 12);
+        top(SOFA_ARM, x, 148, 15.15f, 6, 16);
+        inset(SOFA_ARM, x, 156.2f, 4, 6, 11);
+        spindle(x, 155, 0, 5);
     }
-    picture_frame(FRAMED, 202, 60, 21, 13, 18);
-    ledge(202, 61, 18, 28, 9);
-    herb(210, 61, 18, 3);
-    candle(194, 61, 18, 6);
-    top(RUG, 192, 185, .52f, 30, 13);
 }
+
 static void downstairs(void)
 {
-    boards(26, 230, 54, 197);
-    gable(26, 104, 135, 52, 47, 74);
-    gable(135, 184, 230, 52, 42, 61);
-    return_wall(26, 1, 54, 197);
-    return_wall(230, -1, 54, 197);
+    floorboards(32, 128, 48, 112);
+    floorboards(176, 224, 77, 112);
+    floorboards(32, 224, 112, 184);
+    floorboards(48, 208, 184, 192);
+    floorboards(160, 192, 192, 196);
+    fascia(32, 48, 184);
+    fascia(48, 160, 192);
+    fascia(160, 192, 196);
+    fascia(192, 208, 192);
+    fascia(208, 224, 184);
+    top(THRESHOLD, 176, 188, .4f, 32, 16);
+    back_wall(32, 64, 48, 56);
+    back_wall(64, 128, 48, 64);
+    return_wall(32, 48, 184, 56);
+    return_wall(224, 77, 184, 58);
     casement();
-    range();
+    scullery();
     dining();
+    staircase();
     parlour();
-    hanging(230, 126, 217, 29);
-    timber(WALNUT, 230, 126, 1, 4, 5, 50);
-    herb(36, 171, 0, 6);
-    /* Low front rails leave the way out clear. */
-    for (int i = 0; i < 2; i++) {
-        float x = i ? 213 : 171;
-        timber(WALNUT, x, 196, 0, 5, 6, 9);
-        ledge(x, 196, 10, 7, 8);
-    }
-    timber(WALNUT, 99, 197, 0, 146, 3, 3);
-    timber(OAK_WOOD, 99, 197, 3, 146, 4, 1);
 }
 
 unsigned house_build(int place, nshvc_mesh_vertex *out, unsigned capacity)
@@ -610,8 +583,7 @@ unsigned house_build(int place, nshvc_mesh_vertex *out, unsigned capacity)
     room->count = 0;
     limit = capacity / 6 < MAX_FACES ? capacity / 6 : MAX_FACES;
     vertices = out;
-    window_x = place == BEDROOM ? 135 : 104;
-    window_y = place == BEDROOM ? 75 : 58;
+    window = house_window(place);
     for (int y = 0; y < MAP; y++)
         for (int x = 0; x < MAP; x++) room->light[y][x] = 0xffff0000u;
     if (place == BEDROOM)

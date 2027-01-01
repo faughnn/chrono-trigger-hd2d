@@ -53,7 +53,7 @@ The replay uses the original English script and default controls. It starts a ne
 
 ## Check the models without cartridges
 
-With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes. A synthetic field checks that every drawn face has a texture and that a palette change reaches the window on the next frame. It also checks the house surface records, light maps and space for actor shadows.
+With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes. A synthetic field checks that every drawn face has a texture and that a palette change reaches the window on the next frame. The test compares the kitchen and bedroom prints with their original map regions. It also checks the stair recess, worktop heights, clear exit and space for actor shadows.
 
 ```sh
 cc -std=c11 -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c native/ct/src/video/village_art.c native/ct/src/video/house.c -lm -o build/check-models
@@ -64,17 +64,17 @@ build/check-models
 
 The game reads the active map from your local conversion. Each frame, [village_art.c](native/ct/src/video/village_art.c) samples the two field layers before the renderer covers any painted objects. It uses the current palette, tile flips and animation. The source tree stores only the sampling coordinates and mesh definitions. You can use an existing conversion without running the converter again.
 
-The signs and shop displays fit complete faces. The quilt curves around the mattress, and the open book spans two sloping pages. Tent panels share coordinates across their seams, so a star can span several triangles. Wood, paving and foliage repeat at the original pixel scale. Where the flat painting has no side or back, the model reuses a nearby section of the same material. On the kitchen table, complete boards replace the painted place settings under the 3D dishes.
+The signs and shop displays fit complete faces. The quilt curves around the mattress, and the open book spans two sloping pages. Tent panels share coordinates across their seams, so a star can span several triangles. Where the flat painting has no side or back, the model reuses a nearby section of the same material. The dining table keeps the painted dish. Boards continue under the raised plant, and the rug's weave continues under the table.
 
 The lighting adds warm highlights, cool shadows and soft focus near the edges. **H** switches to the original flat game view. For comparison, revision `f2a2747` used the same field artwork on the earlier house models.
 
 ## Inside Crono's house
 
-[house.c](native/ct/src/video/house.c) builds the upstairs room and the downstairs kitchen and parlour independently. The attic stairs descend below the floor. Downstairs, two roof peaks cover the range and the staircase. The field still owns the original walkable space and the events that move the characters.
+[house.c](native/ct/src/video/house.c) builds both floors in the original map coordinates. Upstairs the boards stop at the notch beside the bed, and the stairwell opens next to the narrow passage. Downstairs the counter follows five 16-dot bays. The sink fits over the cupboard doors and the burners sit above the oven. The clock wall and sofa stand in front of the staircase, leaving the original gap between the landing and the kitchen. The field still controls movement, collision and events.
 
-The house uses a lower camera angle than the market. The camera turns slightly as the party crosses a room. Both the sprite positions and the light sources use the same projection as the furniture.
+The camera turns slightly as the party crosses a room. Both the sprites and the light sources use the same projection as the furniture. The camera angle, lighting and depth of objects are interpretations of the flat artwork. For a direct comparison, press **H** while standing in either room.
 
-At load time the renderer projects the room geometry along the direction of sunlight through the window. It also measures the height of the furnishings above the floor. [house.shade](native/ct/shaders/house.shade) uses these maps for shadows from the window bars and for softer shading under furniture. It reads the live curtain animation to control the morning light. Each frame the renderer adds shadows for moving actors between the surface records and the lighting data.
+At load time the renderer projects the room geometry along the direction of sunlight and records the height of the furnishings above the floor. [house.shade](native/ct/shaders/house.shade) uses these maps for direct shadows and softer shading around furniture. The width of each beam comes from the model's window dimensions. Upstairs the original curtain animation controls the morning light. Each frame the renderer adds shadows for moving actors between the surface records and the lighting data.
 
 ## Rendering
 

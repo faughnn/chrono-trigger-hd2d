@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "video/house.h"
 #include "video/village.h"
 #include "video/village_art.h"
 
@@ -33,6 +34,17 @@ static uint32_t sample(int kind, int u, int v)
     return art[(v + 1) * ART_WIDTH + x + u];
 }
 
+/* Surfaces with painted details must not be cropped, mirrored or
+   replaced with a repeating sample when the atlas is packed. */
+static void check_print(int kind, int x, int y, int width, int height)
+{
+    uint32_t size = art[ART_DIRECTORY + 2 * kind + 1];
+    assert(((size >> 16) & 255) == (unsigned)width && ((size >> 8) & 255) == (unsigned)height);
+    for (int j = 0; j < height; j++)
+        for (int i = 0; i < width; i++)
+            assert(sample(kind, i, j) == art[(field_dot(x + i, y + j) >> 16) & 127]);
+}
+
 static void check_art(int place)
 {
     memset(art, 0, sizeof art);
@@ -46,14 +58,26 @@ static void check_art(int place)
             for (int x = 0; x < w; x++) assert((sample(k, x, y) & 0xffffff80u) == 0xff000000u);
     }
     if (place == BEDROOM) {
-        uint32_t curtain = sample(WINDOW, 10, 9);
+        check_print(WINDOW, 368, 40, 48, 41);
+        check_print(SHELVES, 416, 56, 32, 28);
+        check_print(OPEN_BOOK, 337, 87, 13, 9);
+        uint32_t curtain = sample(WINDOW, 15, 12);
         assert(curtain == art[(383 + 13 * 52) & 127]);
         art[curtain & 127] = 0xff88aaccu;
         village_art(place, art, field_dot);
-        assert(sample(WINDOW, 10, 9) == 0xff88aaccu);
+        assert(sample(WINDOW, 15, 12) == 0xff88aaccu);
     } else if (place == HOUSE) {
-        assert(sample(TABLE_TOP, 4, 12) == art[(70 + 13 * 117) & 127]);
+        check_print(WINDOW, 96, 16, 16, 31);
+        check_print(DRAINBOARD, 64, 49, 32, 16);
+        check_print(BURNERS, 96, 49, 16, 16);
+        check_print(OVEN, 96, 65, 16, 14);
+        check_print(WALL_PICTURES, 128, 96, 48, 34);
+        /* Retain the painted dish. Only the raised plant and table
+           should have plain boards and weave under them. */
+        assert(sample(TABLE_TOP, 8, 24) == art[(73 + 13 * 137) & 127]);
+        assert(sample(TABLE_TOP, 21, 24) == art[(86 + 13 * 117) & 127]);
         assert(sample(CARPET, 16, 24) == art[(61 + 13 * 136) & 127]);
+        assert(sample(CARPET, 60, 53) == art[(108 + 13 * 165) & 127]);
     } else if (place == SOUTH) {
         assert(sample(BLUE_DOME, 26, 21) == art[(512 + 13 * 452) & 127]);
         assert(art[ART_WIDTH] == art[(368 + 13 * 448) & 127]);
@@ -154,6 +178,27 @@ static void check_light(void)
     assert(occluded && clear && contact);
 }
 
+static unsigned height_at(int x, int y)
+{
+    return (DOT(672 + x, y) >> 8) & 255;
+}
+
+static void check_kitchen(unsigned model)
+{
+    const HouseWindow *w = house_window(HOUSE);
+    assert(w->x == 104 && w->width == 16);
+    assert(used[model][FRIDGE] && used[model][DRAINBOARD] && used[model][OVEN] && used[model][FRUIT]);
+    assert(used[model][WALL_PICTURES] && used[model][STAIR_TREAD] && used[model][CARPET]);
+    /* Sample the projected furniture heights in field coordinates.
+       Keep the staircase separate from the kitchen and the exit clear. */
+    assert(height_at(56, 70) > height_at(72, 70) && height_at(72, 70) >= 18);
+    assert(!height_at(136, 88));
+    assert(height_at(150, 90) > height_at(185, 90) && height_at(185, 90));
+    assert(height_at(80, 148) >= 15 && !height_at(112, 148));
+    assert(height_at(152, 132) >= 40 && height_at(152, 148) >= 8);
+    assert(!height_at(176, 188));
+}
+
 int main(void)
 {
     assert(village_ready());
@@ -166,6 +211,7 @@ int main(void)
     scene(HOUSE, -336, -112);
     check_light();
     assert(room_mesh[HOUSE] && room_mesh[HOUSE] != top && used[room_mesh[HOUSE]][SOFA]);
+    check_kitchen(room_mesh[HOUSE]);
     scene(BEDROOM, -80, -104);
     assert(room_mesh[BEDROOM] == top);
     check_light();

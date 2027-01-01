@@ -10,6 +10,7 @@
 #include "field/field_frame.h"
 #include "field/field_objects.h"
 #include "system/system.h"
+#include "video/house.h"
 #include "video/picture_lines.h"
 #include "video/truce.h"
 #include "video/village.h"
@@ -198,7 +199,7 @@ static void shadows(void)
                 u32 *texel = &stage->ink[(cy + y) * W + cx + x];
                 float density = (inside ? 208 : 135) * unit(1 - u * u - v * v);
                 if (inside) {
-                    float long_x = (x + .46f * y) / 6, long_y = (y - 8) / 10.f;
+                    float long_x = (x + .36f * y) / 6, long_y = (y - 8) / 10.f;
                     density = fmaxf(density, 104 * unit(1 - long_x * long_x - long_y * long_y));
                 }
                 unsigned dark = (unsigned)density;
@@ -256,13 +257,16 @@ static void pennants(int x, int end, int y, float t)
     nshvc_draw_tris(stage->bands[LAYER_2],flags,COUNT(flags),NULL);
 }
 
-/* Project light sources with the same lens as their fixtures. The house
-   shader reads these two positions in the unused end of the palette. */
-static void fixture(int at, float x, float y, float z)
+/* The window dimensions drive both the shadow projection and the
+   visible shaft of light. The next slot holds the lamp's screen position. */
+static void house_lights(bool loft)
 {
-    nshvc_vertex p = project(x, y, z);
+    const HouseWindow *w = house_window(place);
+    stage->ink[W * H + 129] = ((unsigned)w->height << 24) | (w->x << 16) | (w->y << 8) | w->sill;
+    stage->ink[W * H + 130] = 0xff000000u | w->width;
+    nshvc_vertex p = loft ? project(359, 93, 26) : project(200, 80, 36);
     int sx = (int)fmaxf(0, p.x * 4 + .5f), sy = (int)fmaxf(0, p.y * 4 + .5f);
-    stage->ink[W * H + at] = 0xff000000u | ((unsigned)sx << 12) | (unsigned)sy;
+    stage->ink[W * H + 131] = 0xff000000u | ((unsigned)sx << 12) | (unsigned)sy;
 }
 
 static void draw(void)
@@ -270,23 +274,23 @@ static void draw(void)
     int width = half_w * 2, height = half_h * 2;
     bool indoor = place == BEDROOM || place == HOUSE;
     bool market = place == NORTH || place == SOUTH;
-    /* The house has a lower, slightly off-axis lens. Its target moves
+    /* The house has a slightly off-axis lens. Its target moves
        independently of the field origin. Actors share the same transform. */
     bool loft = place == BEDROOM;
-    float yaw = indoor ? (loft ? -.085f : .076f) : 0;
+    float yaw = indoor ? (loft ? -.064f : .046f) : 0;
     eye_x = centre_x - (loft ? 6 : 0);
-    eye_y = centre_y - (loft ? 18 : indoor ? 9 : 0);
+    eye_y = centre_y - (loft ? 14 : indoor ? 8 : 0);
     if (indoor && field_party.members[0] < FIELD_OBJECTS) {
         const FieldObject *lead = field_objects + field_party.members[0];
         float offset = fminf(1, fmaxf(-1, (lead->x / 16.f - centre_x) / 74));
-        eye_x += 4 * offset;
-        yaw += .042f * offset;
+        eye_x += 2 * offset;
+        yaw += .027f * offset;
     }
     forward = cosf(yaw);
     side = sinf(yaw);
-    pitch = indoor ? .58f : market ? .725f : .90f;
+    pitch = indoor ? .682f : market ? .725f : .90f;
     tilt = sqrtf(1 - pitch * pitch);
-    zoom = indoor ? fminf(loft ? 1.19f : 1.14f, half_w / (loft ? 99.f : 125.f)) : market ? 1.09f : 1.04f;
+    zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
@@ -296,10 +300,7 @@ static void draw(void)
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
     village_place(&village);
     shadows();
-    if (indoor) {
-        fixture(129, loft ? 310 : 217, loft ? 128 : 126, loft ? 35 : 34);
-        fixture(130, loft ? 357 : 75, loft ? 89 : 129, loft ? 26 : 23);
-    }
+    if (indoor) house_lights(loft);
     nshvc_image_write(stage->sheet, stage->ink);
     for (int band = 0; band < 2; band++) nshvc_draw_list_clear(stage->bands[band], width, height);
     unsigned count = 0;
@@ -333,7 +334,8 @@ static void draw(void)
         .depth_max = 1};
     m.inputs[0] = W / 2;
     if (indoor) {
-        nshvc_vertex w = project(loft ? 391 : 104, loft ? 75 : 58, loft ? 33 : 38);
+        const HouseWindow *pane = house_window(place);
+        nshvc_vertex w = project(pane->x + (loft ? 256 : 0), pane->y, pane->sill + .5f * pane->height);
         m.inputs[0] = zoom;
         m.inputs[3] = w.x;
         m.inputs[4] = w.y;

@@ -37,11 +37,16 @@ vec3 paint(int k, vec2 st,float blur) {
 float openRay(ivec2 p,float y) {
     return smoothstep(-1.6,.2,255.*nshvc_image(p).r-y+1.25);
 }
-float sunshine(vec3 pos,vec3 window) {
+float sunshine(vec3 pos,vec3 window,vec2 size) {
     float run=pos.y-window.y;
-    vec2 pane=pos.xz+run*vec2(.46,.64)-window.xz;
-    float arch=length(vec2(pane.x,max(0.,pane.y-32.)*1.58));
-    float edge=(1.-smoothstep(17.,21.,arch))*smoothstep(-2.,2.,pane.y);
+    vec2 pane=pos.xz+run*vec2(.36,.51)-window.xz;
+    float edge=(1.-smoothstep(size.x*.5-2.,size.x*.5+2.,abs(pane.x)))
+              *smoothstep(-2.,2.,pane.y)*smoothstep(-2.,2.,size.y-pane.y);
+    // Keep the curtain texture intact. Only the transmitted light needs
+    // the shadows of the thin wooden dividers between the panes.
+    float bar=min(abs(pane.y-size.y*.48),abs(pane.y-size.y*.88));
+    if(size.x>20.) bar=min(min(bar,abs(pane.x)),abs(pane.y-size.y*.71));
+    edge*=.15+.85*smoothstep(.35,2.,bar);
     if(run<0. || edge<.001) return 0.;
     ivec2 p=ivec2(800,32)+ivec2(2.*(pane+vec2(0,window.z)));
     float transmission=openRay(p,pos.y)*.4;
@@ -70,68 +75,77 @@ vec4 shade(vec2 uv) {
     bool loft=nshvc_input(1)==2.;
     float t=nshvc_input(2);
     float gate=loft?smoothstep(.48,.84,nshvc_image(ivec2(128,int(nshvc_input(7)))).b):1.;
-    vec3 window=loft?vec3(135,75,16):vec3(104,58,21);
+    vec4 aperture=dataAt(ivec2(129,int(nshvc_input(7))));
+    vec3 window=aperture.rgb;
+    vec2 size=vec2(dataAt(ivec2(130,int(nshvc_input(7)))).b,aperture.a);
     vec2 pix=nshvc_pixel();
     vec2 fromWindow=(pix-vec2(nshvc_input(3),nshvc_input(4)))/nshvc_input(0);
     vec2 offset=pix/vec2(nshvc_input(5),nshvc_input(6))-.5;
-    float nearEdge=smoothstep(.28,.50,offset.y);
-    float blur=max(nearEdge,smoothstep(.26,.55,-offset.y)*.74);
+    float nearEdge=smoothstep(.255,.49,offset.y);
+    float blur=max(nearEdge,smoothstep(.27,.53,-offset.y)*.80);
     vec3 albedo=paint(k,st,blur);
     float ambient=a.a/255.,key=b.a/255.;
-    float direct=gate*sunshine(p,window);
+    float direct=gate*sunshine(p,window,size);
     vec3 lightmap=nshvc_image_between(vec2(672.,0)+p.xy).rgb;
     float contacts=lightmap.b*(1.-smoothstep(.2,5.,p.z));
-    float edge=min(p.x-(loft?42.:26.),(loft?199.:230.)-p.x);
+    float edge=min(p.x-(loft?48.:32.),(loft?192.:224.)-p.x);
     float wall=smoothstep(-3.,29.,min(edge,p.y-window.y+10.));
-    float shadow=1.-.76*contacts;
-    if(k==11) {
-        /* Sample native dark boards along the grain. */
-        float grain=noiseAt(vec2(floor(p.x/2.),floor(p.y*1.4)));
-        albedo*=vec3(1.37,1.12,1.01)*(.77+.27*noiseAt(vec2(face,3))+.09*grain);
-        albedo+=vec3(.038,.024,.014)*smoothstep(.82,.99,q.y);
-        if(min(st.x-rangeUV.r,rangeUV.g-st.x)<1.9 && abs(q.y-.49)<.07) albedo*=.41;
+    float shadow=1.-.72*contacts;
+    // The top-down height map softens the skylight in the lee of the
+    // furniture, outside the much narrower direct sunbeam.
+    float soft=0.;
+    for(int i=1;i<=4;i++) {
+        float reach=3.5*float(i);
+        vec2 tap=vec2(672.,0)+p.xy+vec2(.36,-1.)*reach;
+        float blocker=nshvc_image_between(tap).g*255.;
+        soft+=smoothstep(.14,.98,(blocker-p.z)/reach);
     }
-    if(k==13) albedo=mix(albedo,vec3(.57,.434,.31),.35);
-    if(k==1) albedo*=loft?vec3(1.23,1.21,1.19):vec3(.55,.53,.58);
-    if(k==3 && !loft) albedo*=vec3(.77,.74,.72);
-    if(k==23) albedo*=vec3(.25,.57,.60);
-    if(k==3 && !loft && p.z>32.) albedo*=.92+.08*noiseAt(vec2(face,0));
-    if(k==9 || k==10) albedo=mix(albedo,vec3(.18,.36,.19),.39);
+    shadow*=1.-soft*.096;
+    if(k==1) albedo*=vec3(.69,.66,.68);
+    if(k==9 || k==10) albedo*=vec3(1.,1.24,1.08);
+    if(k==11) {
+        // Original lengthwise floor grain, with shallow joints every
+        // eight dots. The wall shadow falls off towards the centre.
+        float seam=mod(p.x,8.);
+        albedo*=(loft?vec3(1.17,1.14,1.11):vec3(.82,.83,.83))*(.97+.08*noiseAt(vec2(floor(p.x/8.),0)));
+        albedo*=.78+.22*smoothstep(0.,.65,seam);
+        albedo+=vec3(.035,.025,.014)*smoothstep(7.5,8.,seam);
+    }
     if(p.z<3.) {
         vec2 actor=p.xy+vec2(336,loft?104.:120.);
         shadow*=1.-.90*nshvc_image_between(actor).b;
     }
     float pool=gate*source(p-window-vec3(0,6,16),vec3(47,54,43));
-    vec3 fill=mix(vec3(.46,.59,.92),vec3(.81,.825,.91),gate);
-    fill*=mix(.47,1.,wall)*(.20+.89*ambient);
+    vec3 fill=mix(vec3(.50,.60,.91),vec3(.97,.947,1.),gate);
+    fill*=mix(.65,1.,wall)*(.37+.74*ambient);
     vec3 colour=albedo*fill*shadow;
-    colour+=vec3(1.,.72,.38)*pool*(.058+albedo*.43);
-    colour+=(albedo*vec3(2.42,1.76,1.04)+vec3(.167,.112,.049))*direct*(.13+1.25*key);
-    float bounce=source(p-(loft?vec3(100,90,25):vec3(75,129,23)),vec3(26,24,24));
-    float fire=loft?source(p-vec3(54,99,26),vec3(18,23,26)):
-                    source(p-vec3(53,76,10),vec3(30,33,26));
-    float lamp=loft?source(p-vec3(169,81,54),vec3(19,15,20)):
-                    source(p-vec3(174,100,34),vec3(33,38,33));
-    vec3 wick=loft?vec3(54,128,35):vec3(217,126,34);
-    float hanging=source(p-wick,vec3(18,18,28));
-    float flames=(bounce+fire+lamp+hanging)*(.95+.05*sin(6.7*t)+.028*sin(11.*t));
-    colour+=(vec3(.95,.49,.108)*albedo+vec3(.19,.071,.016))*flames;
-    float edgeLight=pow(max(0.,dot(normal,normalize(vec3(.71,.2,.77)))),6.);
-    if(k==2 || k==21) colour+=vec3(.68,.48,.23)*edgeLight*(pool+flames+.25);
+    // The original has a small pool of light at the front door.
+    if(!loft) {
+        float door=source(p-vec3(176,196,0),vec3(23,39,19));
+        float bounce=source(p-vec3(141,131,38),vec3(39,26,27));
+        colour+=vec3(.97,.72,.44)*bounce*(.058+albedo*.21);
+        colour+=vec3(1.,.80,.51)*door*(.106+albedo*.84);
+    }
+    colour+=vec3(1.,.75,.43)*pool*(.032+albedo*.26);
+    colour+=(albedo*vec3(1.93,1.46,.88)+vec3(.102,.068,.025))*direct*(.06+1.43*key)*mix(.53,1.,smoothstep(20.,65.,p.y-window.y));
+    vec3 wick=loft?vec3(103,93,26):vec3(200,80,36);
+    float flame=source(p-wick,vec3(24,22,28))*(.94+.045*sin(6.7*t)+.028*sin(11.*t));
+    colour+=(vec3(.83,.40,.10)*albedo+vec3(.138,.054,.013))*flame;
+    float rim=pow(max(0.,dot(normal,normalize(vec3(.71,.2,.77)))),6.);
+    if(k==2 || k==21) colour+=vec3(.59,.43,.21)*rim*(pool+flame+.25);
     if(k==12) colour=vec3(1.95,1.23,.54);
-    float oil=halo((pix-fixture(129))/vec2(10,12));
-    float candles=halo((pix-fixture(130))/vec2(11,12));
-    colour+=vec3(.75,.35,.075)*(.74*oil+.54*candles)*(.95+.05*sin(6.7*t));
-    if(k==14) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.29,1.21,.99),gate)+vec3(.21,.17,.08)*gate;
-    float direction=(fromWindow.x+.49*fromWindow.y)/(14.+max(0.,fromWindow.y)*.136);
+    float oil=halo((pix-fixture(131))/vec2(9,11));
+    colour+=vec3(.68,.32,.073)*.49*oil*(.95+.05*sin(6.7*t));
+    if(k==14) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.23,1.16,.94),gate)+vec3(.08,.063,.03)*gate;
+    float direction=(fromWindow.x+.42*fromWindow.y)/(.4*size.x+max(0.,fromWindow.y)*.106);
     float shaft=halo(vec2(direction,fromWindow.y/106.))*smoothstep(-15.,12.,fromWindow.y);
     float gaps=.54+.46*smoothstep(.08,.78,abs(sin(direction*6.2)));
     float glow=halo(fromWindow/vec2(28,28));
-    colour+=vec3(1.,.77,.435)*gate*(.29*glow+.245*shaft*gaps+dust(fromWindow,t)*(.24*glow+.92*shaft));
-    colour+=vec3(.014,.024,.056)*(.56+.44*ambient);
-    float focus=1.-.62*nearEdge-.22*smoothstep(.29,.55,-offset.y);
+    colour+=vec3(1.,.77,.435)*gate*(.17*glow+.205*shaft*gaps+dust(fromWindow,t)*(.24*glow+.92*shaft));
+    colour+=vec3(.014,.017,.041)*(.56+.44*ambient);
+    float focus=1.-.50*nearEdge-.12*smoothstep(.28,.55,-offset.y);
     colour=mix(colour,vec3(.038,.041,.087),nearEdge*.38);
-    colour*=focus*(.45+.55*smoothstep(-13.,1.,p.z))*(1.-.50*dot(offset,offset));
+    colour*=focus*(.45+.55*smoothstep(-13.,1.,p.z))*(1.-.55*dot(offset,offset));
     vec3 bright=max(colour-.65,vec3(0));
     colour=min(colour,vec3(.65))+.35*(1.-exp(-bright/.35));
     return vec4(clamp(colour,0.,1.),1.);
