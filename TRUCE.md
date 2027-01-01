@@ -1,6 +1,6 @@
-# Truce and the Millennial Fair
+# From Truce to Marle’s return in 600 AD
 
-Start a new game. The enhanced view is on by default for the opening panorama, both floors of Crono's house, the nearby overworld and the Millennial Fair. Press **H** in those locations to switch between views. Leave H unassigned in the button settings. The choice lasts until you quit. Set `CT_TRUCE_ORIGINAL=1` before launch to start in the original view.
+Start a new game. The enhanced view is on by default for the opening panorama, both floors of Crono's house, the nearby overworld, the Millennial Fair and the main route through Queen Leene’s rescue and Marle’s return. Press **H** to switch between views. Leave H unassigned in the button settings. The choice lasts until you quit. Set `CT_TRUCE_ORIGINAL=1` before launch to start in the original view.
 
 Use the arrow keys to walk, **X** to interact and **Z** to cancel or run. Return confirms a name. Escape opens the pause screen.
 
@@ -37,7 +37,7 @@ cmake --build build/linux --target ct
 build/linux/ct
 ```
 
-## Test the opening
+## Test the story route
 
 On Mac use `bash Play-Mac.command --check`. The following Linux commands exercise the same logic and sound without a display. The null renderer submits the scene but produces no pixels. Use the Vulkan or Metal build to check the picture.
 
@@ -51,6 +51,14 @@ python3 native/ct/tests/truce.py "$PWD/build/null/ct"
 
 The replay uses the original English script and default controls. It starts a new game twice, meets Marle, returns her pendant, visits the lower square, stops at the candy stand, runs the Telepod experiment and follows her through the Gate. It compares map and story changes by update number, checks graphics switches and compares the two stereo mixes byte for byte. It uses temporary save directories. These are offline mixer tests. Check output through the speakers separately.
 
+For the longer test, keep the same resource directory and run the following command. Allow at least 1.2 GB of temporary storage for two uncompressed stereo files.
+
+```sh
+python3 native/ct/tests/truce.py "$PWD/build/null/ct" --guardia
+```
+
+[The extended input recording](native/ct/tests/guardia.py) walks the canyon, crosses the forest in both directions, visits the castle, recruits Frog, operates the Cathedral’s organs and switches, fights Yakra and goes back upstairs. It uses ordinary controls with run-ahead disabled. The last check requires the Queen’s room at story progress 33. Reaching Marle on the first visit or defeating Yakra alone cannot satisfy it.
+
 ## Check the models without cartridges
 
 With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes. A synthetic field checks that every drawn face has a texture and that a palette change reaches the window on the next frame. The test compares the kitchen and bedroom prints with their original map regions. It also checks the stair recess, worktop heights, clear exit and space for actor shadows.
@@ -58,7 +66,11 @@ With the engine checked out as in the Linux instructions, run the recording rend
 ```sh
 cc -std=c11 -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c native/ct/src/video/village_art.c native/ct/src/video/house.c -lm -o build/check-models
 build/check-models
+cc -std=c11 -Inative/ct/src native/ct/tests/guardia.c native/ct/src/video/guardia.c -lm -o build/check-guardia
+build/check-guardia
 ```
+
+The second test needs only a C compiler and the math library. It checks height bounds for the 600 AD fields and the positions of the bridge, ladder slopes, trees, stairs, bed, pews, organs and sanctuary floor.
 
 ## Where the textures come from
 
@@ -76,11 +88,21 @@ The camera turns slightly as the party crosses a room. Both the sprites and the 
 
 At load time the renderer projects the room geometry along the direction of sunlight and records the height of the furnishings above the floor. [house.shade](native/ct/shaders/house.shade) uses these maps for direct shadows and softer shading around furniture. The width of each beam comes from the model's window dimensions. Upstairs the original curtain animation controls the morning light. Each frame the renderer adds shadows for moving actors between the surface records and the lighting data.
 
+## From the Gate to the Queen’s room
+
+Follow [the scene rubric](FIDELITY.md) when extending this route. The revised downstairs is the visual reference. Preserve the walking space, doorways, tile art, lighting cues and sprite priority of each new place.
+
+[guardia.c](native/ct/src/video/guardia.c) defines two heights in the original field coordinates. The ground carries the party. The visible surface also includes the tree crowns, cliff edges, walls and furniture. [fair.c](native/ct/src/video/fair.c) samples the surface every four map dots and projects its triangles through the same lens as the party. The live tile layers supply the colour and foreground priority. This produces a continuous sculpted surface with the original painted fronts. It cannot show the backs of individual objects.
+
+- In Truce Canyon the wooden bridge sags between its banks and the stream sits below the planks. The two ladder slopes connect the ledges. The medieval overworld uses its own tiles and mist. The present-day cottages stay in 1000 AD.
+- Guardia Forest has overlapping tree crowns and moving patches of light. In the castle, the throne steps rise under the party, and the camera isolates the current stair landing. Light falls from the two windows over the bed on both visits.
+- The Cathedral uses the original organ, pews, carpet, switch and chest artwork. [fair.shade](native/ct/shaders/fair.shade) projects light from stained glass and candle brackets. It replaces the fixed shafts of light on the third layer while retaining dialogue. The gallery, organ room, passage and sanctuary lead back to the castle events.
+
 ## Rendering
 
 - The camera projects the world grid and the party's feet through the same lens. The engine draws a shared cottage mesh with two roof colours at 15 sites. The cottage walls, both roof colours and the small trees near Truce sample the live world map. The live world tiles supply the coastline, moving palette and relief elsewhere.
 - The fair has striped tents, stalls, a tiered fountain, stone railings, trees, flower beds and lamps. The bell hangs in a new arch and still uses its original animation. The two squares draw their own shadows and reserve the third layer's window rows for text. The Telepod machines, many paths and other details keep their original art.
 - The actors remain sprites. Changing the view changes how their feet reach the screen. The camera follows the game and has no free rotation. For placement and material definitions see [village.c](native/ct/src/video/village.c) and [village.shade](native/ct/shaders/village.shade).
-- The side areas include Gato's arena, the dance area and the Tent of Horrors. Menus, battles, incompatible screen effects and locations outside this slice use the original renderer. The game continues after the Gate. Movement, event scripts, collision, saves and audio use the upstream systems.
+- The fair side areas include Gato's arena, the dance area and the Tent of Horrors. Menus, battle effects, the flashback, incompatible screen effects and locations outside this route, including optional village interiors in 600 AD, retain the original renderer. The game continues after Marle rejoins. Movement, event scripts, collision, saves and audio use the upstream systems.
 
 The branch builds with [NativeSHVC 6.44.0](https://github.com/jeff-strutb/nativeshvc/tree/beb4c571e256dd5b59a7cddc3982976b5610b665). The packaged Mac build includes its notice, AGPL-3.0 licence and links to the corresponding source. See [the upstream port](https://github.com/jeff-strutb/chronotrigger) for the rights and licence information for the game and tools.

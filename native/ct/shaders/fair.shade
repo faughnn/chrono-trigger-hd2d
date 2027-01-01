@@ -77,6 +77,92 @@ vec3 floorColour(int n, vec2 p) {
     return nshvc_image(q).rgb;
 }
 
+/* A narrow core on the fixture and a much wider, slower falloff on stone. */
+vec3 flame(vec2 p, float t) {
+    float wave = .91+.09*sin(t*5.1)+.06*sin(t*11.7);
+    return wave*(vec3(.28,.11,.016)*pool(p,vec2(17,24))
+        + vec3(.34,.21,.08)*pool(p,vec2(5,8)) + vec3(.087,.043,.01)*pool(p,vec2(43,58)));
+}
+
+float shaft(vec2 p, float width, float lengthY) {
+    float side = abs(p.x+.34*p.y)/(width+.06*max(0.,p.y));
+    return (1.-smoothstep(.65,1.35,side))*smoothstep(-15.,12.,p.y)
+        *(1.-smoothstep(16.,lengthY,p.y));
+}
+
+vec3 middleAges(vec3 c, vec2 p, float s, float t, vec2 pos) {
+    float far = smoothstep(.10,.62,-pos.y);
+    float bright = max(c.r,max(c.b,c.g));
+    float stone = smoothstep(.008,.075,bright);
+    float motes = dust(p,t);
+    if (s==112. || s==113. || s==119.) {
+        bool wood = s==119.;
+        vec2 wind = vec2(.048,-.025)*t;
+        float shade = sky(p*.021+wind);
+        float gaps = smoothstep(.27,.78,sky(p*.056-wind*.57));
+        float a = p.x+.46*p.y;
+        float rays = .67*pow(.5+.5*cos(.043*a),7.)+.33*pow(.5+.5*cos(.119*a+1.),13.);
+        float sun = clamp(.28+.55*shade+.27*gaps+.41*rays,0.,1.);
+        c *= mix(vec3(.48,.65,.90),vec3(1.33,1.17,.96),sun);
+        c += vec3(.18,.15,.082)*rays*(.35+.65*gaps)*(.64+far);
+        if (s==112. && (p.y<45. || p.y>91.) && c.g>1.16*c.r && c.b>.76*c.g) {
+            float ripple = sky(p*vec2(.13,.47)-vec2(.07,t*1.35));
+            c += vec3(.07,.21,.24)*smoothstep(.46,.93,ripple);
+        }
+        c = mix(c,wood?vec3(.34,.51,.56):vec3(.58,.65,.74),far*.28);
+        return c + vec3(1.,.79,.39)*motes*(.35+.65*sun);
+    }
+
+    bool castle = s==120. || s==121. || s==122. || s==468. || s==480.;
+    vec3 glow = vec3(0.);
+    float beam = 0.;
+    if (s==120.) {
+        float u = abs(p.x-504.);
+        vec2 q = p.y>540. ? vec2(u-32.,p.y-614.) :
+            p.y>205. ? vec2(u-64.,p.y-313.) : vec2(abs(u-96.)-32.,p.y-119.);
+        glow = flame(q,t+sign(p.x-504.));
+        glow += vec3(.119,.072,.036)*pool(vec2(u,p.y-466.),vec2(74,76));
+        beam = shaft(vec2(p.x-545.,p.y-640.),24.,260.);
+    } else if (s==121. || s==122.) {
+        float room = s==122. ? 672. : 368.;
+        float landing = s==122. ? 888. : 136.;
+        float dx = p.x-room;
+        vec2 q = vec2(dx,p.y-623.);
+        beam = shaft(q+vec2(32.,0.),9.,172.)+shaft(q-vec2(32.,0.),9.,194.);
+        glow = vec3(.31,.245,.136)*pool(vec2(abs(q.x)-32.,q.y),vec2(15,26));
+        glow += flame(vec2(abs(p.x-landing)-32.,p.y-711.),t);
+        if (p.y>812.) glow += flame(vec2(abs(mod(p.x-8.,176.)-88.)-32.,p.y-870.),t);
+    } else if (s==468. || s==480.) {
+        float y = p.y<290. ? 103. : p.y<552. ? 391. : 631.;
+        glow = flame(vec2(abs(p.x-136.)-32.,p.y-y),t);
+    } else if (s==129. || s==198.) {
+        vec2 q = p-vec2(128.,67.);
+        beam = shaft(q,16.,200.)+.57*shaft(q+vec2(40.,0.),8.,136.)+.57*shaft(q-vec2(40.,0.),8.,136.);
+        glow = vec3(.24,.19,.075)*pool(q,vec2(21,36));
+        glow += vec3(.095,.052,.016)*pool(q-vec2(0.,93.),vec2(119,103));
+        if (s==129.) {
+            float prism = .5+.5*sin(.22*(q.x+.34*q.y));
+            glow += mix(vec3(.06,.18,.23),vec3(.24,.074,.022),prism)*beam;
+        }
+    } else if (s==130.) {
+        vec2 q = vec2(abs(p.x-640.),p.y);
+        vec2 d = q.y>558. ? vec2(abs(q.x-112.)-56.,q.y-634.) :
+            q.y>396. ? vec2(q.x-112.,q.y-457.) : vec2(q.x-176.,q.y-(q.y>240.?346.:170.));
+        glow = flame(d,t);
+    } else if (s==131.) {
+        float x = mod(p.x-16.,224.);
+        glow = flame(vec2(abs(x-112.)-65.,p.y-(p.y<190.?76.:p.y<419.?270.:p.y<564.?473.:609.)),t);
+        glow += vec3(.13,.072,.024)*pool(p-vec2(351.,329.),vec2(76,99));
+    } else {
+        glow = flame(vec2(abs(p.x-128.)-56.,p.y-586.),t);
+    }
+    vec3 cool = castle ? vec3(.81,.87,1.10) : vec3(.84,.9,1.12);
+    c *= cool + vec3(.29,.22,.11)*smoothstep(.1,.84,bright);
+    c += glow + vec3(.24,.175,.08)*beam;
+    c += vec3(.91,.70,.34)*motes*(.25+beam);
+    return c*mix(.22,1.,stone)+vec3(.038,.05,.083)*far*stone;
+}
+
 vec4 shade(vec2 uv) {
     vec4 data = nshvc_image(ivec2(uv));
     if (data.a == 0.0 || (data.a > 0.5) != (nshvc_input(0) > 0.5)) return vec4(0.0);
@@ -105,6 +191,12 @@ vec4 shade(vec2 uv) {
     float light = nshvc_image_between(uv+vec2(1.5,0.0)).g*(255.0/160.0);
     float shadow=data.b;
     c*=light*mix(vec3(1.),vec3(.12,.22,.46),shadow);
+    if (scene>=112. && scene!=434. && scene!=439.) {
+        c = middleAges(c,p,scene,t,pos);
+        c *= 1.-.52*dot(pos,pos);
+        c *= 1.-.23*smoothstep(.26,.55,pos.y);
+        return vec4(clamp(c,0.,1.),1.);
+    }
     if (scene == 434.0) {
         float spot = pool(p-vec2(128,141),vec2(84,84));
         c *= mix(vec3(0.62,0.58,0.98),vec3(1.29,1.12,0.97),spot);

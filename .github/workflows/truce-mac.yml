@@ -38,6 +38,8 @@ jobs:
           engine=$(find build -maxdepth 1 -name 'nativeshvc-*' -type d | head -1)
           cc -std=c11 -I"$engine/include" -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c native/ct/src/video/village_art.c native/ct/src/video/house.c -lm -o build/check-models
           build/check-models
+          cc -std=c11 -Inative/ct/src native/ct/tests/guardia.c native/ct/src/video/guardia.c -lm -o build/check-guardia
+          build/check-guardia
           cp "$engine/NOTICE" "$resources/NOTICE"
           cp "$engine/LICENSE" "$resources/LICENSE"
           cp LICENSE "$resources/ChronoTrigger-CC0.txt"

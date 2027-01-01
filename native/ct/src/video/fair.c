@@ -10,6 +10,7 @@
 #include "field/field_frame.h"
 #include "field/field_objects.h"
 #include "system/system.h"
+#include "video/guardia.h"
 #include "video/house.h"
 #include "video/picture_lines.h"
 #include "video/truce.h"
@@ -33,12 +34,17 @@ typedef struct Stage {
     nshvc_draw_list bands[2];
     u32 ink[W * (H + 1 + ART_HEIGHT)];
     float z[ROWS][COLS];
+    /* Fixed knots in field coordinates, with a final row at the map edge. */
+    float relief[MASK / STEP + 2][MASK / STEP + 2];
+    int relief_place;
     nshvc_vertex edge[2][COLS], faces[6 * COLS * BATCH];
 } Stage;
 
 static Stage *stage;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
-static bool showing;
+static bool showing, medieval, outdoors;
+static float floor_focus;
+static int room_left, room_top, room_right, room_bottom;
 static float pitch, tilt, zoom, eye_x, eye_y, side, forward;
 static const float lens = 435;
 
@@ -51,7 +57,7 @@ bool fair_place(void)
     case WEST: case EAST: case TELEPOD:
         return true;
     default:
-        return false;
+        return guardia_place(game.arrival.place);
     }
 }
 
@@ -83,6 +89,27 @@ static float floor_z(float y)
 static void build_stage(void)
 {
     int left = origin_x, top = origin_y;
+    if (medieval) {
+        if (stage->relief_place != place) {
+            for (int j = 0; j*STEP <= MASK+1; j++)
+                for (int i = 0; i*STEP <= MASK+1; i++)
+                    stage->relief[j][i] = guardia_surface(place, i*STEP, j*STEP);
+            stage->relief_place = place;
+        }
+        for (int j = 0; j < ROWS; j++) {
+            int y = top + j*STEP;
+            for (int i = 0; i < COLS; i++) {
+                int x = left + i*STEP;
+                if (outdoors) {
+                    int u = x < room_left ? room_left : x > room_right ? room_right : x;
+                    int v = y < room_top ? room_top : y > room_bottom ? room_bottom : y;
+                    stage->z[j][i] = stage->relief[v/STEP][u/STEP];
+                } else stage->z[j][i] = (unsigned)x <= MASK+1 && (unsigned)y <= MASK+1 ?
+                    stage->relief[y/STEP][x/STEP] : 0;
+            }
+        }
+        return;
+    }
     for (int j = 0; j < ROWS; j++) {
         float z = floor_z(top + j*STEP);
         for (int i = 0; i < COLS; i++) stage->z[j][i] = z;
@@ -107,6 +134,16 @@ static void build_stage(void)
    the original dialogue window and must never wrap into the scenery. */
 static u32 dot_at(int x, int y)
 {
+    /* The camera can see past the trees at the edge of a map. Continue
+       the outside strip of foliage into the unfocused margin. Never wrap
+       to the other bank or the Gate tiles kept below the clearing. */
+    if (outdoors) {
+        if (x < room_left) x = room_left + (room_left-1-x)%24;
+        if (x >= room_right) x = room_right-1 - (x-room_right)%24;
+        if (y < room_top) y = room_top + (room_top-1-y)%20;
+        if (y >= room_bottom) y = room_bottom-1 - (y-room_bottom)%20;
+    }
+    if (medieval && (x < room_left || x >= room_right || y < room_top || y >= room_bottom)) return 0;
     if (place == TENT && (y < 0 || y >= 224)) return 0;
 
     int at = ((y & MASK) >> 3) * FIELD_MAP_CELLS + ((x & MASK) >> 3);
@@ -211,9 +248,13 @@ static void shadows(void)
 
 static nshvc_vertex project(float x, float y, float z)
 {
+    float v = y - origin_y;
+    float dz = z - floor_focus;
+    /* The source UV already includes the vertical faces. Bring the high
+       vertices forward as the walls rise, keeping the original footprint. */
+    if (medieval) y += (place == FOREST || place == CLEARING ? .48f : .72f) * dz;
     float dx = (x - eye_x) * forward + (y - eye_y) * side;
     float dy = (y - eye_y) * forward - (x - eye_x) * side;
-    float dz = z - floor_z(centre_y);
     float depth = tilt * dy + pitch * dz;
     float w = 1 - depth / lens;
     return (nshvc_vertex){.x = half_w + zoom * dx / w,
@@ -221,7 +262,7 @@ static nshvc_vertex project(float x, float y, float z)
                           .z = 0.5f - depth / (900 * w),
                           .w = w,
                           .u = x - origin_x,
-                          .v = y - origin_y};
+                          .v = v};
 }
 
 /* A line between two posts. The cable sags in world space. Only the
@@ -286,11 +327,23 @@ static void draw(void)
         eye_x += 2 * offset;
         yaw += .027f * offset;
     }
+    if (medieval) {
+        yaw = place == QUEEN ? -.047f : place == KING ? .047f :
+            place == CANYON ? -.033f : place == FOREST ? .036f : .012f;
+        eye_y -= 5;
+        if (outdoors) {
+            eye_y += 30 * unit((room_top + 154 - centre_y) / 42.f);
+            eye_y -= 12 * unit((centre_y - room_bottom + 148) / 36.f);
+        }
+    }
+    floor_focus = medieval ? guardia_ground(place,centre_x,centre_y) : floor_z(centre_y);
     forward = cosf(yaw);
     side = sinf(yaw);
     pitch = indoor ? .682f : market ? .725f : .90f;
+    if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
     tilt = sqrtf(1 - pitch * pitch);
     zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
+    if (medieval) zoom = place == CLEARING ? 1.16f : place == NAVE || place == SANCTUARY ? 1.04f : 1.095f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
@@ -323,7 +376,7 @@ static void draw(void)
     }
     /* The model eye matches project(), including the depth of the terrace. */
     nshvc_view camera = {
-        .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_z(centre_y) + pitch * lens},
+        .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_focus + pitch * lens},
         .rot = {forward, side, 0, -side * pitch, forward * pitch, -tilt, side * tilt, -forward * tilt, -pitch},
         .f = zoom * lens,
         .cx = half_w,
@@ -356,12 +409,17 @@ void fair_prepare(bool allow, bool trace)
     int last = showing ? place : -1;
     showing = false;
     const Layer *a = picture.layer, *b = a+1;
+    /* The nave and the gallery draw their actors and floor on the sub
+       screen. The stained glass is composited over them by layer 3. */
+    unsigned floor_mask = SHOW_1 | SHOW_2;
+    bool sub_floor = (game.arrival.place == NAVE || game.arrival.place == GALLERY ||
+                      game.arrival.place == PASSAGE) && (picture.sub & floor_mask) == floor_mask;
     if (!allow || !fair_place() || picture.off || !picture.brightness || picture.mode != 1 ||
         picture.ground.on || picture.figure_count || picture.mode7.tiles || field_screen.waves[LAYER_2] ||
         picture.sprite_tiles != &field_sprite_tiles || a->map != field_maps || b->map != field_maps+1 ||
         a->tiles != &field_ground_tiles || b->tiles != a->tiles || a->scroll_x != b->scroll_x ||
         a->scroll_y != b->scroll_y || a->mosaic > 1 || b->mosaic > 1 ||
-        (picture.main & (SHOW_1|SHOW_2)) != (SHOW_1|SHOW_2) || !field_ground_tiles.tiles ||
+        (!sub_floor && (picture.main & floor_mask) != floor_mask) || !field_ground_tiles.tiles ||
         !field_maps[0].cells || !field_maps[1].cells) return;
     half_w = SCREEN_WIDTH/2 + view.margin;
     half_h = SCREEN_LINES/2 + view.margin_rows;
@@ -385,6 +443,24 @@ void fair_prepare(bool allow, bool trace)
     /* Keep triangle edges fixed to the map while the camera scrolls. */
     origin_x = (centre_x - W/2) & ~(STEP-1);
     origin_y = (centre_y - H/2) & ~(STEP-1);
+    medieval = guardia_place(place);
+    outdoors = place == CLEARING || place == FOREST || place == CANYON;
+    if (medieval) {
+        /* Several floors occupy adjacent rectangles in the same tile map.
+           Follow the game's changing scroll limits when the stairs turn. */
+        const ScrollLimits *r = &field_map.limits;
+        room_left = r->left * 16;
+        room_right = (r->right+1) * 16;
+        room_top = r->top * 16;
+        room_bottom = (r->bottom+1) * 16;
+        if (room_right > MASK+1 || room_bottom > MASK+1 ||
+            room_right <= room_left || room_bottom <= room_top) return;
+        /* The landing maps contain all three floors, one below another. */
+        if (place == EAST_STAIRS || place == WEST_STAIRS) {
+            room_top = centre_y < 288 ? 0 : centre_y < 552 ? 288 : 552;
+            room_bottom = centre_y < 288 ? 288 : centre_y < 552 ? 552 : 800;
+        }
+    }
     draw();
     showing = true;
     if (trace && last != place) fprintf(stderr, "truce: field %d\n", place);
@@ -393,10 +469,11 @@ void fair_prepare(bool allow, bool trace)
 bool fair_layer(unsigned layer, nshvc_layer *to)
 {
     if (!showing) return false;
-    /* The third layer has shadows painted for the flat awnings. Their
-       outlines would cross the new canvas when the eye moves. Only its
-       reserved window rows are needed over the rebuilt markets. */
-    if (layer == LAYER_3 && (place == SOUTH || place == NORTH) && stage->letters.id &&
+    /* Painted awning shadows and the Cathedral's shafts of light would
+       move out of alignment with their projected sources. Keep only the
+       reserved window rows on those maps. */
+    if (layer == LAYER_3 && (place == SOUTH || place == NORTH || place == NAVE || place == GALLERY ||
+                             place == PASSAGE || place == ORGAN || place == SANCTUARY) && stage->letters.id &&
         picture.layer[layer].map == field_maps + layer && picture.layer[layer].tiles == &field_over_tiles) {
         const Layer *from = picture.layer + layer;
         to->tiles = field_over_tiles.handle;
@@ -446,7 +523,7 @@ void fair_project_sprite(nshvc_sprite *s)
     int x = o->screen_x + field_slide_x - field_screen.shake_x;
     int y = o->screen_y + field_slide_y - field_screen.shake_y;
     int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
-    float z = floor_z(wy);
+    float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
     if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
     nshvc_vertex p = project(wx, wy, z);
     s->x += (int)floorf(p.x) - x - view.margin;

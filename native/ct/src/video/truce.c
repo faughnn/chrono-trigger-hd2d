@@ -19,7 +19,7 @@ enum { PIXELS = WIDTH * HEIGHT, GRID = WIDTH / STEP + 1 };
 typedef struct Surface {
     u32 texels[PIXELS + WIDTH];  /* index, light, water distance and priority, then one palette row */
     float heights[PIXELS];
-    u32 versions[3];
+    u32 versions[4];
     u16 palette[128];
     nshvc_vertex row[2][GRID], triangles[6 * GRID * 16];
 } Surface;
@@ -35,9 +35,14 @@ static int focus_x, focus_y;
 static bool in_truce(void)
 {
     Spot p = game.travel.walkers[0];
-    return game.arrival.place == FIRST_WORLD && world_map.number == 0 && world_shown == SHOWS_WORLD
-        && (game.story[STORY_PROGRESS] == 0 || (world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
-        && game.travel.by == BY_FOOT && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384))
+    bool present = game.arrival.place == FIRST_WORLD && world_map.number == 0;
+    bool past = game.arrival.place == FIRST_WORLD+1 && world_map.number == 1;
+    bool on_foot = world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
+        && game.travel.by == BY_FOOT;
+    bool road = past && p.x >= 176 && p.x <= 488 && p.y >= 176 && p.y <= 352;
+    bool truce = present && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384;
+    return world_shown == SHOWS_WORLD && ((present && game.story[STORY_PROGRESS] == 0) ||
+        (on_foot && (road || truce)))
         && picture.layer[0].map == &world_layer_maps[0] && picture.layer[1].map == &world_layer_maps[1]
         && picture.sprite_tiles == &world_sprite_tiles && picture.mode == 1;
 }
@@ -287,11 +292,14 @@ static void sculpt(void)
 /* A palette change only repacks the last row, preserving the game's animated colours. */
 static void refresh(void)
 {
-    u32 versions[] = { world_layer_maps[0].version, world_layer_maps[1].version, world_ground_tiles.version };
+    u32 versions[] = { world_layer_maps[0].version, world_layer_maps[1].version, world_ground_tiles.version,
+                       world_map.number };
     if (memcmp(land->versions, versions, sizeof versions) != 0) {
         sculpt();
-        for (unsigned i = 0; i < COUNT(green); i++) foundation(green[i]);
-        for (unsigned i = 0; i < COUNT(blue); i++) foundation(blue[i]);
+        if (world_map.number == 0) {
+            for (unsigned i = 0; i < COUNT(green); i++) foundation(green[i]);
+            for (unsigned i = 0; i < COUNT(blue); i++) foundation(blue[i]);
+        }
         memcpy(land->versions, versions, sizeof versions);
     } else if (memcmp(land->palette, picture.colours, sizeof land->palette) == 0) {
         return;
@@ -335,7 +343,7 @@ static void draw_grid(void)
     int top = (focus_y - 200) & ~(STEP - 1), bottom = focus_y + 184;
     float t = game.time.frames / 60.0f + game.time.seconds + game.time.minute_ones * 60;
     nshvc_material m = { .image = image, .shader = shader,
-        .inputs = { 0, HEIGHT, t, focus_x - LEFT, focus_y - TOP, width, height, game.story[STORY_PROGRESS] == 0 ? -1 : 0 } };
+        .inputs = { 0, HEIGHT, t, focus_x - LEFT, focus_y - TOP, width, height, world_map.number ? -2 : game.story[STORY_PROGRESS] == 0 ? -1 : 0 } };
     for (unsigned l = 0; l < 2; l++) nshvc_draw_list_clear(layers[l], width, height);
     int row = 0, count = 0;
     for (int y = top; y <= bottom; y += STEP, row++) {
@@ -360,7 +368,7 @@ static void draw_grid(void)
         }
         count = 0;
     }
-    buildings(m);
+    if (world_map.number == 0) buildings(m);
 }
 
 void truce_prepare(bool allow)

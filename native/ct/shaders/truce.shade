@@ -98,11 +98,16 @@ vec4 shade(vec2 uv) {
     float clouds = smoothstep(0.32, 0.84, truce_noise(uv * 0.011 + vec2(0.063,-0.022) * t));
     float light = data.g * (255.0 / 160.0) * (1.10 - 0.24 * clouds);
     vec2 feet = (delta + vec2(1.5,0.2)) / vec2(6.6,2.4);
-    if (nshvc_input(7) == 0.0) light *= 1.0 - 0.52 * exp(-dot(feet,feet));
+    if (nshvc_input(7) != -1.0) light *= 1.0 - 0.52 * exp(-dot(feet,feet));
     colour *= mix(vec3(0.68,0.84,1.08), vec3(1.13,1.04,0.90), smoothstep(0.45,1.15,light)) * light;
     colour += vec3(0.018,0.024,0.05);
     colour = mix(colour, vec3(0.78,0.84,0.93), horizon * 0.30);
     colour += vec3(0.10,0.063,0.018) * smoothstep(0.12,0.85,pos.x - pos.y);
+    if (nshvc_input(7) == -2.0) {
+        float mist = truce_noise(uv*.017+vec2(-.045*t,.01*t));
+        colour *= mix(vec3(.74,.87,1.08),vec3(1.11,1.04,.92),smoothstep(.2,.8,mist));
+        colour += vec3(.08,.11,.14)*horizon*mist;
+    }
     colour *= 1.0 - 0.27 * dot(pos,pos);
     return vec4(clamp(colour, 0.0, 1.0), 1.0);
 }

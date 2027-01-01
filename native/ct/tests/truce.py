@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Replay a new game from startup through the Millennial Fair, with and without H.
+"""Replay a new game from startup through the Fair or Marle’s return, with and without H.
 
 Pass a native executable with the default English data. The script isolates
 saves, checks draw transitions and compares the two output mixes exactly.
 """
 from pathlib import Path
+import argparse
 import filecmp
 import os
 import subprocess
-import sys
 import tempfile
 
 
-def inputs(toggle):
+def inputs(toggle, guardia=False):
     events = {}
 
     def press(frame, item, release='', length=3):
@@ -85,6 +85,9 @@ def inputs(toggle):
     talk(19830, 5800)
     walk(25800, ('left', 47), ('up', 88))
     talk(25960, 2000)
+    if guardia:
+        from guardia import after_gate
+        after_gate(press)
     if toggle:
         for frame in (6060, 6100, 7020, 7030):
             press(frame, 'key=48')
@@ -92,9 +95,28 @@ def inputs(toggle):
 
 
 UPDATES = 28200
+RETURN = 179000
 
 
-def check(exe):
+def check_route(route, guardia):
+    checkpoints = [(439, 6), (439, 8), (8, 10), (8, 12), (113, 12)]
+    if guardia:
+        checkpoints += [(112, 12), (497, 12), (119, 12), (120, 15), (468, 15),
+                        (122, 15), (122, 16), (120, 18), (119, 18), (129, 18), (129, 21),
+                        (130, 21), (131, 21), (132, 21), (198, 21), (198, 27),
+                        (120, 28), (468, 28), (122, 28), (122, 33)]
+    # Consume the trace in order to distinguish revisits to the same map.
+    steps = ((int(line.split()[1]), int(line.split()[2])) for line in route)
+    for checkpoint in checkpoints:
+        if checkpoint not in steps:
+            raise SystemExit(f'Missing {checkpoint} in {route}. Check language and input settings.')
+
+
+def check(exe, guardia=False):
+    updates = RETURN if guardia else UPDATES
+    locations = [2, 1, 5, 439, 8]
+    if guardia:
+        locations += [113, 112, 119, 120, 468, 122, 129, 130, 131, 132, 198]
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         mixes, routes = [], []
@@ -102,43 +124,49 @@ def check(exe):
             run = root / ('enhanced' if enhanced else 'original')
             run.mkdir()
             replay, mix = run / 'inputs.txt', run / 'mix.pcm'
-            replay.write_text(inputs(enhanced))
+            replay.write_text(inputs(enhanced, guardia))
             env = dict(os.environ, PORT_SAVEDIR=str(run), CT_TRUCE_TRACE='1')
             env.pop('CT_TRUCE_ORIGINAL', None)
             if not enhanced:
                 env['CT_TRUCE_ORIGINAL'] = '1'
-            cmd = [exe, '--headless', '--updates', str(UPDATES), '--input', str(replay), '--sound-heard', str(mix)]
-            result = subprocess.run(cmd, env=env, stderr=subprocess.PIPE, text=True, timeout=900)
+            cmd = [exe, '--headless', '--updates', str(updates), '--input', str(replay), '--sound-heard', str(mix)]
+            if guardia:
+                cmd.extend(['--ahead', '0'])
+            result = subprocess.run(cmd, env=env, stderr=subprocess.PIPE, text=True, timeout=5400 if guardia else 900)
             if result.returncode:
                 raise SystemExit(result.stderr)
             seen = [line for line in result.stderr.splitlines() if line.startswith('truce:')]
             route = [line for line in result.stderr.splitlines() if line.startswith('route:')]
+            check_route(route, guardia)
             routes.append(route)
-            # Map and story progress are sampled on real updates, including
-            # the first map beyond the fair. Compare the timings as well.
-            steps = [(int(line.split()[1]), int(line.split()[2])) for line in route]
-            for checkpoint in ((439, 6), (439, 8), (8, 10), (8, 12), (113, 12)):
-                if checkpoint not in steps:
-                    raise SystemExit(f'Missing {checkpoint} in {route}. Check language and input settings.')
             if enhanced:
-                for location in (2, 1, 5, 439, 8):
+                for location in locations:
                     if f'truce: field {location}' not in seen:
                         raise SystemExit(f'Missing field {location} in {seen}')
+                if guardia:
+                    road = seen[seen.index('truce: field 112') + 1:seen.index('truce: field 119')]
+                    if not any(line.startswith('truce: relief at ') for line in road):
+                        raise SystemExit('Missing 600 AD overworld between the canyon and the forest')
                 if seen.count('truce: original') != 2 or seen.count('truce: relief at 440 280') != 2:
                     raise SystemExit(f'Unexpected mode changes in {seen}')
                 if not seen[0].startswith('truce: relief at 504 '):
                     raise SystemExit(f'No opening panorama in {seen}')
             elif seen:
                 raise SystemExit(f'Unexpected drawing in original mode: {seen}')
-            if not mix.exists() or abs(mix.stat().st_size - UPDATES * 800 * 4) > 4096:
+            if not mix.exists() or abs(mix.stat().st_size - updates * 800 * 4) > 4096:
                 raise SystemExit('Missing or truncated audio')
             mixes.append(mix)
         if routes[0] != routes[1]:
             raise SystemExit(f'Story timing changed: {routes}')
         if not filecmp.cmp(*mixes, shallow=False):
             raise SystemExit('Audio changed when toggling the renderer')
-        print(f'Truce OK: {UPDATES} updates through the Gate, identical story timing and stereo mixes')
+        end = 'Marle’s return' if guardia else 'the Gate'
+        print(f'Truce OK through {end} at {updates} updates, identical story timing and stereo mixes')
 
 
 if __name__ == '__main__':
-    check(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('exe')
+    parser.add_argument('--guardia', action='store_true', help='continue through the Cathedral rescue')
+    args = parser.parse_args()
+    check(args.exe, args.guardia)

@@ -1,5 +1,9 @@
 # Chrono Trigger: bit-exact decompilation and native remaster
 
+> **HD-2D fork** · [Build and play](TRUCE.md) · [Scene fidelity rubric](FIDELITY.md)
+>
+> Press **H** to compare the original and enhanced views. The enhanced story route runs from Crono’s house through Marle’s return after the Cathedral rescue in 600 AD.
+
 ## Bring your classic game to a new generation
 
 **Jeffrey Wilbur, Strut B, LLC** ·
