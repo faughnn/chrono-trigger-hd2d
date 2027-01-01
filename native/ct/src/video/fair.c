@@ -13,9 +13,10 @@
 #include "video/picture_lines.h"
 #include "video/truce.h"
 #include "video/village.h"
+#include "video/village_art.h"
 
 enum {
-    W = 928,
+    W = ART_WIDTH,
     H = 464,
     STEP = 4,
     COLS = W / STEP + 1,
@@ -29,7 +30,7 @@ typedef struct Stage {
     nshvc_map letters;
     nshvc_shader shader;
     nshvc_draw_list bands[2];
-    u32 ink[W * (H + 1)];
+    u32 ink[W * (H + 1 + ART_HEIGHT)];
     float z[ROWS][COLS];
     nshvc_vertex edge[2][COLS], faces[6 * COLS * BATCH];
 } Stage;
@@ -152,6 +153,7 @@ static void paint(int left, int right)
         }
         stage->ink[W*H + 128] = 0xff000000u | (light / 140);
     }
+    village_art(place, stage->ink + W*H, dot_at);
     if (place == HOUSE || place == BEDROOM) return;
     for (int y = 0; y < H; y++) {
         int j = y / STEP;
@@ -328,7 +330,7 @@ void fair_prepare(bool allow, bool trace)
             static const Cell blank[FIELD_MAP_CELLS * FIELD_WINDOW_ROWS];
             nshvc_map_write(stage->letters, 0, 0, FIELD_MAP_CELLS, FIELD_WINDOW_ROWS, blank);
         }
-        stage->sheet = nshvc_image_create(W, H+1, NSHVC_IMAGE_RGBA);
+        stage->sheet = nshvc_image_create(W, H+1+ART_HEIGHT, NSHVC_IMAGE_RGBA);
         for (int i = 0; i < 2; i++) stage->bands[i] = nshvc_draw_list_create();
     }
     if (!stage->shader.id || !stage->sheet.id || !stage->bands[0].id || !stage->bands[1].id) return;

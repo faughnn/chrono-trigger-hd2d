@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "video/village.h"
+#include "video/village_art.h"
 
 enum Model {
     PAVILION,
@@ -31,35 +32,6 @@ enum Model {
     MODELS
 };
 
-/* The shader reads a material and a diffuse level from the two 128-dot
-   cells. Within each cell, coordinates measure distances along the face. */
-enum Finish {
-    OAK_WOOD,
-    WALNUT,
-    BRASS,
-    MARBLE,
-    LINEN,
-    INDIGO,
-    WINE,
-    SAFFRON,
-    TEAL,
-    LEAVES,
-    MOSS,
-    BARK,
-    LANTERN,
-    PLASTER,
-    WINDOW,
-    LEATHER,
-    WATER,
-    RUG,
-    PETAL,
-    CUSHION,
-    PAPER,
-    IRON,
-    VELVET,
-    GLASS,
-    DRAPES
-};
 typedef struct P {
     float x, y, z;
 } P;
@@ -85,23 +57,51 @@ static float distance_of(P a, P b)
     return sqrtf(x * x + y * y + z * z);
 }
 
-static void face(int kind, int light, P a, P b, P c, P d)
+typedef struct UV {
+    float u, v;
+} UV;
+
+static nshvc_mesh_vertex corner(P p, int kind, int light, UV at)
+{
+    return (nshvc_mesh_vertex){p.x, p.y, p.z, 128 * kind + 1 + at.u, 128 * light + 1 + at.v, 0};
+}
+
+static void wrap_face(int kind, int light, P a, P b, P c, P d, UV pa, UV pb, UV pc, UV pd)
 {
     if (used + 6 > CAPACITY) {
         used = CAPACITY;
         return;
     }
-    float u = 128 * kind + 1, v = 128 * light + 1;
-    float w = fminf(125, fmaxf(distance_of(a, b), distance_of(c, d)));
-    float h = fminf(125, fmaxf(distance_of(a, c), distance_of(b, d)));
     nshvc_mesh_vertex *p = vertices + used;
-    p[0] = (nshvc_mesh_vertex){a.x, a.y, a.z, u, v, 0};
-    p[1] = (nshvc_mesh_vertex){b.x, b.y, b.z, u + w, v, 0};
-    p[2] = (nshvc_mesh_vertex){c.x, c.y, c.z, u, v + h, 0};
+    p[0] = corner(a, kind, light, pa);
+    p[1] = corner(b, kind, light, pb);
+    p[2] = corner(c, kind, light, pc);
     p[3] = p[2];
     p[4] = p[1];
-    p[5] = (nshvc_mesh_vertex){d.x, d.y, d.z, u + w, v + h, 0};
+    p[5] = corner(d, kind, light, pd);
     used += 6;
+}
+
+/* A print spans the full panel, with 64 denoting its far edge. Other
+   surfaces measure along the actual edge and repeat at the tile scale. */
+static void face(int kind, int light, P a, P b, P c, P d)
+{
+    bool fit = village_fitted(kind);
+    float w = fit ? 64 : fminf(125, fmaxf(distance_of(a, b), distance_of(c, d)));
+    float h = fit ? 64 : fminf(125, fmaxf(distance_of(a, c), distance_of(b, d)));
+    wrap_face(kind, light, a, b, c, d, (UV){0, 0}, (UV){w, 0}, (UV){0, h}, (UV){w, h});
+}
+
+static void front(int kind, float x, float y, float z, float w, float h)
+{
+    face(kind, 12, point(x - w / 2, y, z + h), point(x + w / 2, y, z + h), point(x - w / 2, y, z),
+         point(x + w / 2, y, z));
+}
+
+static void cover(int kind, float x, float y, float z, float w, float h)
+{
+    face(kind, kind == CARPET ? 11 : 14, point(x - w / 2, y - h / 2, z), point(x + w / 2, y - h / 2, z),
+         point(x - w / 2, y + h / 2, z), point(x + w / 2, y + h / 2, z));
 }
 
 /* Blocks sit on z, with their centre in plan at x,y. */
@@ -141,6 +141,11 @@ static void pot(int k, float x, float y, float z, float r, float h)
 
 /* Rings of leaves get different radii on each branch. The texture adds
    the small leaves, while the crowns themselves break up the skyline. */
+static UV branch_uv(P p, float x, float y, float z, int seed)
+{
+    return (UV){42 + (p.x - x) * .96f + seed * 3, 42 + (p.y - y) * .77f - (p.z - z) * .64f + seed};
+}
+
 static void crown(int k, float x, float y, float z, float r, float h, int seed)
 {
     P prev[11], now[11];
@@ -155,7 +160,9 @@ static void crown(int k, float x, float y, float z, float r, float h, int seed)
         if (j)
             for (int i = 0; i < 10; i++) {
                 int light = 4 + j * 2 + 2 * sinf(turn * i / 10) - cosf(turn * i / 10);
-                face(k, light, now[i], now[i + 1], prev[i], prev[i + 1]);
+                wrap_face(k, light, now[i], now[i + 1], prev[i], prev[i + 1], branch_uv(now[i], x, y, z, seed),
+                          branch_uv(now[i + 1], x, y, z, seed), branch_uv(prev[i], x, y, z, seed),
+                          branch_uv(prev[i + 1], x, y, z, seed));
             }
         for (int i = 0; i < 11; i++) prev[i] = now[i];
     }
@@ -209,31 +216,36 @@ static void lamp(void)
     lantern(0, 0, 39, 1.22f);
 }
 
+/* Map a side view of the original bell-shaped canopy onto the rings.
+   The centre star faces the player. The back shares the front's fabric. */
+static UV dome_uv(float angle, float radius, float middle, float drop)
+{
+    return (UV){32 + radius * sinf(angle), middle + drop * fabsf(cosf(angle))};
+}
+
 static void pavilion(int model)
 {
     int stripe = model == PAVILION ? INDIGO : model == MARQUEE ? VELVET : WINE;
-    float r = 29;
-    int n = 24;
-    /* The canvas gathers above each post. Cut the front panels away
-       for the door, then finish the eaves with a gilded scallop. */
-    for (int i = 0; i < n; i++) {
-        float a = turn * i / n, b = turn * (i + 1) / n;
-        int k = (i / 2) % 2 ? (model == MARQUEE ? INDIGO : LINEN) : stripe;
-        int sun = 10 + 3 * sinf(a) - 2 * cosf(a);
-        float h = 39 - (i % 2) * 2, hn = 39 - ((i + 1) % 2) * 2;
-        P u = arc(0, 0, h, r, r * .84f, a), v = arc(0, 0, hn, r, r * .84f, b);
-        P m = arc(0, 0, 50, 12, 10, a), l = arc(0, 0, 50, 12, 10, b);
-        P tip = point(0, 0, 67);
-        face(k, sun + 3, m, l, u, v);
-        face(k, sun + 2, tip, tip, m, l);
-        P c = arc(0, 0, h - 6, r, r * .84f, a), d = arc(0, 0, hn - 6, r, r * .84f, b);
-        face(k, sun, u, v, c, d);
-        P g = c, j = d;
-        g.z -= 1.4f;
-        j.z -= 1.4f;
-        face(BRASS, sun + 2, c, d, g, j);
-        if (i >= 2 && i < n - 2) {
-            face(k, sun - 2, arc(0, 0, 36, 26, 21, a), arc(0, 0, 36, 26, 21, b), arc(0, 0, 0, 29, 23, a),
+    int print = model == PAVILION ? BLUE_DOME : ROSE_DOME;
+    enum { PANELS = 24 };
+    for (int i = 0; i < PANELS; i++) {
+        float a = turn * i / PANELS, b = turn * (i + 1) / PANELS;
+        int sun = 12 + 2 * sinf(a) - cosf(a);
+        float h = 38 - (i % 2) * 2, hn = 38 - ((i + 1) % 2) * 2;
+        P top = point(0, 0, 66);
+        P m = arc(0, 0, 59, 13, 11, a), l = arc(0, 0, 59, 13, 11, b);
+        P p = arc(0, 0, 49, 24, 20, a), q = arc(0, 0, 49, 24, 20, b);
+        P u = arc(0, 0, h, 29, 24, a), v = arc(0, 0, hn, 29, 24, b);
+        P c = arc(0, 0, h - 4, 27, 22, a), d = arc(0, 0, hn - 4, 27, 22, b);
+        UV tip = {32, 4}, ma = dome_uv(a, 12, 14, 6), mb = dome_uv(b, 12, 14, 6);
+        UV pa = dome_uv(a, 24, 26, 10), pb = dome_uv(b, 24, 26, 10);
+        UV ua = dome_uv(a, 29, 36, 19), ub = dome_uv(b, 29, 36, 19);
+        wrap_face(print, sun + 1, top, top, m, l, tip, tip, ma, mb);
+        wrap_face(print, sun + 1, m, l, p, q, ma, mb, pa, pb);
+        wrap_face(print, sun, p, q, u, v, pa, pb, ua, ub);
+        wrap_face(print, sun - 2, u, v, c, d, ua, ub, dome_uv(a, 27, 39, 21), dome_uv(b, 27, 39, 21));
+        if (i >= 2 && i < PANELS - 2) {
+            face(stripe, sun - 2, arc(0, 0, 36, 26, 21, a), arc(0, 0, 36, 26, 21, b), arc(0, 0, 0, 29, 23, a),
                  arc(0, 0, 0, 29, 23, b));
         }
     }
@@ -242,13 +254,11 @@ static void pavilion(int model)
         block(BRASS, 14 * s, 19, 10, 3, 3, 2);
         lantern(16 * s, 21, 17, .6f);
     }
-    block(WALNUT, 0, 21, 30, 28, 2, 3);
-    block(BRASS, 0, 23, 29, 17, 1, 6);
-    block(stripe, 0, 24, 30, 15, 1, 4);
-    for (int i = -1; i <= 1; i++) {
-        float x = i * 4;
-        face(BRASS, 14, point(x, 25, 34), point(x + 2, 25, 32), point(x - 2, 25, 32), point(x, 25, 30));
-    }
+    block(WALNUT, 0, 22, 32, 31, 3, 11);
+    if (model == MARQUEE)
+        front(MASK_FACE, 0, 25, 24, 28, 25);
+    else
+        front(SIGNBOARD, 0, 25, 31, 32, 14);
     if (model == MARQUEE)
         for (int s = -1; s <= 1; s += 2) {
             band(VELVET, 21 * s, 0, 20, 10, 9, 24, 10);
@@ -273,24 +283,25 @@ static void stall(int model)
     block(WALNUT, 0, 7, 9, 33, 12, 2);
     block(stripe, 0, 12.5f, 2, 23, 1, 8);
     block(BRASS, 0, 13, 3, 23, 1, 1);
-    for (int i = 0; i < 7; i++) {
-        int fabric = i % 2 ? LINEN : stripe;
-        float x = -17.5f + 5 * i;
-        face(fabric, 11, point(x, -9, 39), point(x + 5, -9, 39), point(x, 0, 34), point(x + 5, 0, 34));
-        face(fabric, 14, point(x, 0, 34), point(x + 5, 0, 34), point(x, 12, 31), point(x + 5, 12, 31));
-        face(fabric, 9, point(x, 12, 31), point(x + 5, 12, 31), point(x, 12, 27), point(x + 5, 12, 27));
-        P p = point(x + 2.5f, 12, 25);
-        face(fabric, 10, point(x, 12, 27), point(x + 5, 12, 27), p, p);
+    int fabric = model == SWEETS ? PINK_CLOTH : model == WARES ? ORANGE_CLOTH : SIDE_CLOTH;
+    for (int i = 0; i < 8; i++) {
+        float x = -18 + i * 4.5f, y = x + 4.5f;
+        float sag = sinf(turn * i / 16), next = sinf(turn * (i + 1) / 16);
+        P a = point(x, -9, 39), b = point(y, -9, 39);
+        P c = point(x, 0, 36 - 3 * sag), d = point(y, 0, 36 - 3 * next);
+        P e = point(x, 12, 31 - 2 * sag), f = point(y, 12, 31 - 2 * next);
+        P g = point(x, 12, 26 - 2 * sag), h = point(y, 12, 26 - 2 * next);
+        float l = 8 * i, r = 8 * (i + 1);
+        wrap_face(fabric, 13, a, b, c, d, (UV){l, 0}, (UV){r, 0}, (UV){l, 24}, (UV){r, 24});
+        wrap_face(fabric, 14, c, d, e, f, (UV){l, 24}, (UV){r, 24}, (UV){l, 48}, (UV){r, 48});
+        wrap_face(fabric, 11, e, f, g, h, (UV){l, 48}, (UV){r, 48}, (UV){l, 64}, (UV){r, 64});
     }
     for (int s = -1; s <= 1; s += 2) {
         block(BRASS, 13 * s, 12, 25, 1.3f, 1.3f, 3.8f);
         pot(SAFFRON, 13 * s, 12, 23, 1.1f, 2);
     }
-    for (int i = 0; i < 4; i++) {
-        float x = i * 6 - 9;
-        pot(i % 2 ? TEAL : WINE, x, 8, 11, 2.5f, 3.5f);
-        pot(i % 2 ? SAFFRON : PETAL, x, 8, 14, 1.7f, 2);
-    }
+    block(OAK_WOOD, 0, 7, 10, 33, 17, 1.4f);
+    cover(model == SWEETS ? TRAY : DISHES, 0, 7, 11.5f, 32, 17);
 }
 
 static void fountain(void)
@@ -446,14 +457,10 @@ static void banquet(void)
 static void bookcase(float x, float y)
 {
     block(WALNUT, x, y, 0, 30, 9, 42);
-    for (int j = 0; j < 4; j++) {
-        block(OAK_WOOD, x, y + 4, j * 10 + 1, 31, 9, 2);
-        for (int i = 0; i < 8; i++) {
-            int cover[] = {LEATHER, WINE, TEAL, INDIGO, BARK};
-            float px = x - 11 + i * 3;
-            block(cover[(i + 2 * j) % 5], px, y + 6, 3 + j * 10, 2.7f, 4, 5 + (i + j) % 3);
-            block(BRASS, px, y + 8, 4 + j * 10, 2.4f, 1, .6f);
-        }
+    for (int j = 0; j < 2; j++) {
+        block(WALNUT, x, y + 5, 2 + j * 20, 27, 4, 19);
+        front(SHELVES, x, y + 7.3f, 2 + j * 20, 27, 19);
+        block(OAK_WOOD, x, y + 4, 1 + j * 20, 31, 9, 2);
     }
     block(OAK_WOOD, x, y + 2, 42, 32, 12, 3);
 }
@@ -464,38 +471,40 @@ static void upstairs(void)
     sides(304, 448, 81, 208);
     casement(391, 87, 18);
     bookcase(430, 89);
-    /* Bed, quilt, folded linen and the runner by the bed. */
+    /* Bed, quilt and folded linen. */
     legs(424, 135, 32, 54, 10);
     block(WALNUT, 424, 109, 0, 33, 3, 23);
     block(OAK_WOOD, 424, 109, 22, 35, 4, 2);
     block(LINEN, 424, 136, 10, 30, 48, 5);
     block(PAPER, 424, 118, 15, 20, 9, 3);
+    cover(LINEN_FOLD, 424, 118, 18.1f, 20, 9);
     block(CUSHION, 424, 142, 15, 31, 34, 2);
+    cover(QUILT, 424, 142, 17.1f, 31, 34);
     block(LINEN, 424, 128, 17, 31, 5, 1);
     block(WALNUT, 424, 161, 4, 33, 3, 12);
     block(OAK_WOOD, 424, 163, 6, 25, 1, 7);
     block(OAK_WOOD, 424, 161, 16, 30, 4, 1);
-    block(BRASS, 424, 164, 8, 4, 1, 3);
+    front(HEADBOARD, 424, 164.1f, 5, 28, 11);
+    front(HEADBOARD, 424, 110.7f, 9, 29, 14);
     for (int s = -1; s <= 1; s += 2) {
         block(OAK_WOOD, 424 + s * 15, 161, 0, 3, 3, 18);
         pot(BRASS, 424 + s * 15, 161, 18, 2, 3);
     }
-    block(RUG, 399, 147, .2f, 14, 39, .2f);
     legs(339, 96, 44, 18, 15);
     chair(341, 117);
     block(LEATHER, 334, 97, 15, 14, 9, 1);
     block(PAPER, 334, 97, 16, 12, 8, .5f);
-    block(LEATHER, 334, 97, 16, 1, 8, .6f);
+    cover(OPEN_BOOK, 334, 97, 16.7f, 14, 10);
     lantern(352, 94, 15, .72f);
     block(OAK_WOOD, 315, 96, 0, 12, 18, 19);
     for (int i = 0; i < 3; i++) {
         block(WALNUT, 315, 105, 6 * i + 1, 11, 1, 5);
-        pot(BRASS, 315, 106, 6 * i + 2, 1, 1.5f);
+        front(CABINET, 315, 105.6f, 6 * i + 1, 11, 5);
     }
     /* Framed prints and a storage chest under the window. */
     block(BRASS, 332, 87, 32, 14, 2, 17);
     block(TEAL, 332, 88, 33, 12, 1, 15);
-    block(PAPER, 334, 89, 37, 5, 1, 7);
+    front(FRAMED, 332, 89, 32, 14, 17);
     block(OAK_WOOD, 379, 94, 0, 24, 11, 10);
     block(WALNUT, 379, 94, 9, 25, 12, 3);
     block(BRASS, 379, 100, 7, 3, 2, 4);
@@ -510,6 +519,29 @@ static void upstairs(void)
     block(WALNUT, 340, 190, 0, 3, 34, 16);
 }
 
+/* Follow the wooden crest in the 34 by 15 dot sofa front. Above that
+   curve the field painting changes to wall boards. */
+static void sofa(void)
+{
+    static const int top[] = {8, 5, 4, 3, 1, 0, 1, 3, 4, 5, 8};
+    for (int i = 0; i < 10; i++) {
+        float x = 132 + 4 * i, left = top[i], right = top[i + 1];
+        P a = point(x, 148, 26 - left), b = point(x + 4, 148, 26 - right);
+        P c = point(x, 142, a.z), d = point(x + 4, 142, b.z);
+        float u = i * 6.4f, v = (i + 1) * 6.4f;
+        wrap_face(SOFA, 12, a, b, point(x, 148, 11), point(x + 4, 148, 11), (UV){u, left * 64 / 15},
+                  (UV){v, right * 64 / 15}, (UV){u, 64}, (UV){v, 64});
+        face(OAK_WOOD, 13, c, d, a, b);
+        face(VELVET, 8, d, c, point(x + 4, 142, 7), point(x, 142, 7));
+    }
+    legs(152, 150, 44, 16, 7);
+    block(WINE, 152, 151, 7, 42, 14, 4);
+    for (int s = -1; s <= 1; s += 2) {
+        block(LEATHER, 152 + s * 20, 151, 4, 5, 15, 11);
+        block(OAK_WOOD, 152 + s * 20, 145, 7, 3, 6, 11);
+    }
+}
+
 static void kitchen(void)
 {
     wall(80, 61, 96, 59);
@@ -521,7 +553,7 @@ static void kitchen(void)
     block(WALNUT, 83, 72, 16, 86, 16, 3);
     for (int i = 0; i < 7; i++) {
         block(LEATHER, 47 + i * 12, 79, 2, 10, 2, 12);
-        block(BRASS, 50 + i * 12, 80, 10, 2, 2, 2);
+        front(CABINET, 47 + i * 12, 80.1f, 2, 10, 12);
     }
     block(IRON, 66, 72, 19, 24, 13, 2);
     block(IRON, 68, 67, 22, 6, 6, 38);
@@ -530,10 +562,12 @@ static void kitchen(void)
     for (int i = 0; i < 3; i++) pot(i ? LINEN : TEAL, 92 + i * 9, 74, 19, 3, 4);
 
     block(RUG, 80, 144, .2f, 64, 62, .3f);
+    cover(CARPET, 80, 144, .61f, 64, 62);
     legs(80, 142, 32, 44, 14);
+    cover(TABLE_TOP, 80, 142, 14.1f, 31, 43);
     chair(80, 104);
     chair(47, 141);
-    block(LINEN, 80, 142, 14, 13, 44, .4f);
+
     pot(TEAL, 86, 139, 14.4f, 4, 6);
     crown(MOSS, 86, 139, 22, 6, 5, 1);
     for (int i = 0; i < 4; i++) pot(i % 2 ? PETAL : PAPER, 84 + i * 1.6f, 139 + (i % 2) * 2, 26, 1, 2);
@@ -549,10 +583,7 @@ static void kitchen(void)
     wall(153, 112, 46, 35);
     lantern(154, 118, 17, .75f);
     lantern(201, 74, 24, .84f);
-    legs(152, 150, 44, 16, 7);
-    block(VELVET, 152, 145, 7, 43, 6, 15);
-    block(WINE, 152, 151, 7, 42, 14, 4);
-    for (int s = -1; s <= 1; s += 2) block(LEATHER, 152 + s * 20, 151, 4, 5, 15, 11);
+    sofa();
     block(RUG, 191, 186, .2f, 34, 12, .3f);
     block(WALNUT, 193, 74, 41, 43, 6, 2);
     for (int i = 0; i < 4; i++) pot(i % 2 ? TEAL : LEATHER, 177 + i * 6, 74, 43, 2.4f, 5 + (i % 2) * 2);
@@ -560,7 +591,8 @@ static void kitchen(void)
     for (int i = 0; i < 3; i++) pot(i % 2 ? TEAL : MARBLE, 135 + i * 6, 117, 32, 2.6f, 4);
     block(BRASS, 183, 74, 16, 10, 1, 14);
     block(INDIGO, 183, 75, 17, 8, 1, 12);
-    block(PAPER, 183, 76, 19, 4, 1, 5);
+    front(FRAMED, 183, 76, 16, 10, 14);
+    front(CLOCK, 162, 117, 18, 13, 14);
     for (int i = 0; i < 5; i++) pot(WINE, 92 + i * 3, 72, 19, 1, 2);
 }
 
@@ -688,7 +720,8 @@ static void put(const Village *v, int type, int x, int y, float scale)
     if (type == UPSTAIRS || type == KITCHEN) return;
     int w = type <= MARQUEE ? 40 : type <= SIDE_STALL ? 24 : type <= CEDAR ? 35 : type == LAMP ? 7 : 28;
     int h = type <= MARQUEE ? 32 : type <= SIDE_STALL ? 17 : type <= CEDAR ? 28 : type == LAMP ? 7 : 17;
-    shade_floor(v, x - 8 * scale, y + 3 * scale, w * scale, h * scale, 146);
+    if (type <= CEDAR) shade_floor(v, x - 15 * scale, y + 10 * scale, w * scale, h * scale, 170);
+    shade_floor(v, x - 8 * scale, y + 3 * scale, w * scale, h * scale, 182);
     shade_floor(v, x, y, w * scale * .72f, h * scale * .72f, 168);
 }
 
@@ -745,7 +778,9 @@ static void market(const Village *v, const Site *sites, unsigned n)
         else if (s.type <= ROSE_TENT)
             patch(v, s.x, s.y - 17, 32, 42, PAVING);
         else
-            patch(v, s.x, s.y - 12, 16, 34, PAVING);
+            /* Allow for the taller painted side counters and include
+               their front plinths in the replacement footprint. */
+            patch(v, s.x, s.y - 9, 16, 41, PAVING);
     }
     for (unsigned i = 0; i < n; i++) {
         Site s = sites[i];
@@ -872,7 +907,7 @@ void village_forest(nshvc_draw_list list, const nshvc_view *view, nshvc_material
     if (!count || !village_ready()) return;
     m.shader = shader;
     m.inputs[0] = 0;
+    m.inputs[7] = m.inputs[1];
     m.inputs[1] = 496;
-    m.inputs[7] = 0;
     nshvc_draw_mesh(list, models[COPSE].mesh, view, trees, count, &m);
 }

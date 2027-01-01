@@ -35,33 +35,29 @@ vec3 truce_sea(vec2 p, float distanceToLand, float t, float x) {
     return colour;
 }
 
-/* Mesh UVs select the facade, sides, gable, roof halves and chimney.
-   Keep the same cloud field as the landscape below the eaves. */
+/* The indexed sheet still contains the original painted houses,
+   including the eaves hidden beneath each instance. */
+vec3 townDot(ivec2 dotAt) {
+    return truce_ink(nshvc_image(dotAt+ivec2(112,96)));
+}
 vec3 cottage(vec2 uv) {
-    float face = floor(uv.x/16.0);
-    vec2 p = floor(mod(uv,16.0));
-    vec3 beam = vec3(0.26,0.15,0.105);
-    vec3 plaster = vec3(0.96,0.79,0.52);
-    vec3 c = plaster;
-    if (face < 2.5) {
-        if (p.x < 2.0 || p.x >= 14.0 || p.y < 2.0 || p.y > 13.0) c = beam;
-        if (face == 0.0 && abs(p.x-7.5)<2.5 && p.y >= 5.0) c = beam*0.68;
-        if (face < 2.0 && abs(abs(p.x-7.5)-4.5)<1.5 && abs(p.y-6.0)<3.0)
-            c = vec3(1.0,0.73,0.26);
-        if (face == 1.0) c *= 0.72;
-        if (face == 2.0 && abs(p.x-7.5)<1.0) c = beam;
-        c *= 0.65+0.35*smoothstep(0.0,7.0,p.y);
-    } else if (face < 4.5) {
-        c = nshvc_input(7) < 1.5 ? vec3(0.07,0.49,0.32) : vec3(0.13,0.29,0.65);
-        float row = floor(p.y/3.0);
-        float tile = floor((p.x+mod(row,2.0)*2.0)/4.0);
-        c *= 0.86 + 0.28*truce_hash(vec2(tile,row));
-        c *= face == 3.0 ? 0.72 : 1.18;
-        if (mod(p.y,3.0)==2.0) c *= 0.82;
-        if (p.y < 2.0) c += vec3(0.19,0.17,0.12);
-        if (p.x >= 14.0 || p.y >= 15.0) c = beam;
+    int face=int(floor(uv.x/16.));
+    vec2 p=mod(uv,16.)/16.;
+    bool green=nshvc_input(7)<1.5;
+    vec3 c;
+    if (face==3 || face==4) {
+        // Both swatches run from a highlight down to the dark eave.
+        ivec2 roof=green?ivec2(425,244):ivec2(352,247);
+        c=townDot(roof+ivec2(p*vec2(5.,4.)));
+        c*=face==3?.76:1.26;
+    } else if (face<=2) {
+        ivec2 wall=green?ivec2(434,264):ivec2(347,284);
+        c=townDot(wall+ivec2(p*vec2(8.,4.)));
+        if (face==1) c*=.77;
+        if (face==2) c=townDot(ivec2(418,252)+ivec2(p*vec2(4.,4.)));
     } else {
-        c = face == 5.0 ? plaster : beam*(face == 6.0 ? 1.7 : 1.0);
+        c=townDot(ivec2(348,294)+ivec2(p*vec2(4.,2.)));
+        if (face==5) c*=1.38;
     }
     vec2 pos = nshvc_pixel()-0.5*vec2(nshvc_input(5),nshvc_input(6));
     vec2 at = vec2(nshvc_input(3),nshvc_input(4))+pos*vec2(0.96,1.22);
