@@ -18,6 +18,7 @@
 #include "system/window_shapes.h"
 #include "video/picture.h"
 #include "video/view.h"
+#include "video/truce.h"
 #ifdef CT_SETUP
 #include "setup.h"
 #endif
@@ -93,6 +94,7 @@ static void update(const nshvc_input *input)
     controls_read(input);
     settings_update();
     if (!pause_update(input)) {
+        truce_input(input);
         turned = false;
         pads_read();
         language_update();
@@ -160,6 +162,10 @@ int main(int argc, char **argv)
     if (!setup_start(argc, argv, &status)) {
         return status;
     }
+#endif
+#ifdef CT_MAC_EXTERNAL
+    extern bool mac_choose_data(void);
+    if (!mac_choose_data()) return 0;
 #endif
     return nshvc_run(&game, argc, argv);
 }

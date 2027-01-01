@@ -28,3 +28,14 @@ jobs:
           otool -L build/mac/ct.app/Contents/MacOS/ct | grep -E 'AudioToolbox|CoreAudio'
           test -s build/mac/ct.app/Contents/Resources/shaders/turned.metallib
           test ! -f build/mac/ct.app/Contents/Resources/game.dat
+          test -s build/mac/ct.app/Contents/Resources/shaders/truce.metallib
+          lipo -verify_arch arm64 x86_64 build/mac/ct.app/Contents/MacOS/ct
+          mv build/mac/ct.app "build/mac/Truce.app"
+          codesign --force --sign - "build/mac/Truce.app"
+          codesign --verify --strict "build/mac/Truce.app"
+          ditto -c -k --keepParent build/mac/Truce.app Truce-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Truce-macOS-universal
+          path: Truce-Mac.zip
+          if-no-files-found: error

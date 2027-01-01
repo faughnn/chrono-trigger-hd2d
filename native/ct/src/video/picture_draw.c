@@ -10,6 +10,7 @@
 
 #include "video/picture.h"
 #include "video/picture_lines.h"
+#include "video/truce.h"
 
 /* ---- maps made for the drawing ---- */
 
@@ -141,13 +142,18 @@ static ShapesDrawn shapes;
 
 static void draw_layers(void)
 {
+    truce_prepare(!shapes.light);
     nshvc_mode_set(picture.mode, picture.layer_3_front, 0);
     for (unsigned i = 0; i < LAYERS; i++) {
         const Layer *from = &picture.layer[i];
         nshvc_layer to = { 0 };
         nshvc_draw_list turned = picture_turned(i);
 
-        if (turned.id != 0) {
+        if (truce_layer(i, &to)) {
+            /* The two world layers keep their screen masks. */
+            to.enabled_main = (picture.main >> i) & 1;
+            to.enabled_sub = (picture.sub >> i) & 1;
+        } else if (turned.id != 0) {
             to.enabled_main = (picture.main >> i) & 1;
             to.enabled_sub = (picture.sub >> i) & 1;
             to.draw_list = turned;
@@ -207,12 +213,14 @@ static nshvc_sprite sprite_send(const Sprite *from)
     const TileSet *tiles = from->set == 0 ? picture.sprite_tiles : picture.more_sprite_tiles[from->set - 1];
     u16 size = (from->large ? picture.sprite_large : picture.sprite_small) / 8;
 
-    return (nshvc_sprite){
+    nshvc_sprite result = {
         .x = from->x + view.margin, .y = from->y + picture_rows_above(),
         .width = from->wide != 0 ? from->wide : size, .height = from->high != 0 ? from->high : size,
         .x_sub = from->x_part, .y_sub = from->y_part, .tiles = tiles->handle, .tile = from->tile,
         .palette = from->palette, .priority = from->priority, .hflip = from->hflip, .vflip = from->vflip
     };
+    truce_project_sprite(&result);
+    return result;
 }
 
 static void draw_sprites(void)

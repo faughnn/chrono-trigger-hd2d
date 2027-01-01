@@ -196,3 +196,24 @@ void WorldLayOutSprites(void)
         }
     }
 }
+
+/* Find the common anchor of a visible object's parts for the perspective camera.
+   The year sign and other screen-space pictures keep their original coordinates. */
+bool WorldSpriteOrigin(unsigned tile, int left, int top, int *x, int *y)
+{
+    for (unsigned n = 0; n < shown_count; n++) {
+        const Shown *of = &shown[n];
+        if (!of->on_map) continue;
+        const WorldPart *part = &world_parts[world_pictures[of->picture].first];
+        for (unsigned k = 0; k < of->parts; k++, part++) {
+            if ((part->tile + of->tile) % MOVING_SPRITES != tile) continue;
+            int dx = left - part->x, dy = top - part->y;
+            if ((dx - of->x) % WORLD_WIDTH == 0 && (dy - of->y) % WORLD_HEIGHT == 0) {
+                *x = dx;
+                *y = dy;
+                return true;
+            }
+        }
+    }
+    return false;
+}

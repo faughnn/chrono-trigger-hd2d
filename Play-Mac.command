@@ -25,18 +25,15 @@ git -C "$engine" checkout -q --detach "$pin"
 ct="$root/native/ct"
 data="$ct/assets/game.dat"
 app="$root/build/mac/ct.app"
+options=(-DCT_MAC_EXTERNAL=OFF)
 if [ "${1:-}" = --compile-only ]; then
-    # CI compiles and links the app and shaders without any cartridge data.
-    [ ! -e "$data" ] && [ ! -e "$app" ] || { echo 'Use a fresh checkout for CI.' >&2; exit 1; }
-    mkdir -p "$ct/assets"
-    touch "$data"
-    trap 'rm -f "$data" "$app/Contents/Resources/game.dat"' EXIT
+    options=(-DCT_MAC_EXTERNAL=ON "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0)
 elif [ ! -s "$data" ]; then
     python3 native/ct/tools/mac_cartridges.py
     python3 native/ct/tools/convert.py
 fi
 cmake -S native/ct -B build/mac -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DNSHVC_ROOT="$engine" -DNSHVC_HOST=macos -DNSHVC_RENDER=metal
+    -DNSHVC_ROOT="$engine" -DNSHVC_HOST=macos -DNSHVC_RENDER=metal "${options[@]}"
 cmake --build build/mac --target ct
 if [ "${1:-}" = --compile-only ]; then exit 0; fi
 # CMake's post-link copy does not run on a data-only update.

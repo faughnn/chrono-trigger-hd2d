@@ -140,5 +140,6 @@ void WorldClearSprites(void);           /* at the start of a frame */
 void WorldShowPicture(const WorldObject *object, u16 picture);
 void WorldShowPictureParts(const WorldObject *object, u16 picture, unsigned parts);
 void WorldLayOutSprites(void);          /* the frame's pictures, sorted, all of them, into the picture */
+bool WorldSpriteOrigin(unsigned tile, int left, int top, int *x, int *y);
 
 #endif
