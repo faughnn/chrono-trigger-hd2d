@@ -56,5 +56,36 @@ A separate fixed-camera check centred the view over the second organ with actors
 
 The Linux headless test ran the original and enhanced paths for 179,000 updates each. All 48 map and story entries matched, including progress 33 on map 122 at 178,344. Switching views passed the route checks. The two stereo mixes matched byte for byte over 572,799,812 bytes. That run began before the last lighting and tile selection adjustments. A separate Vulkan replay verified all 79 sampled frames with the final renderer.
 
-These are development checks. Full release scores remain open pending a normal in-game save and reload and a Metal review. Use [the test instructions](../../TRUCE.md#test-the-story-route) and the scorecard below. Keep screenshots and private game data outside the repository.
+These are development checks. Full release scores remain open pending a normal in-game save and reload and a Metal review. Use [the test instructions](../../TRUCE.md#test-the-story-route) and the [scorecard](../../FIDELITY.md#per-location-scorecard). Keep screenshots and private game data outside the repository.
 
+## Where the height comes from
+
+The following readings use the English field data and the route above. Coordinates are zero-based 16-dot map tiles. Sample the centre with `MapGroundAtSpot` using the tile's column and row and a local offset of 128 in each axis (eight dots). Read both background tile numbers, the four 8-dot cells per tile and the current ground after scripts run. A saved tile picture alone cannot reproduce a switch or a scripted chest.
+
+- [Ground data](../../native/ct/src/data/field_places_tables.h) supplies two candidate movement levels per tile. The shape selects one at the queried point. Shape 0 selects A and 1 selects B. Shapes 2 to 23 split the tile along a slant, 24 to 29 divide halves or corners, and 30 indicates a ladder. These lines divide collision regions. They give no angle of ascent.
+- [Movement](../../native/ct/src/field/walk_ground.c) normally treats level 0 as blocked, 1 and 2 as different storeys and 3 as compatible with any storey. The separate `apart` bit lets the leader retain an ordinary level and rejects a leader at level 3. Exits, doors, objects and chests also affect traversal.
+- Ground flags set default priorities independently for a sprite's upper and lower halves. A 2 draws behind high-priority background cells and a 3 in front. [Scripts can override them](../../native/ct/src/field/field_objects.h). Each background cell also has its own priority bit. In the table, BG1 bits run top left, top right, bottom left, bottom right.
+- The SNES field has no per-pixel Z-buffer or distance in world units. [The renderer](../../native/ct/src/video/fair.c) projects the authored surfaces, supplies depth to NativeSHVC within each draw list and preserves the sprite priority bands. Traversal stays with the game.
+
+| Map · update | Tile (x, y) | BG1 / BG2 | Shape · A/B → centre | Upper/lower | BG1 bits | Observation |
+| --- | --- | --- | --- | --- | --- | --- |
+| 131 · 99,560 | (22, 33) | 353 / 327 | 0 · 1/0 → 1 | 3/3 | 0000 | Upper landing |
+| 131 · 99,560 | (22, 36) | 368 / 0 | 0 · 1/0 → 1 | 2/2 | 0000 | Top of the steps |
+| 131 · 99,560 | (22, 41) | 368 / 273 | 0 · 1/1 → 1 | 2/2 | 0000 | Bottom of the steps |
+| 131 · 130,880 | (19, 21) | 366 / 0 | 0 · 1/1 → 1 | 3/2 | 0000 | The halves have different priorities |
+| 131 · 102,410 | (22, 23) | 250 / 323 | 0 · 0/0 → 0 | 2/2 | 0000 | Raised spikes |
+| 131 · 130,880 | (22, 23) | 249 / 323 | 0 · 1/0 → 1 | 2/2 | 0000 | Retracted spikes |
+| 131 · 130,880 | (26, 19) | 510 / 321 | 0 · 0/0 → 0 | 2/2 | 0000 | Closed chest, entry 2 |
+| 131 · 132,360 | (26, 19) | 511 / 321 | 0 · 0/0 → 0 | 2/2 | 0000 | Open chest, same footprint |
+| 131 · 130,880 | (14, 20) | 16 / 32 | 0 · 0/0 → 0 | 2/2 | 1111 | Solid fill, four cells of 387 |
+| 130 · 86,860 | (53, 40) | 503 / 112 | 24 · 1/0 → 1 | 2/2 | 1111 | Arch above four cells of 387 on BG2, door flag clear |
+| 132 · 150,745 | (4, 41) | 360 / 299 | 24 · 1/0 → 1 | 2/2 | 1110 | Left rail, left half blocked |
+| 132 · 150,745 | (8, 41) | 337 / 323 | 0 · 1/0 → 1 | 2/2 | 0000 | Adjacent carpet |
+| 122 · 175,720 | (34, 49) | 234 / 0 | 1 · 1/0 → 0 | 2/2 | 1111 | Castle fill, four cells of 689 |
+
+### Geometry decisions at `7a5a8d0`
+
+- Castle maps 120 and 122 use tileset 4. Cathedral maps 129 to 132 and 198 use tileset 11. [The wall rule](../../native/ct/src/video/guardia.c) uses the known cell family and the visible palette index, including selected partial corner tiles. A lower-layer fill can extend the cap only under the verified blank tile combination. A dark opening under the gallery arch stays open even though it has no door flag.
+- The elevation of a solid wall top is 168 throughout these interiors, independent of the screen row. The centre staircase on map 131 rises 36 units. On map 132 the deck is at 0, and the masonry meets it at x = 88 and 168 through y = 664 before descending to -34. These are rendering choices based on the artwork. No such measurements appear in the flags.
+- [Chest tile changes](../../native/ct/src/field/map_tile_changes.c) select the cover at run time. Both purple chest profiles keep the front foot fixed. The closed lid peaks 14 units above its base and the open lid reaches 15. On map 198 the scripted left chest at (3, 9) changes from 510 to 511 between 153,930 and 169,000 with no ordinary chest entry. The right chest at (12, 9) remains 510. Map 122 also uses 510 but has different art on the two layers, so it retains a separate fitting.
+- The Linux Vulkan review redrew 79 saved updates. Map, progress and scroll matched the original and `71ba9c0` for all 79. The unaffected stair tower and four non-field frames matched the preceding build pixel for pixel. AddressSanitizer and UndefinedBehaviorSanitizer on the two changed renderer modules produced identical pictures with no reports. The fixed camera check raised 28 of 36 spike cells at 102,410 and zero at 130,880 and 132,360. A wall overlay checked the near edge, sides, shared partitions and gallery opening. This pass did not repeat the full audio route, normal save and reload, or Metal check. No whole-game sign-off is implied.

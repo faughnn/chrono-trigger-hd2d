@@ -106,6 +106,8 @@ Maps 120, 122, 129 through 132 and 198 also draw independent pieces. Each entry 
 2. Reveal the lower layer or continue a nearby floor tile beneath a lifted object. Leave open lanes of retracted spikes in the floor according to the live ground flags. The game controls doors, switches, chests and character movement.
 3. Project the pieces, light them in map coordinates and cast shadows on the supporting surfaces. The crossing receives the party’s shadows above the lower stone floor. The focus effect softens distant scenery and gently blends neighbouring colours in a separate display palette for distant townspeople. Party sprites and dialogue keep their original colours.
 
+The [ground and priority readings](docs/ct/scene-reviews.md#where-the-height-comes-from) explain what the field supplies. The renderer identifies solid wall tops from the visible tileset cells and palette indices. The tops share one height around the room, including foreground partitions. A dark arch can have the same backing cell, so foreground art matters. The purple Cathedral chests use the current tile to select a curved cover or an open lid. Both use the same interaction square. The final crossing and its side panels share the landing height through the rail joint.
+
 When adding a piece, check both backgrounds in the open and closed states. Run the geometry test after changing the atlas layout. An unsupported frame or an atlas allocation failure falls back to the native view. All of these changes are confined to drawing.
 
 ## Rendering
