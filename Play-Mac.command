@@ -43,6 +43,7 @@ fi
 codesign --force --sign - "$app"
 if [ "${1:-}" = --check ]; then
     python3 native/ct/tools/mac_audio_check.py "$app/Contents/MacOS/ct"
+    python3 native/ct/tests/truce.py "$app/Contents/MacOS/ct"
 else
     open "$app"
 fi

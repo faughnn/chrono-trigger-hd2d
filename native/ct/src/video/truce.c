@@ -4,12 +4,12 @@
  * No object, map, input binding, random number or camera in the game is changed.
  */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "input/controls.h"
 #include "video/truce.h"
-#include "world/world.h"
 #include "world/world_map.h"
 #include "world/world_people.h"
 
@@ -20,21 +20,22 @@ typedef struct Surface {
     float heights[PIXELS];
     u32 versions[3];
     u16 palette[128];
-    nshvc_vertex row[2][GRID], triangles[6 * GRID];
+    nshvc_vertex row[2][GRID], triangles[6 * GRID * 16];
 } Surface;
 
 static Surface *land;
 static nshvc_shader shader;
 static nshvc_image image;
 static nshvc_draw_list layers[2];
-static bool enabled, active;
+static bool enabled, active, trace;
 static int focus_x, focus_y;
 
 /* Keep scripted flights, the opening panorama, sign screens and other eras on the original path. */
 static bool on_foot(void)
 {
     Spot p = game.travel.walkers[0];
-    return game.arrival.place == FIRST_WORLD && world_map.number == 0 && WorldMayQuickSave()
+    return game.arrival.place == FIRST_WORLD && world_map.number == 0 && world_shown == SHOWS_WORLD
+        && world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
         && game.travel.by == BY_FOOT && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384
         && picture.layer[0].map == &world_layer_maps[0] && picture.layer[1].map == &world_layer_maps[1]
         && picture.sprite_tiles == &world_sprite_tiles && picture.mode == 1;
@@ -51,6 +52,8 @@ void truce_input(const nshvc_input *input)
         }
     }
     enabled = !enabled;
+    trace = getenv("CT_TRUCE_TRACE") != NULL;
+    if (trace && !enabled) fprintf(stderr, "truce: original\n");
 }
 
 static float clampf(float value, float low, float high)
@@ -148,13 +151,13 @@ static void sculpt(void)
         for (int x = 2; x < WIDTH - 26; x++) {
             int i = y * WIDTH + x;
             float dx = h[i + 2] - h[i - 2], dy = h[i + 2 * WIDTH] - h[i - 2 * WIDTH];
-            float slope = clampf((dy * 0.058f - dx * 0.078f), -0.29f, 0.29f);
+            float slope = clampf((dy * 0.037f - dx * 0.054f), -0.29f, 0.29f);
             float shade = 0;
             for (int d = 2; d <= 24; d += 2) {
                 float obstruction = h[i + d - (d / 2) * WIDTH] - h[i] - d * 0.47f;
                 shade = fmaxf(shade, obstruction / (2.0f + d * 0.15f));
             }
-            float light = (1.0f + slope) * (1.0f - 0.39f * fminf(shade, 1));
+            float light = (1.0f + slope) * (1.0f - 0.30f * fminf(shade, 1));
             tex[i] |= (u32)(light * 160) << 8;
         }
     }
@@ -182,12 +185,14 @@ static void refresh(void)
    Both grid corners and the feet of the actors pass through the same lens. */
 static nshvc_vertex project(float x, float y, float height)
 {
-    float dx = x - focus_x, dy = y - focus_y;
+    /* The art already shows the sides of each house. Advance the base of its
+       relief towards the camera to avoid stretching those walls a second time. */
+    float dx = x - focus_x, dy = y - focus_y + 0.58f * height;
     float depth = 0.62f * dy + 0.785f * height;
     float w = 1 - 0.0012f * depth;
     return (nshvc_vertex){
-        .x = SCREEN_WIDTH / 2 + view.margin + 1.10f * dx / w,
-        .y = SCREEN_LINES / 2 + picture_rows_above() + 1.10f * (0.785f * dy - 0.62f * height) / w,
+        .x = SCREEN_WIDTH / 2 + view.margin + 1.04f * dx / w,
+        .y = SCREEN_LINES / 2 + picture_rows_above() + 1.04f * (0.785f * dy - 0.62f * height) / w,
         .z = 0.5f - depth / 640.0f, .w = w, .u = x - LEFT, .v = y - TOP
     };
 }
@@ -209,32 +214,35 @@ static void draw_grid(void)
     nshvc_material m = { .image = image, .shader = shader,
         .inputs = { 0, HEIGHT, t, focus_x - LEFT, focus_y - TOP, width, height } };
     for (unsigned l = 0; l < 2; l++) nshvc_draw_list_clear(layers[l], width, height);
-    int row = 0;
+    int row = 0, count = 0;
     for (int y = top; y <= bottom; y += STEP, row++) {
         nshvc_vertex *a = land->row[(row + 1) & 1], *b = land->row[row & 1];
         int n = 0;
         for (int x = left; x <= right; x += STEP) {
-            float h = (terrain(x-1,y-1) + terrain(x,y-1) + terrain(x-1,y) + terrain(x,y)) * 0.25f;
+            float h = (4 * terrain(x, y) + terrain(x-2, y) + terrain(x+2, y) +
+                       terrain(x, y-2) + terrain(x, y+2)) * 0.125f;
             b[n++] = project(x, y, h);
         }
         if (!row) continue;
-        int count = 0;
         for (int k = 1; k < n; k++) {
             nshvc_vertex *v = land->triangles + count;
             v[0] = a[k-1]; v[1] = a[k]; v[2] = b[k-1];
             v[3] = b[k-1]; v[4] = a[k]; v[5] = b[k];
             count += 6;
         }
+        if (row % 16 != 0 && y + STEP <= bottom) continue;
         for (unsigned l = 0; l < 2; l++) {
             m.inputs[0] = l == LAYER_1 ? 1 : 0;
             nshvc_draw_tris(layers[l], land->triangles, count, &m);
         }
+        count = 0;
     }
 }
 
 void truce_prepare(bool allow)
 {
     const Layer *a = &picture.layer[0], *b = &picture.layer[1];
+    bool previous = active;
     active = false;
     if (!enabled || !allow || !on_foot() || picture.off || picture.cut_on || picture.ground.on ||
         picture.mode7.tiles || picture.figure_count || picture.brightness == 0 ||
@@ -245,7 +253,7 @@ void truce_prepare(bool allow)
     focus_x = world_wrap_x(b->scroll_x + SCREEN_WIDTH / 2);
     focus_y = world_wrap_y(b->scroll_y + SCREEN_LINES / 2);
     int half = (SCREEN_WIDTH + 2 * view.margin) * 55 / 100 + 24;
-    if (focus_x - half <= LEFT || focus_x + half >= LEFT + WIDTH ||
+    if (focus_x - half <= LEFT + 2 || focus_x + half >= LEFT + WIDTH - 2 ||
         focus_y - 208 <= TOP || focus_y + 192 >= TOP + HEIGHT || view.margin_rows > 20) return;
 
     if (!land) {
@@ -259,6 +267,7 @@ void truce_prepare(bool allow)
     refresh();
     draw_grid();
     active = true;
+    if (trace && !previous) fprintf(stderr, "truce: relief at %d %d\n", focus_x, focus_y);
 }
 
 bool truce_layer(unsigned layer, nshvc_layer *to)

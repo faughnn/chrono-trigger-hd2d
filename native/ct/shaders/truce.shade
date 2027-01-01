@@ -29,7 +29,7 @@ vec3 truce_sea(vec2 p, float distanceToLand, float t, float x) {
     float wave = smoothstep(0.72, 0.98, sin(d * 1.15 - t * 1.8 + p.x * 0.12));
     colour += vec3(0.56,0.75,0.78) * (foam * (0.25 + 0.64 * ripples) + wave * 0.23 * exp(-d * 0.15));
     float path = exp(-62.0 * (x - 0.32) * (x - 0.32));
-    colour += vec3(1.0,0.87,0.59) * (0.09 * path + (0.16 + 0.88 * path) * smoothstep(0.69,0.90,crest));
+    colour += vec3(1.0,0.87,0.59) * (0.075 * path + (0.13 + 0.66 * path) * smoothstep(0.69,0.90,crest));
     vec4 reflected = nshvc_image(ivec2(p + vec2(4.0 * ripples - 2.0, -d - 4.0 + 4.0 * swells)));
     if (reflected.b == 0.0) colour = mix(colour, truce_ink(reflected) * vec3(0.62,0.76,0.84), 0.40 * exp(-0.12 * d));
     return colour;

@@ -31,6 +31,17 @@ jobs:
           test -s build/mac/ct.app/Contents/Resources/shaders/truce.metallib
           lipo -verify_arch arm64 x86_64 build/mac/ct.app/Contents/MacOS/ct
           mv build/mac/ct.app "build/mac/Truce.app"
+          resources=build/mac/Truce.app/Contents/Resources
+          engine=$(find build -maxdepth 1 -name 'nativeshvc-*' -type d | head -1)
+          cp "$engine/NOTICE" "$resources/NOTICE"
+          cp "$engine/LICENSE" "$resources/LICENSE"
+          cp LICENSE "$resources/ChronoTrigger-CC0.txt"
+          {
+            echo "Source for this combined build under AGPL-3.0"
+            echo "https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
+            echo "https://github.com/jeff-strutb/nativeshvc/tree/$(git -C "$engine" rev-parse HEAD)"
+            echo "See TRUCE.md and Play-Mac.command in the first repository for the build instructions."
+          } > "$resources/Source.txt"
           codesign --force --sign - "build/mac/Truce.app"
           codesign --verify --strict "build/mac/Truce.app"
           ditto -c -k --keepParent build/mac/Truce.app Truce-Mac.zip
