@@ -1,0 +1,30 @@
+name: Truce macOS
+on:
+  push:
+    branches: [hd2d/truce, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metal:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install shader and build tools
+        run: |
+          brew install glslang spirv-cross ninja
+          if [[ -d /Applications/Xcode_16.4.app ]]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+      - name: Compile the Mac app without user data
+        run: |
+          if ! xcrun -sdk macosx metal -v 2>/dev/null; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          bash Play-Mac.command --compile-only
+          otool -L build/mac/ct.app/Contents/MacOS/ct | grep -E 'AudioToolbox|CoreAudio'
+          test -s build/mac/ct.app/Contents/Resources/shaders/turned.metallib
+          test ! -f build/mac/ct.app/Contents/Resources/game.dat
