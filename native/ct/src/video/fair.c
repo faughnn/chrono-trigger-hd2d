@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "field/field.h"
 #include "field/field_frame.h"
 #include "field/field_objects.h"
@@ -28,6 +29,10 @@ enum {
 };
 
 typedef struct Stage {
+    nshvc_image atlas;
+    bool softened[FIELD_OBJECTS];
+    u32 pixels[GUARDIA_WIDTH * (GUARDIA_HEIGHT+1)];
+    GuardiaCut cuts[GUARDIA_PARTS];
     nshvc_image sheet;
     nshvc_map letters;
     nshvc_shader shader;
@@ -41,6 +46,8 @@ typedef struct Stage {
 } Stage;
 
 static Stage *stage;
+static const GuardiaPart *parts;
+static unsigned part_count;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
 static bool showing, medieval, outdoors;
 static float floor_focus;
@@ -129,6 +136,15 @@ static void build_stage(void)
     }
 }
 
+static u32 tile_dot(const Cell *c, int x, int y)
+{
+    const Tile *tile = field_ground_tiles.tiles + c->tile;
+    int col = (x & 7) ^ (c->hflip ? 7 : 0), row = (y & 7) ^ (c->vflip ? 7 : 0);
+    unsigned dot = tile->dots[row][col];
+    if (!dot) return 0;
+    return (c->priority ? 0xff000000u : 0x40000000u) | ((16 * c->palette + dot) << 16);
+}
+
 /* Red holds the live palette index. Green is skylight and blue the contact
    shadow. Alpha selects the band's priority. Map rows beyond MASK belong to
    the original dialogue window and must never wrap into the scenery. */
@@ -155,18 +171,15 @@ static u32 dot_at(int x, int y)
     }
     for (int i = 0; i < 2; i++) {
         const Cell *c = i ? b : a;
-        const Tile *tile = field_ground_tiles.tiles + c->tile;
-        int col = (x & 7) ^ (c->hflip ? 7 : 0), row = (y & 7) ^ (c->vflip ? 7 : 0);
-        unsigned dot = tile->dots[row][col];
+        u32 dot = tile_dot(c,x,y);
         if (dot) {
             /* The mesh is depth-tested with the lower ground. A painted
                canopy in the upper list would slice straight through it. */
-            bool high = c->priority;
             if (place == TELEPOD || place == WEST || place == EAST ||
                 (place == NORTH && (y < 328 || x < 100 || x > 690)) ||
                 (place == SOUTH && (y >= 548 || y <= 383 || x < 94 || x > 650)))
-                high = false;
-            return (high ? 0xff000000u : 0x40000000u) | ((16 * c->palette + dot) << 16);
+                dot = (dot & 0x00ffffff) | 0x40000000;
+            return dot;
         }
     }
     return 0;
@@ -203,9 +216,98 @@ static void paint(int left, int right)
             for (int d = 1; d <= 5 && i+d < COLS && j >= d; d++) {
                 shade = fmaxf(shade, (stage->z[j-d][i+d] - z - 2*d) / (4 + d));
             }
-            u32 light = (u32)(160 + 32 * unit(slope / 3) - 36 * unit(-slope / 3) - 48 * unit(shade));
+            u32 light = parts ? (u32)(160 + 15 * unit(slope / 3) - 19 * unit(-slope / 3) - 25 * unit(shade))
+                              : (u32)(160 + 32 * unit(slope / 3) - 36 * unit(-slope / 3) - 48 * unit(shade));
             for (int k = 0; k < STEP; k++) {
                 stage->ink[y * W + x + k] = dot_at(origin_x + x + k, origin_y + y) | (light << 8);
+            }
+        }
+    }
+}
+
+/* The atlas is rebuilt from the two live tile maps. A small transparent
+   gutter keeps a defocused sample out of its neighbour on the shelf. */
+static bool arrange_parts(void)
+{
+    if (!part_count) return true;
+    if (!stage->atlas.id)
+        stage->atlas = nshvc_image_create(GUARDIA_WIDTH, GUARDIA_HEIGHT+1, NSHVC_IMAGE_RGBA);
+    if (!stage->atlas.id) return false;
+    return guardia_pack(parts,part_count,stage->cuts);
+}
+
+/* The linen is in the second background. Part of the altar is there too.
+   These spans need a continuation of the adjacent paving or carpet once
+   the art moves. Never fill the black space between rooms. */
+static u32 under_part(const GuardiaPart *p, int x, int y, u32 back)
+{
+    if (p->kind == MASONRY && place == ORGAN)
+        return y < 576 ? back : dot_at(x,642+(y&7));
+    if (p->kind == TABLE) return dot_at(592+(x&15),y);
+    if (p->kind == ALTAR) return dot_at(x,p->foot+(y&7));
+    if (back) return back;
+    if (place == QUEEN && p->left == 576) return dot_at(x+16,y);
+    if (p->kind == PIPE_ORGAN) return dot_at(x,p->foot+(y&7));
+    return 0;
+}
+
+static void separate_parts(int left, int right)
+{
+    memset(stage->softened,0,sizeof stage->softened);
+    memset(stage->pixels,0,sizeof stage->pixels);
+    u32 *palette = stage->pixels + GUARDIA_WIDTH*GUARDIA_HEIGHT;
+    memcpy(palette,stage->ink+W*H,128*sizeof *palette);
+    /* Keep the same focus and lighting in atlas and field coordinates. */
+    palette[128] = 0xff000000u | ((centre_x >> 8) << 16) | ((centre_x & 255) << 8);
+    palette[129] = 0xff000000u | ((centre_y >> 8) << 16) | ((centre_y & 255) << 8);
+    for (unsigned i = 0; i < part_count; i++) {
+        const GuardiaPart *p = parts+i;
+        GuardiaCut *cut = stage->cuts+i;
+        for (int y = p->top; y < p->foot; y++) {
+            if ((unsigned)(y-origin_y) >= H || y < room_top || y >= room_bottom) continue;
+            for (int x = p->left; x < p->right; x++) {
+                int col = x-origin_x;
+                if (col < left || col >= right || x < room_left || x >= room_right) continue;
+                /* Both switches change the live passability of the spike
+                   lanes. Leave retracted points flush with the paving. */
+                bool blocked = p->kind == SPIKES &&
+                    field_map.ground[y/16][x/16].levels[0].height == HEIGHT_CLOSED;
+                int at = (y >> 3)*FIELD_MAP_CELLS + (x >> 3);
+                u32 front = tile_dot(&field_maps[0].cells[at],x,y);
+                u32 back = tile_dot(&field_maps[1].cells[at],x,y);
+                enum GuardiaSource source = guardia_source(place,p,x,front >> 24,back >> 24,blocked);
+                if (source == KEEP_IN_FIELD) continue;
+                u32 dot = source == TAKE_FRONT ? front : back;
+                int offset = (y-origin_y)*W + col;
+                u32 *ground = stage->ink + offset;
+                if (p->kind != VESSEL) {
+                    u32 below = under_part(p,x,y,back);
+                    /* A tile exposed under an object must not cover the
+                       object or introduce a new foreground over an actor. */
+                    if (below) below = (below & 0x00ff0000) | 0x40000000;
+                    *ground = below | (*ground & 0xffff);
+                }
+                int light = y < p->lip ? 176 : 151;
+                if (p->kind == DECK) light = 164;
+                if (p->kind == MASONRY) light = 143;
+                if (p->kind == RAIL || p->kind == SPIKES) light = 180;
+                if (p->kind == TABLE) {
+                    float u = (x-614)/10.f, v = (y-703)/4.f;
+                    light -= (int)(80*unit(1-u*u-v*v));
+                }
+                int dst = (cut->v+y-p->top)*GUARDIA_WIDTH + cut->u+x-p->left;
+                stage->pixels[dst] = dot | (light << 8);
+                cut->visible = true;
+                if (p->kind == DECK || p->kind == VESSEL) continue;
+                /* Project the opaque silhouette only. Short, dark contact
+                   shadows below the feet taper towards the light. */
+                int dx = 2 + (p->foot-y)/9;
+                int dy = 2 + (p->foot-y)/12;
+                if (col-dx >= left && y-origin_y+dy < H) {
+                    u32 *shadow = ground+dy*W-dx;
+                    unsigned value = 147 - (dx < 10 ? dx : 10)*9;
+                    if ((*shadow & 255) < value) *shadow = (*shadow & ~255u) | value;
+                }
             }
         }
     }
@@ -234,6 +336,14 @@ static void shadows(void)
                 if ((unsigned)(cx + x) >= W) continue;
                 float u = (x + y * 1.6f) / 8, v = (y - 1) / 3.5f;
                 u32 *texel = &stage->ink[(cy + y) * W + cx + x];
+                if (place == PASSAGE) {
+                    const GuardiaPart *p = parts; /* The crossing is first. */
+                    int u = cx+x+origin_x-p->left, v = cy+y+origin_y-p->top;
+                    if (u >= 0 && u < p->right-p->left && v >= 0 && v < p->foot-p->top) {
+                        GuardiaCut cut = stage->cuts[0];
+                        texel = stage->pixels+(cut.v+v)*GUARDIA_WIDTH+cut.u+u;
+                    }
+                }
                 float density = (inside ? 208 : 135) * unit(1 - u * u - v * v);
                 if (inside) {
                     float long_x = (x + .36f * y) / 6, long_y = (y - 8) / 10.f;
@@ -252,17 +362,51 @@ static nshvc_vertex project(float x, float y, float z)
     float dz = z - floor_focus;
     /* The source UV already includes the vertical faces. Bring the high
        vertices forward as the walls rise, keeping the original footprint. */
-    if (medieval) y += (place == FOREST || place == CLEARING ? .48f : .72f) * dz;
+    if (medieval) y += (parts ? .8f : place == FOREST || place == CLEARING ? .48f : .72f) * dz;
     float dx = (x - eye_x) * forward + (y - eye_y) * side;
     float dy = (y - eye_y) * forward - (x - eye_x) * side;
     float depth = tilt * dy + pitch * dz;
-    float w = 1 - depth / lens;
+    float w = 1 - depth / (parts ? 850 : lens);
     return (nshvc_vertex){.x = half_w + zoom * dx / w,
                           .y = SCREEN_LINES / 2 + picture_rows_above() + zoom * (pitch * dy - tilt * dz) / w,
                           .z = 0.5f - depth / (900 * w),
                           .w = w,
                           .u = x - origin_x,
                           .v = v};
+}
+
+static void draw_parts(nshvc_material m)
+{
+    m.image = stage->atlas;
+    m.inputs[7] = GUARDIA_HEIGHT;
+    for (unsigned i = 0; i < part_count; i++) {
+        const GuardiaPart *p = parts+i;
+        const GuardiaCut *cut = stage->cuts+i;
+        if (!cut->visible) continue;
+        m.inputs[3] = p->left-cut->u;
+        m.inputs[4] = p->top-cut->v;
+        int rows[] = {p->top, p->kind == BED_FRAME ? 676 : p->top, p->lip, p->foot};
+        nshvc_vertex v[18], above[2];
+        unsigned n = 0;
+        for (unsigned row = 0; row < COUNT(rows); row++) {
+            int y = rows[row];
+            if (row && y == rows[row-1]) continue;
+            float z = guardia_height(place,p,y);
+            nshvc_vertex a = project(p->left,y,z), b = project(p->right,y,z);
+            a.u = cut->u;
+            b.u = cut->u + p->right-p->left;
+            a.v = b.v = cut->v + y-p->top;
+            if (row) {
+                v[n++] = above[0]; v[n++] = above[1]; v[n++] = a;
+                v[n++] = a; v[n++] = above[1]; v[n++] = b;
+            }
+            above[0] = a; above[1] = b;
+        }
+        for (int band = 0; band < 2; band++) {
+            m.inputs[0] = band == LAYER_1;
+            nshvc_draw_tris(stage->bands[band],v,n,&m);
+        }
+    }
 }
 
 /* A line between two posts. The cable sags in world space. Only the
@@ -341,9 +485,11 @@ static void draw(void)
     side = sinf(yaw);
     pitch = indoor ? .682f : market ? .725f : .90f;
     if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
+    if (parts) pitch = .768f;
     tilt = sqrtf(1 - pitch * pitch);
     zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
     if (medieval) zoom = place == CLEARING ? 1.16f : place == NAVE || place == SANCTUARY ? 1.04f : 1.095f;
+    if (parts) zoom = place == QUEEN ? 1.114f : 1.077f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
@@ -352,7 +498,9 @@ static void draw(void)
     paint(left, W-left);
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
     village_place(&village);
+    if (parts) separate_parts(left,W-left);
     shadows();
+    if (parts) nshvc_image_write(stage->atlas,stage->pixels);
     if (indoor) house_lights(loft);
     nshvc_image_write(stage->sheet, stage->ink);
     for (int band = 0; band < 2; band++) nshvc_draw_list_clear(stage->bands[band], width, height);
@@ -374,6 +522,7 @@ static void draw(void)
         }
         count = 0;
     }
+    if (parts) draw_parts(m);
     /* The model eye matches project(), including the depth of the terrace. */
     nshvc_view camera = {
         .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_focus + pitch * lens},
@@ -461,6 +610,8 @@ void fair_prepare(bool allow, bool trace)
             room_bottom = centre_y < 288 ? 288 : centre_y < 552 ? 552 : 800;
         }
     }
+    parts = guardia_parts(place,&part_count);
+    if (!arrange_parts()) return;
     draw();
     showing = true;
     if (trace && last != place) fprintf(stderr, "truce: field %d\n", place);
@@ -515,6 +666,59 @@ bool fair_layer(unsigned layer, nshvc_layer *to)
     return true;
 }
 
+/* Sprite sampling is indexed and the engine composites the two halves
+   independently. Diffuse a fraction of each colour into its neighbours
+   in a private display palette. Transparent edges, tile numbers and the
+   original priority bits stay intact. Never soften the party or dialogue. */
+static void soften(nshvc_sprite *sprite, unsigned n, int y)
+{
+    if (field_objects[n].type != OBJECT_PERSON || dialogue_is_open() ||
+        sprite->tiles.id != field_sprite_tiles.handle.id || !field_sprite_tiles.tiles) return;
+    float d = unit((fabsf(y-0.5f*SCREEN_LINES)-42)/80);
+    if (!d) return;
+    if (!stage->softened[n]) {
+        unsigned sum[16][3] = {0}, count[16] = {0};
+        const u16 *colours = picture.more_colours+16*n;
+        for (unsigned i = 0; i < SPRITES; i++) {
+            const Sprite *s = picture.sprites+i;
+            if (!s->shown || s->palette != sprite->palette || s->set ||
+                s->tile < FIELD_FIGURE_TILES || s->tile+17u >= field_sprite_tiles.count) continue;
+            for (int k = 0; k < 4; k++) {
+                const Tile *t = field_sprite_tiles.tiles+s->tile+(k&1)+(k/2)*16;
+                for (int row = 0; row < 8; row++) {
+                    for (int x = 0; x < 8; x++) {
+                        unsigned a = t->dots[row][x] & 15;
+                        if (!a) continue;
+                        for (int j = 0; j < 2; j++) {
+                            int u = x+j, v = row+1-j;
+                            if (u == 8 || v == 8) continue;
+                            unsigned b = t->dots[v][u] & 15;
+                            if (!b) continue;
+                            for (int c = 0; c < 3; c++) {
+                                sum[a][c] += (colours[b] >> (5*c)) & 31;
+                                sum[b][c] += (colours[a] >> (5*c)) & 31;
+                            }
+                            count[a]++; count[b]++;
+                        }
+                    }
+                }
+            }
+        }
+        u16 soft[16] = {0};
+        float mix = .58f*d*d*(3-2*d);
+        for (int i = 1; i < 16; i++) {
+            for (int c = 0; c < 3; c++) {
+                int value = (colours[i] >> (5*c)) & 31;
+                float average = count[i] ? (float)sum[i][c]/count[i] : value;
+                soft[i] |= (u16)(value + mix*(average-value) + .5f) << (5*c);
+            }
+        }
+        nshvc_palette_write(128 + 16*(SPRITE_PALETTES+n),16,soft);
+        stage->softened[n] = true;
+    }
+    sprite->palette = SPRITE_PALETTES+n;
+}
+
 void fair_project_sprite(nshvc_sprite *s)
 {
     unsigned n = s->palette - FIELD_FIGURE_PALETTES;
@@ -525,6 +729,7 @@ void fair_project_sprite(nshvc_sprite *s)
     int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
     float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
     if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
+    if (parts) soften(s,n,y);
     nshvc_vertex p = project(wx, wy, z);
     s->x += (int)floorf(p.x) - x - view.margin;
     s->y += (int)floorf(p.y) - y - picture_rows_above();

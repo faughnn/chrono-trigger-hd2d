@@ -13,4 +13,22 @@ bool guardia_place(int scene);
 float guardia_ground(int scene, int x, int y);
 float guardia_surface(int scene, int x, int y);
 
+/* Bounds in live map dots, exclusive at the right and foot. The lip
+   divides a horizontal top from a standing face. */
+typedef enum {
+    FITTING, BED_FRAME, RAIL, TABLE, VESSEL, ALTAR, PIPE_ORGAN, SPIKES, MASONRY, DECK
+} GuardiaKind;
+typedef struct {
+    GuardiaKind kind;
+    int left, top, right, foot, lip;
+} GuardiaPart;
+enum { GUARDIA_WIDTH = 512, GUARDIA_HEIGHT = 256, GUARDIA_PARTS = 24 };
+typedef struct { int u, v; bool visible; } GuardiaCut;
+enum GuardiaSource { KEEP_IN_FIELD, TAKE_FRONT, TAKE_BACK };
+enum GuardiaSource guardia_source(int scene, const GuardiaPart *part, int x,
+                                  unsigned front, unsigned back, bool blocked);
+bool guardia_pack(const GuardiaPart *parts, unsigned count, GuardiaCut *cuts);
+const GuardiaPart *guardia_parts(int scene, unsigned *count);
+float guardia_height(int scene, const GuardiaPart *part, int y);
+
 #endif

@@ -70,7 +70,7 @@ cc -std=c11 -Inative/ct/src native/ct/tests/guardia.c native/ct/src/video/guardi
 build/check-guardia
 ```
 
-The second test needs only a C compiler and the math library. It checks height bounds for the 600 AD fields and the positions of the bridge, ladder slopes, trees, stairs, bed, pews, organs and sanctuary floor.
+The second test needs only a C compiler and the math library. It checks the 600 AD fields, including the bridge, ladder slopes, trees, stair runs and furniture. It also checks that every cutout fits in the texture atlas with space for the focus filter, the pot meets the tabletop, the crossing is level and the paving between the sanctuary rugs is continuous.
 
 ## Where the textures come from
 
@@ -92,11 +92,21 @@ At load time the renderer projects the room geometry along the direction of sunl
 
 Follow [the scene rubric](FIDELITY.md) when extending this route. The revised downstairs is the visual reference. Preserve the walking space, doorways, tile art, lighting cues and sprite priority of each new place.
 
-[guardia.c](native/ct/src/video/guardia.c) defines two heights in the original field coordinates. The ground carries the party. The visible surface also includes the tree crowns, cliff edges, walls and furniture. [fair.c](native/ct/src/video/fair.c) samples the surface every four map dots and projects its triangles through the same lens as the party. The live tile layers supply the colour and foreground priority. This produces a continuous sculpted surface with the original painted fronts. It cannot show the backs of individual objects.
+[guardia.c](native/ct/src/video/guardia.c) defines the ground under the party and the surface of the surrounding terrain. [fair.c](native/ct/src/video/fair.c) samples the terrain every four map dots and projects the triangles and the party’s feet through the same lens. Tree crowns and cliff edges still use the continuous surface.
 
 - In Truce Canyon the wooden bridge sags between its banks and the stream sits below the planks. The two ladder slopes connect the ledges. The medieval overworld uses its own tiles and mist. The present-day cottages stay in 1000 AD.
 - Guardia Forest has overlapping tree crowns and moving patches of light. In the castle, the throne steps rise under the party, and the camera isolates the current stair landing. Light falls from the two windows over the bed on both visits.
 - The Cathedral uses the original organ, pews, carpet, switch and chest artwork. [fair.shade](native/ct/shaders/fair.shade) projects light from stained glass and candle brackets. It replaces the fixed shafts of light on the third layer while retaining dialogue. The gallery, organ room, passage and sanctuary lead back to the castle events.
+
+### Layered interiors
+
+Maps 120, 122, 129 through 132 and 198 also draw independent pieces. Each entry in `guardia_parts` specifies a rectangle in map dots and a fold where the top meets the front. A rail spans the two ends of its run. A vertical face has constant world depth. The viewing angle is fixed and only the visible faces have artwork.
+
+1. Read the current cells of both backgrounds, including flips, palette and priority. Extract opaque dots into a temporary texture atlas. Preserve the native sprite priority bands. The tablecloth comes from the lower background, the pot from the upper one. The altar combines both.
+2. Reveal the lower layer or continue a nearby floor tile beneath a lifted object. Leave open lanes of retracted spikes in the floor according to the live ground flags. The game controls doors, switches, chests and character movement.
+3. Project the pieces, light them in map coordinates and cast shadows on the supporting surfaces. The crossing receives the party’s shadows above the lower stone floor. The focus effect softens distant scenery and gently blends neighbouring colours in a separate display palette for distant townspeople. Party sprites and dialogue keep their original colours.
+
+When adding a piece, check both backgrounds in the open and closed states. Run the geometry test after changing the atlas layout. An unsupported frame or an atlas allocation failure falls back to the native view. All of these changes are confined to drawing.
 
 ## Rendering
 

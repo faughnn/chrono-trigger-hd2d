@@ -30,6 +30,14 @@ static float stairs(int y, int foot, int span)
     return (up / 8 + unit((up % 8) * .25f)) * 3;
 }
 
+/* Each run has treads only inside the stringers. Across the adjoining
+   masonry the same rise is a single plane, including beneath the rail. */
+static float flight(int x, int y, int left, int right, int foot, int span)
+{
+    if (left <= x && x <= right) return stairs(y,foot,span);
+    return .375f * span * unit((foot-y)/(float)span);
+}
+
 float guardia_ground(int scene, int x, int y)
 {
     switch (scene) {
@@ -44,17 +52,24 @@ float guardia_ground(int scene, int x, int y)
     }
     case FOREST: return 10 * unit((700-y)/500.f);
     case HALL:
-        return stairs(y, 804, 64) + stairs(y, 484, 16) + stairs(y, 384, 64);
-    case KING: case QUEEN: return stairs(y, 768, 16);
-    case NAVE: return stairs(y, 220, 16) + stairs(y, 164, 16);
-    case GALLERY:
+        return flight(x,y,472,536,804,64) + flight(x,y,448,560,496,16)
+            + (abs(x-504) < 76 ? 0 : flight(abs(x-504),y,80,128,384,64));
+    case KING: return stairs(y,768,16);
+    case QUEEN: return flight(x,y,640,688,768,16);
+    case NAVE: return stairs(y,224,16) + stairs(y,176,16);
+    case GALLERY: {
         if (y > 575) return 0;
-        if (abs(x-640) < 70) return stairs(y, 204, 72) + stairs(y, 272, 16);
-        return stairs(y, 524, 104);
+        int u = abs(x-640);
+        float centre = flight(x,y,608,672,208,72) + stairs(y,272,16);
+        float wing = flight(u,y,200,248,528,104);
+        return centre + (wing-centre)*unit((u-48)/36.f);
+    }
     case ORGAN:
-        return y < 448 ? 0 : stairs(y, 668, 96);
-    case PASSAGE: return stairs(y, 884, 24);
-    case SANCTUARY: return stairs(y, 334, 64) + stairs(y, 208, 16);
+        if (y < 432) return 0;
+        if (abs(x-352) < 96) return flight(x,y,320,384,672,96);
+        return flight(abs(x-352),y,144,192,672,96);
+    case PASSAGE: return 0;
+    case SANCTUARY: return stairs(y,272,16) + stairs(y,320,16);
     default: return 0;
     }
 }
@@ -116,73 +131,170 @@ static float profile(int x, int y, int left, int right, int back, int top, int f
     return height * wall * edge * unit((y-back)/8.f);
 }
 
+/* The flags in the field describe which storeys connect. The sprite
+   priority and the silhouettes come from the live cells. Only the folds
+   and the support heights are authored here. */
+#define UPRIGHT(x,y,r,b) {FITTING,x,y,r,b,y}
+#define STONE(x,y,r,b) {MASONRY,x,y,r,b,y}
+#define RUN(x,y,r,b) {RAIL,x,y,r,b,y}
+static const GuardiaPart hall[] = {
+    UPRIGHT(368,696,440,720), UPRIGHT(568,696,640,720),
+    UPRIGHT(432,712,472,736), UPRIGHT(536,712,576,736),
+    RUN(464,736,472,816), RUN(536,736,544,816),
+    RUN(368,296,376,384), RUN(424,296,432,384),
+    RUN(576,296,584,384), RUN(632,296,640,384),
+    UPRIGHT(464,360,480,416), UPRIGHT(528,376,544,416),
+    {FITTING,448,416,496,440,424}, {FITTING,512,416,560,440,424}
+};
+static const GuardiaPart queen[] = {
+    {TABLE,608,688,640,736,720}, {VESSEL,608,688,624,704,688},
+    {FITTING,576,688,592,720,696}, UPRIGHT(712,704,752,736),
+    {BED_FRAME,664,656,696,720,704}
+};
+static const GuardiaPart nave[] = {
+    {PIPE_ORGAN,32,96,64,160,96}, {ALTAR,96,112,160,144,132},
+    UPRIGHT(64,296,112,320), UPRIGHT(144,296,192,320),
+    UPRIGHT(64,344,112,368), UPRIGHT(144,344,192,368),
+    UPRIGHT(64,392,112,416), UPRIGHT(144,392,192,416)
+};
+static const GuardiaPart gallery[] = {
+    RUN(384,416,392,528), RUN(440,416,448,528),
+    RUN(832,416,840,528), RUN(888,416,896,528),
+    RUN(600,120,608,208), RUN(672,120,680,208),
+    STONE(336,400,384,496), STONE(448,400,576,496),
+    STONE(704,400,832,496), STONE(896,400,944,496)
+};
+static const GuardiaPart organ[] = {
+    {MASONRY,48,544,152,640,576}, {MASONRY,256,544,312,640,576},
+    {MASONRY,392,544,448,640,576}, {MASONRY,552,544,656,640,576},
+    RUN(152,544,160,656), RUN(208,544,216,656),
+    RUN(312,544,320,656), RUN(384,544,392,656),
+    RUN(488,544,496,656), RUN(544,544,552,656),
+    {PIPE_ORGAN,256,272,288,336,272}, {ALTAR,320,288,384,320,308},
+    {SPIKES,256,352,448,368,352}, {SPIKES,256,368,448,384,368},
+    {SPIKES,256,384,448,400,384}
+};
+static const GuardiaPart passage[] = {
+    {DECK,88,640,168,864,864},
+    STONE(32,640,80,752), STONE(176,640,224,752),
+    UPRIGHT(24,752,40,832), UPRIGHT(56,752,72,832),
+    UPRIGHT(184,752,200,832), UPRIGHT(216,752,232,832)
+};
+static const GuardiaPart sanctuary[] = {
+    {ALTAR,96,128,160,160,148},
+    {FITTING,48,144,64,160,150}, {FITTING,192,144,208,160,150}
+};
+
+const GuardiaPart *guardia_parts(int scene, unsigned *count)
+{
+#define PARTS(a) *count = sizeof(a)/sizeof(*a); return a
+    switch (scene) {
+    case HALL: PARTS(hall);
+    case QUEEN: PARTS(queen);
+    case NAVE: PARTS(nave);
+    case GALLERY: PARTS(gallery);
+    case ORGAN: PARTS(organ);
+    case PASSAGE: PARTS(passage);
+    case SANCTUARY: PARTS(sanctuary);
+    default: *count = 0; return NULL;
+    }
+#undef PARTS
+}
+
+/* Use the two priority bytes after transparency. BG1 wins ties. A hole
+   in an ordinary cutout leaves the underlying tile on the field. Only a
+   composite span is allowed to take its winning dot from either layer. */
+enum GuardiaSource guardia_source(int scene, const GuardiaPart *part, int x,
+                                  unsigned front, unsigned back, bool blocked)
+{
+    if (part->kind == SPIKES && !blocked) return KEEP_IN_FIELD;
+    if (part->kind == TABLE) return back ? TAKE_BACK : KEEP_IN_FIELD;
+    if (front && front >= back) return TAKE_FRONT;
+    if (!back) return KEEP_IN_FIELD;
+    if (scene == ORGAN && part->kind == MASONRY) return TAKE_BACK;
+    if (part->kind == ALTAR && x >= part->left+16 && x < part->right-16) return TAKE_BACK;
+    return KEEP_IN_FIELD;
+}
+
+/* Keep a four-dot margin around each cutout for the focus filter. */
+bool guardia_pack(const GuardiaPart *parts, unsigned count, GuardiaCut *cuts)
+{
+    if (count > GUARDIA_PARTS) return false;
+    int u = 4, v = 4, bottom = v;
+    for (unsigned i = 0; i < count; i++) {
+        const GuardiaPart *p = parts+i;
+        int w = p->right-p->left, h = p->foot-p->top;
+        if (w <= 0 || h <= 0) return false;
+        if (u+w+4 > GUARDIA_WIDTH) { u = 4; v = bottom; }
+        if (u+w+4 > GUARDIA_WIDTH || v+h+4 > GUARDIA_HEIGHT) return false;
+        cuts[i] = (GuardiaCut){u, v, false};
+        if (bottom < v+h+8) bottom = v+h+8;
+        u += w+8;
+    }
+    return true;
+}
+
+/* The projection advances a raised vertex by .8 map dots per unit.
+   A 5:4 rise thus gives a front face constant world depth. */
+float guardia_height(int scene, const GuardiaPart *part, int y)
+{
+    int x = (part->left + part->right)/2;
+    float base = guardia_ground(scene,x,part->foot);
+    if (part->kind == RAIL) {
+        float a = guardia_ground(scene,x,part->top);
+        return base + 9 + (a-base)*(part->foot-y)/(part->foot-part->top);
+    }
+    if (part->kind == DECK) return 0;
+    if (part->kind == VESSEL) base += 20;
+    if (scene == PASSAGE && part->kind != DECK) base -= 34;
+    if (part->kind == BED_FRAME && y < 676)
+        base += 1.25f * (676-y); /* bedstead behind the covers */
+    return base + 1 + 1.25f*(part->foot - (y < part->lip ? part->lip : y));
+}
+
+static float wall(int y, int foot, int span)
+{
+    return 1.15f * span * unit((foot-y)/(float)span);
+}
+
+static float interior(int scene, int x, int y)
+{
+    switch (scene) {
+    case HALL:
+        if (y < 248) return wall(y,184,88);
+        if (y < 552) return wall(y,400,100) * unit((88-abs(x-504))/16.f);
+        return wall(y,672,96) * unit((y-552)/20.f);
+    case QUEEN:
+        if (y >= 816) return wall(y,928,84);
+        return x < 768 ? wall(y,672,88) : wall(y,768,92);
+    case NAVE: return wall(y,128,88);
+    case GALLERY:
+        if (y > 576) return wall(y,672,72);
+        return wall(y,84,64);
+    case ORGAN:
+        return y < 192 ? wall(y,104,72) : y < 432 ? wall(y,296,72) : wall(y,512,68);
+    case PASSAGE:
+        if (y < 640) return wall(y,620,72);
+        return -34 * unit((y-640)/88.f) * unit((864-y)/32.f);
+    case SANCTUARY: return wall(y,128,88);
+    default: return 0;
+    }
+}
+
 static float castle(int scene, int x, int y)
 {
-    if (scene == HALL) {
-        float z = profile(x,y,352,656,552,592,676,45);
-        int u = abs(x-504);
-        if (u > 36) z += profile(u,y,36,140,692,708,796,24);
-        z += profile(x,y,424,584,232,268,404,76);
-        z += profile(u,y,12,52,344,360,440,41);
-        z += profile(u,y,32,156,32,76,184,66);
-        return z;
-    }
     if (scene == EAST_STAIRS || scene == WEST_STAIRS) {
         int base = y < 288 ? 144 : y < 544 ? 432 : 672;
         return profile(x,y,40,232,base-124,base-84,base,58)
             + profile(x,y,48,112,base+32,base+50,base+84,19);
     }
-    /* The two wings use opposite halves of one layout. Both have a
-       separate landing, a second doorway and a bed against the back wall. */
-    int hall = scene == QUEEN ? 888 : 136, room = scene == QUEEN ? 672 : 368;
-    int u = x-room;
-    float z = profile(x,y,hall-116,hall+116,644,672,770,58);
-    z += profile(x,y,room-108,room+108,560,592,688,45);
-    z += profile(u,y,0,48,632,672,720,11);    /* frame and headboard */
-    z += profile(u,y,4,44,652,704,720,6);     /* covers */
-    z += profile(u,y,-84,-52,674,690,720,18); /* writing stand */
-    z += profile(x,y,scene == QUEEN ? 584 : 80,scene == QUEEN ? 952 : 440,812,852,932,57);
-    return z;
-}
-
-static float cathedral(int scene, int x, int y)
-{
-    if (scene == NAVE) {
-        float z = profile(x,y,16,240,16,48,136,68);
-        z += profile(x,y,92,164,104,116,148,19);
-        z += profile(x,y,24,76,88,108,156,26);
-        int u = abs(x-128);
-        for (int i = 0; i < 3; i++)
-            z += profile(u,y,12,68,288+i*48,300+i*48,324+i*48,16);
-        return z;
-    }
-    if (scene == GALLERY) {
-        int u = abs(x-640);
-        float z = profile(x,y,312,968,580,620,676,41);
-        z += profile(u,y,68,328,388,412,496,48);
-        z += profile(u,y,68,328,274,320,380,36);
-        z += profile(u,y,64,328,96,152,214,44);
-        z += profile(x,y,560,720,4,36,88,32);
-        return z;
-    }
-    if (scene == ORGAN) {
-        float z = profile(x,y,32,664,16,48,108,42)
-            + profile(x,y,24,680,188,236,300,42)
-            + profile(x,y,24,680,424,460,516,34);
-        z += profile(x,y,248,300,252,282,336,27);
-        z += profile(x,y,312,388,280,292,320,21);
-        return z;
-    }
-    if (scene == PASSAGE) {
-        int u = abs(x-128);
-        return profile(x,y,16,240,528,564,620,38)
-            + profile(u,y,58,87,680,708,840,72);
-    }
-    if (scene == SANCTUARY) {
-        return profile(x,y,12,244,20,60,144,61)
-            + profile(x,y,92,164,116,132,164,20);
-    }
-    return profile(x,y,0,1024,y < 224 ? 14 : 268,y < 224 ? 56 : 300,y < 224 ? 116 : 356,40);
+    int u = x-368;
+    return profile(x,y,20,252,644,672,770,58)
+        + profile(x,y,260,476,560,592,688,45)
+        + profile(u,y,0,48,632,672,720,11)
+        + profile(u,y,4,44,652,704,720,6)
+        + profile(u,y,-84,-52,674,690,720,18)
+        + profile(x,y,80,440,812,852,932,57);
 }
 
 float guardia_surface(int scene, int x, int y)
@@ -204,8 +316,10 @@ float guardia_surface(int scene, int x, int y)
         return z + TREES(maples, 32);
     }
     case FOREST: return z + TREES(wood, 43);
-    case HALL: case KING: case QUEEN: case EAST_STAIRS: case WEST_STAIRS:
+    case KING: case EAST_STAIRS: case WEST_STAIRS:
         return z + castle(scene,x,y);
-    default: return z + cathedral(scene,x,y);
+    case 199: case 200: case 201: case 202:
+        return z + profile(x,y,0,1024,y < 224 ? 14 : 268,y < 224 ? 56 : 300,y < 224 ? 116 : 356,40);
+    default: return z + interior(scene,x,y);
     }
 }

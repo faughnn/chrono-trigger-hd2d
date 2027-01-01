@@ -123,15 +123,20 @@ vec3 middleAges(vec3 c, vec2 p, float s, float t, vec2 pos) {
         glow = flame(q,t+sign(p.x-504.));
         glow += vec3(.119,.072,.036)*pool(vec2(u,p.y-466.),vec2(74,76));
         beam = shaft(vec2(p.x-545.,p.y-640.),24.,260.);
+        glow += vec3(.16,.095,.044)*pool(vec2(u,p.y-745.),vec2(98,72));
     } else if (s==121. || s==122.) {
-        float room = s==122. ? 672. : 368.;
+        float room = s==122. ? 656. : 368.;
         float landing = s==122. ? 888. : 136.;
         float dx = p.x-room;
-        vec2 q = vec2(dx,p.y-623.);
+        vec2 q = vec2(dx,p.y-(s==122. ? 619. : 623.));
         beam = shaft(q+vec2(32.,0.),9.,172.)+shaft(q-vec2(32.,0.),9.,194.);
         glow = vec3(.31,.245,.136)*pool(vec2(abs(q.x)-32.,q.y),vec2(15,26));
+        if (s==122.) {
+            glow += vec3(.21,.17,.10)*pool(vec2(abs(q.x)-32.,q.y),vec2(14,32));
+            beam += .55*shaft(q+vec2(32.,5.),6.,141.)+.48*shaft(q-vec2(32.,5.),6.,163.);
+        }
         glow += flame(vec2(abs(p.x-landing)-32.,p.y-711.),t);
-        if (p.y>812.) glow += flame(vec2(abs(mod(p.x-8.,176.)-88.)-32.,p.y-870.),t);
+        if (p.y>812.) glow += flame(vec2(abs(mod(p.x+(s==122.?112.:-8.),176.)-88.)-32.,p.y-870.),t);
     } else if (s==468. || s==480.) {
         float y = p.y<290. ? 103. : p.y<552. ? 391. : 631.;
         glow = flame(vec2(abs(p.x-136.)-32.,p.y-y),t);
@@ -140,19 +145,30 @@ vec3 middleAges(vec3 c, vec2 p, float s, float t, vec2 pos) {
         beam = shaft(q,16.,200.)+.57*shaft(q+vec2(40.,0.),8.,136.)+.57*shaft(q-vec2(40.,0.),8.,136.);
         glow = vec3(.24,.19,.075)*pool(q,vec2(21,36));
         glow += vec3(.095,.052,.016)*pool(q-vec2(0.,93.),vec2(119,103));
+        glow += vec3(.16,.12,.06)*pool(vec2(abs(q.x)-40.,q.y),vec2(14,32));
         if (s==129.) {
             float prism = .5+.5*sin(.22*(q.x+.34*q.y));
             glow += mix(vec3(.06,.18,.23),vec3(.24,.074,.022),prism)*beam;
+            glow += vec3(.09,.052,.026)*pool(p-vec2(48.,123.),vec2(27,45));
         }
     } else if (s==130.) {
         vec2 q = vec2(abs(p.x-640.),p.y);
-        vec2 d = q.y>558. ? vec2(abs(q.x-112.)-56.,q.y-634.) :
+        vec2 d = q.y>558. ? vec2(min(q.x,abs(q.x-112.)),q.y-634.) :
             q.y>396. ? vec2(q.x-112.,q.y-457.) : vec2(q.x-176.,q.y-(q.y>240.?346.:170.));
         glow = flame(d,t);
     } else if (s==131.) {
-        float x = mod(p.x-16.,224.);
-        glow = flame(vec2(abs(x-112.)-65.,p.y-(p.y<190.?76.:p.y<419.?270.:p.y<564.?473.:609.)),t);
+        /* The brackets in the side rooms have different spacings.
+           Anchor each pool to the candles in its own row of the map. */
+        float u = abs(p.x-352.);
+        if (p.y<190.) glow = flame(vec2(min(abs(u-80.),abs(abs(u-232.)-24.)),p.y-74.),t);
+        else if (p.y<419.) {
+            glow = flame(vec2(p.x-352.,p.y-234.),t);
+            glow += flame(vec2(min(abs(u-272.),abs(p.x-432.)),p.y-266.),t);
+        } else if (p.y<564.) glow = flame(vec2(abs(u-112.)-64.,p.y-474.),t);
+        else glow = flame(vec2(u-64.,p.y-602.),t);
         glow += vec3(.13,.072,.024)*pool(p-vec2(351.,329.),vec2(76,99));
+    } else if (s==132.) {
+        glow = vec3(.066,.075,.11)*pool(p-vec2(128.,671.),vec2(110,170));
     } else {
         glow = flame(vec2(abs(p.x-128.)-56.,p.y-586.),t);
     }
@@ -167,12 +183,21 @@ vec4 shade(vec2 uv) {
     vec4 data = nshvc_image(ivec2(uv));
     if (data.a == 0.0 || (data.a > 0.5) != (nshvc_input(0) > 0.5)) return vec4(0.0);
     float scene = nshvc_input(1), t = nshvc_input(2);
-    vec2 delta = uv-vec2(464,nshvc_input(7)*0.5);
-    vec2 pos = delta/vec2(nshvc_input(5),nshvc_input(6));
     vec2 p = uv+vec2(nshvc_input(3),nshvc_input(4));
+    bool piece = nshvc_input(7)==256.;
+    bool layered = scene==120. || scene==122. || (scene>=129. && scene<=132.) || scene==198.;
+    vec2 delta = uv-vec2(464,nshvc_input(7)*0.5);
+    if (piece) {
+        vec2 x = nshvc_image(ivec2(128,256)).rg;
+        vec2 y = nshvc_image(ivec2(129,256)).rg;
+        vec2 bytes = vec2(256.,1.)*255.;
+        delta = p-vec2(dot(x,bytes),dot(y,bytes));
+    }
+    vec2 pos = delta/vec2(nshvc_input(5),nshvc_input(6));
     int n=int(data.r*255.0+.5);
     vec3 c = n<128 ? pigment(data) : floorColour(n,p);
     float blur = smoothstep(0.17,0.52,abs(pos.y-0.03));
+    if (layered) blur = .83*smoothstep(.14,.64,abs(pos.y-.02));
     if (blur > 0.02) {
         vec3 sum = c*2.0;
         float weight = 2.0;
@@ -189,7 +214,12 @@ vec4 shade(vec2 uv) {
         c = mix(c,sum/weight,blur);
     }
     float light = nshvc_image_between(uv+vec2(1.5,0.0)).g*(255.0/160.0);
+    if (piece) light = data.g*(255.0/160.0);
     float shadow=data.b;
+    if (layered && !piece) {
+        shadow = .45*shadow+.275*(nshvc_image_between(uv+vec2(.8,.65)).b+
+                                   nshvc_image_between(uv-vec2(.8,.65)).b);
+    }
     c*=light*mix(vec3(1.),vec3(.12,.22,.46),shadow);
     if (scene>=112. && scene!=434. && scene!=439.) {
         c = middleAges(c,p,scene,t,pos);
