@@ -14,7 +14,7 @@ static bool accepts(NSString *path)
     if (!f) return false;
     struct { char magic[8]; uint32_t version, reserved, sections, size; } h;
     bool ok = fread(&h, sizeof h, 1, f) == 1 && memcmp(h.magic, "CTDATA\0\0", 8) == 0 &&
-              h.version == 2 && h.sections > 0 && h.sections < 4096 && h.size >= sizeof h + h.sections * 64 &&
+              h.version == 2 && h.sections > 0 && h.sections < 4096 && h.size >= sizeof h + h.sections * 60 &&
               fseek(f, 0, SEEK_END) == 0 && ftell(f) == h.size;
     fclose(f);
     if (ok) dataPath = [path copy];
