@@ -55,7 +55,7 @@ endif()
 # Windows cannot, but its linker takes the files' variables in the order of the files: so there the groups' files are
 # linked one group after the other, with a mark before and after each (src/system/state_mark.c.in). Run-ahead is not for
 # Windows.
-set(NOT_STATE "/src/(pause/.*|movie/movie_.*|video/(picture_draw|picture_ground|picture_windows|scenery|truce|fair|village|village_art)|input/touch_(draw|art|signs)|data/.*|sound/sound_state)[.]c$")
+set(NOT_STATE "/src/(pause/.*|movie/movie_.*|video/(picture_draw|picture_ground|picture_windows|scenery|truce|fair|village|village_art|house)|input/touch_(draw|art|signs)|data/.*|sound/sound_state)[.]c$")
 set(STATE_1 "/src/(input/(controls|touch|touch_asked|typing)|system/(settings|quick_save)|video/view|video/picture_handles|sound/sound_request)[.]c$")
 set(STATE_2 "/src/(sound/driver/.*|sound/synth)[.]c$")
 set(state_sources_0 ${game_sources})
@@ -119,7 +119,7 @@ endif()
 nshvc_game(ct SOURCES ${ordered_sources} ${game_assets} SHADERS shaders ICON ${game_icon} TITLE "Chrono Trigger")
 # Re-run the shader packager after a shader-only edit, too.
 set_property(TARGET ct APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/truce.shade"
-    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fair.shade" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/village.shade")
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fair.shade" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/village.shade" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/house.shade")
 if(CT_MAC_EXTERNAL)
   enable_language(OBJC)
   target_sources(ct PRIVATE setup/mac_external.m)

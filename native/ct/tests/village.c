@@ -10,6 +10,8 @@ static unsigned created, capacity[64], writes, instances;
 static uint32_t ground[464 * 928];
 #define DOT(x, y) ground[(y) * 928 + (x)]
 static bool left_table, right_table, used[64][FINISHES];
+static int location;
+static unsigned room_mesh[3];
 static uint32_t art[ART_WIDTH * (ART_HEIGHT + 1)];
 
 /* Simulate the indexed layer of a field. High priority and other channels
@@ -60,6 +62,7 @@ static void check_art(int place)
 
 nshvc_shader nshvc_shader_load(const char *name)
 {
+    if (strcmp(name, "house") == 0) return (nshvc_shader){2};
     assert(strcmp(name, "village") == 0);
     return (nshvc_shader){1};
 }
@@ -92,6 +95,18 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
 {
     assert(list.id && model.id && model.id <= created && material->shader.id && count);
     assert(view->near > 0);
+    if (location == BEDROOM || location == HOUSE) {
+        assert(material->shader.id == 2 && count == 1);
+        assert(at[0].x == (location == BEDROOM ? 256 : 0));
+        assert(capacity[model.id] % 6 == 0);
+        room_mesh[location] = model.id;
+        /* Match every face to its record and check the normal entry. */
+        for (unsigned i = 0; i < capacity[model.id] / 6; i++) {
+            unsigned x = (i % 32) * 6, y = i / 32;
+            assert(x + 5 < 192 && y < 192 && (DOT(x + 5, y) >> 24) == 255);
+        }
+    } else
+        assert(material->shader.id == 1);
     for (int k = 0; k < FINISHES; k++)
         if (used[model.id][k]) assert(art[ART_DIRECTORY + 2 * k + 1]);
     for (unsigned i = 0; i < count; i++) {
@@ -110,6 +125,7 @@ static float level(float y)
 
 static void scene(int place, int x, int y)
 {
+    location = place;
     const Village v = {place, x, y, 928, 464, 928, ground, level};
     memset(ground, 0, sizeof ground);
     instances = 0;
@@ -119,15 +135,41 @@ static void scene(int place, int x, int y)
     assert(instances);
 }
 
+static void check_light(void)
+{
+    /* Neither the contact map nor the window shadow should be empty.
+       Leave room between the two data regions for live actor shadows. */
+    unsigned occluded = 0, clear = 0, contact = 0;
+    for (int y = 0; y < 256; y++) {
+        for (int x = 0; x < 256; x++) {
+            uint32_t value = DOT(672 + x, y);
+            if (((value >> 16) & 255) == 255)
+                clear++;
+            else
+                occluded++;
+            if (value & 255) contact++;
+        }
+        for (int x = 192; x < 672; x++) assert(!DOT(x, y));
+    }
+    assert(occluded && clear && contact);
+}
+
 int main(void)
 {
     assert(village_ready());
     const unsigned models = created;
     assert(models && writes == models);
     scene(BEDROOM, -80, -112);
-    assert(instances == 1 && DOT(80 + 424, 112 + 134) && !DOT(0, 0));
+    check_light();
+    assert(room_mesh[BEDROOM] && used[room_mesh[BEDROOM]][QUILT]);
+    unsigned top = room_mesh[BEDROOM];
     scene(HOUSE, -336, -112);
-    assert(instances == 1 && DOT(336 + 80, 112 + 140) && !DOT(0, 0));
+    check_light();
+    assert(room_mesh[HOUSE] && room_mesh[HOUSE] != top && used[room_mesh[HOUSE]][SOFA]);
+    scene(BEDROOM, -80, -104);
+    assert(room_mesh[BEDROOM] == top);
+    check_light();
+    printf("House OK: %u bedroom faces, %u downstairs faces\n", capacity[top] / 6, capacity[room_mesh[HOUSE]] / 6);
     scene(SOUTH, -80, 320);
     assert(DOT(384 + 80, 537 - 320));
     scene(NORTH, -80, -64);

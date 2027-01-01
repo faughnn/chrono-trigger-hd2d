@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "video/village.h"
+#include "video/house.h"
 #include "video/village_art.h"
 
 enum Model {
@@ -41,10 +42,10 @@ typedef struct ModelData {
     nshvc_instance placed[64];
 } ModelData;
 static ModelData models[MODELS];
-static nshvc_shader shader;
+static nshvc_shader shader, interior;
 static nshvc_mesh_vertex *vertices;
 static unsigned used;
-enum { CAPACITY = 32768 };
+enum { CAPACITY = 40960 };
 static const float turn = 6.28318530718f;
 
 static P point(float x, float y, float z)
@@ -387,57 +388,12 @@ static void garden(void)
     }
 }
 
-/* The rooms are cut away on the camera side. The jambs, rafters and
-   furniture have backs and sides so they hold up as the eye moves. */
-static void wall(float x, float y, float width, float height)
-{
-    block(PLASTER, x, y, 0, width, 4, height);
-    for (int i = 0; i < 3; i++) block(WALNUT, x, y + 1, i == 0 ? 0 : i == 1 ? height * .72f : height - 3, width, 6, 3);
-    int posts = (int)ceilf(width / 42);
-    for (int i = 0; i <= posts; i++) block(WALNUT, x - width / 2 + i * width / posts, y + 2, 0, 3, 6, height + 1);
-}
-
-static void sides(float l, float r, float y, float end)
-{
-    for (int i = 0; i < 2; i++) {
-        float x = i ? r : l;
-        block(PLASTER, x, (y + end) / 2, 0, 4, end - y, 43);
-        block(WALNUT, x, (y + end) / 2, 42, 6, end - y, 3);
-        block(OAK_WOOD, x, (y + end) / 2, 3, 5, end - y, 3);
-        for (int s = 0; s < 4; s++) block(WALNUT, x, y + (end - y) * s / 3, 0, 7, 5, 45);
-    }
-}
-
-static void casement(float x, float y, float base)
-{
-    block(WALNUT, x, y, base - 2, 41, 4, 43);
-    block(BRASS, x, y + 3, base + 39, 48, 2, 1.6f);
-    block(WINDOW, x, y + 2, base, 36, 2, 38);
-    for (int i = -1; i <= 1; i++) block(OAK_WOOD, x + 10 * i, y + 3, base, 1, 1, 38);
-    block(WALNUT, x, y + 3, base + 24, 36, 1, 2);
-    block(OAK_WOOD, x, y + 3, base - 3, 46, 9, 3);
-    for (int s = -1; s <= 1; s += 2) {
-        block(DRAPES, x + 19 * s, y + 4, base, 6, 4, 40);
-        block(BRASS, x + 19 * s, y + 4, base + 13, 7, 5, 1.5f);
-        pot(TEAL, x + 13 * s, y + 5, base, 3, 4);
-        crown(MOSS, x + 13 * s, y + 5, base + 6, 3, 3, s);
-    }
-}
-
 static void legs(float x, float y, float w, float d, float h)
 {
     for (int i = -1; i <= 1; i += 2)
         for (int j = -1; j <= 1; j += 2) block(WALNUT, x + i * (w * .5f - 2), y + j * (d * .5f - 2), 0, 3, 3, h);
     block(OAK_WOOD, x, y, h - 3, w, d, 3);
     block(WALNUT, x, y, h - 4, w - 2, d - 2, 1);
-}
-
-static void chair(float x, float y)
-{
-    legs(x, y, 13, 13, 9);
-    block(LEATHER, x, y, 9, 12, 12, 2);
-    for (int s = -1; s <= 1; s += 2) block(WALNUT, x + 5 * s, y + 6, 6, 2, 2, 15);
-    block(OAK_WOOD, x, y + 6, 16, 12, 2, 4);
 }
 
 static void banquet(void)
@@ -452,148 +408,6 @@ static void banquet(void)
         pot(TEAL, i * 8, 0, 10, 3, 5);
     }
     lantern(0, 0, 10.5f, .77f);
-}
-
-static void bookcase(float x, float y)
-{
-    block(WALNUT, x, y, 0, 30, 9, 42);
-    for (int j = 0; j < 2; j++) {
-        block(WALNUT, x, y + 5, 2 + j * 20, 27, 4, 19);
-        front(SHELVES, x, y + 7.3f, 2 + j * 20, 27, 19);
-        block(OAK_WOOD, x, y + 4, 1 + j * 20, 31, 9, 2);
-    }
-    block(OAK_WOOD, x, y + 2, 42, 32, 12, 3);
-}
-
-static void upstairs(void)
-{
-    wall(376, 81, 144, 63);
-    sides(304, 448, 81, 208);
-    casement(391, 87, 18);
-    bookcase(430, 89);
-    /* Bed, quilt and folded linen. */
-    legs(424, 135, 32, 54, 10);
-    block(WALNUT, 424, 109, 0, 33, 3, 23);
-    block(OAK_WOOD, 424, 109, 22, 35, 4, 2);
-    block(LINEN, 424, 136, 10, 30, 48, 5);
-    block(PAPER, 424, 118, 15, 20, 9, 3);
-    cover(LINEN_FOLD, 424, 118, 18.1f, 20, 9);
-    block(CUSHION, 424, 142, 15, 31, 34, 2);
-    cover(QUILT, 424, 142, 17.1f, 31, 34);
-    block(LINEN, 424, 128, 17, 31, 5, 1);
-    block(WALNUT, 424, 161, 4, 33, 3, 12);
-    block(OAK_WOOD, 424, 163, 6, 25, 1, 7);
-    block(OAK_WOOD, 424, 161, 16, 30, 4, 1);
-    front(HEADBOARD, 424, 164.1f, 5, 28, 11);
-    front(HEADBOARD, 424, 110.7f, 9, 29, 14);
-    for (int s = -1; s <= 1; s += 2) {
-        block(OAK_WOOD, 424 + s * 15, 161, 0, 3, 3, 18);
-        pot(BRASS, 424 + s * 15, 161, 18, 2, 3);
-    }
-    legs(339, 96, 44, 18, 15);
-    chair(341, 117);
-    block(LEATHER, 334, 97, 15, 14, 9, 1);
-    block(PAPER, 334, 97, 16, 12, 8, .5f);
-    cover(OPEN_BOOK, 334, 97, 16.7f, 14, 10);
-    lantern(352, 94, 15, .72f);
-    block(OAK_WOOD, 315, 96, 0, 12, 18, 19);
-    for (int i = 0; i < 3; i++) {
-        block(WALNUT, 315, 105, 6 * i + 1, 11, 1, 5);
-        front(CABINET, 315, 105.6f, 6 * i + 1, 11, 5);
-    }
-    /* Framed prints and a storage chest under the window. */
-    block(BRASS, 332, 87, 32, 14, 2, 17);
-    block(TEAL, 332, 88, 33, 12, 1, 15);
-    front(FRAMED, 332, 89, 32, 14, 17);
-    block(OAK_WOOD, 379, 94, 0, 24, 11, 10);
-    block(WALNUT, 379, 94, 9, 25, 12, 3);
-    block(BRASS, 379, 100, 7, 3, 2, 4);
-    for (int i = -1; i <= 1; i += 2) block(WALNUT, 379 + i * 8, 94, 0, 1.5f, 13, 12);
-    block(WALNUT, 430, 89, 45, 15, 6, 3);
-    pot(TEAL, 438, 89, 45, 3, 5);
-    pot(LEATHER, 437, 89, 49, 1.4f, 3);
-    pot(MARBLE, 428, 90, 45, 2, 4);
-    for (int i = 0; i < 6; i++) block(OAK_WOOD, 364, 204 - 5 * i, 0, 36, 4, 2 + i * .5f);
-    for (int i = 0; i <= 6; i++) block(WALNUT, 340 + 7 * i, 173, 0, 2, 3, 14);
-    block(OAK_WOOD, 361, 173, 14, 46, 4, 3);
-    block(WALNUT, 340, 190, 0, 3, 34, 16);
-}
-
-/* Follow the wooden crest in the 34 by 15 dot sofa front. Above that
-   curve the field painting changes to wall boards. */
-static void sofa(void)
-{
-    static const int top[] = {8, 5, 4, 3, 1, 0, 1, 3, 4, 5, 8};
-    for (int i = 0; i < 10; i++) {
-        float x = 132 + 4 * i, left = top[i], right = top[i + 1];
-        P a = point(x, 148, 26 - left), b = point(x + 4, 148, 26 - right);
-        P c = point(x, 142, a.z), d = point(x + 4, 142, b.z);
-        float u = i * 6.4f, v = (i + 1) * 6.4f;
-        wrap_face(SOFA, 12, a, b, point(x, 148, 11), point(x + 4, 148, 11), (UV){u, left * 64 / 15},
-                  (UV){v, right * 64 / 15}, (UV){u, 64}, (UV){v, 64});
-        face(OAK_WOOD, 13, c, d, a, b);
-        face(VELVET, 8, d, c, point(x + 4, 142, 7), point(x, 142, 7));
-    }
-    legs(152, 150, 44, 16, 7);
-    block(WINE, 152, 151, 7, 42, 14, 4);
-    for (int s = -1; s <= 1; s += 2) {
-        block(LEATHER, 152 + s * 20, 151, 4, 5, 15, 11);
-        block(OAK_WOOD, 152 + s * 20, 145, 7, 3, 6, 11);
-    }
-}
-
-static void kitchen(void)
-{
-    wall(80, 61, 96, 59);
-    wall(184, 68, 80, 54);
-    sides(32, 224, 61, 192);
-    casement(103, 67, 16);
-    /* Worktop, copper range, cupboard fronts and crockery. */
-    block(OAK_WOOD, 83, 72, 0, 84, 14, 16);
-    block(WALNUT, 83, 72, 16, 86, 16, 3);
-    for (int i = 0; i < 7; i++) {
-        block(LEATHER, 47 + i * 12, 79, 2, 10, 2, 12);
-        front(CABINET, 47 + i * 12, 80.1f, 2, 10, 12);
-    }
-    block(IRON, 66, 72, 19, 24, 13, 2);
-    block(IRON, 68, 67, 22, 6, 6, 38);
-    pot(IRON, 61, 73, 21, 6, 5);
-    pot(BRASS, 74, 73, 21, 4, 7);
-    for (int i = 0; i < 3; i++) pot(i ? LINEN : TEAL, 92 + i * 9, 74, 19, 3, 4);
-
-    block(RUG, 80, 144, .2f, 64, 62, .3f);
-    cover(CARPET, 80, 144, .61f, 64, 62);
-    legs(80, 142, 32, 44, 14);
-    cover(TABLE_TOP, 80, 142, 14.1f, 31, 43);
-    chair(80, 104);
-    chair(47, 141);
-
-    pot(TEAL, 86, 139, 14.4f, 4, 6);
-    crown(MOSS, 86, 139, 22, 6, 5, 1);
-    for (int i = 0; i < 4; i++) pot(i % 2 ? PETAL : PAPER, 84 + i * 1.6f, 139 + (i % 2) * 2, 26, 1, 2);
-    pot(MARBLE, 76, 151, 14.4f, 4, 1);
-    pot(WINE, 76, 151, 15, 2, 3);
-    lantern(75, 128, 14.4f, .7f);
-    pot(TEAL, 41, 82, 0, 7, 11);
-    crown(LEAVES, 41, 82, 23, 9, 17, 2);
-    /* The stair flight slopes up towards the return wall. */
-    for (int i = 0; i < 9; i++) block(OAK_WOOD, 151, 104 - i * 5, 0, 29, 5, 1 + i * 3);
-    for (int i = 0; i < 5; i++) block(WALNUT, 142 + i * 11, 71 + i * 9, 0, 3, 3, 24 - i * 2);
-    face(OAK_WOOD, 13, point(142, 71, 26), point(186, 107, 18), point(142, 71, 22), point(186, 107, 14));
-    wall(153, 112, 46, 35);
-    lantern(154, 118, 17, .75f);
-    lantern(201, 74, 24, .84f);
-    sofa();
-    block(RUG, 191, 186, .2f, 34, 12, .3f);
-    block(WALNUT, 193, 74, 41, 43, 6, 2);
-    for (int i = 0; i < 4; i++) pot(i % 2 ? TEAL : LEATHER, 177 + i * 6, 74, 43, 2.4f, 5 + (i % 2) * 2);
-    block(WALNUT, 148, 117, 30, 41, 5, 2);
-    for (int i = 0; i < 3; i++) pot(i % 2 ? TEAL : MARBLE, 135 + i * 6, 117, 32, 2.6f, 4);
-    block(BRASS, 183, 74, 16, 10, 1, 14);
-    block(INDIGO, 183, 75, 17, 8, 1, 12);
-    front(FRAMED, 183, 76, 16, 10, 14);
-    front(CLOCK, 162, 117, 18, 13, 14);
-    for (int i = 0; i < 5; i++) pot(WINE, 92 + i * 3, 72, 19, 1, 2);
 }
 
 static void build_model(int model)
@@ -642,10 +456,8 @@ static void build_model(int model)
         pot(IRON, 0, 0, 40, 5, 6);
         break;
     case UPSTAIRS:
-        upstairs();
-        break;
     case KITCHEN:
-        kitchen();
+        used = house_build(model == UPSTAIRS ? BEDROOM : HOUSE, vertices, CAPACITY);
         break;
     case COPSE:
         copse();
@@ -662,7 +474,8 @@ bool village_ready(void)
     if (attempted) return ready;
     attempted = true;
     shader = nshvc_shader_load("village");
-    if (!shader.id) return false;
+    interior = nshvc_shader_load("house");
+    if (!shader.id || !interior.id) return false;
     vertices = malloc(CAPACITY * sizeof *vertices);
     if (!vertices) return false;
     ready = true;
@@ -678,7 +491,7 @@ bool village_ready(void)
 /* These reserved palette slots identify the floor under a removed
    painting. Keep the two layers intact elsewhere, especially the bell,
    signs, pads and anything the event script animates. */
-enum Ground { PAVING = 128, GRASS, BOARDS, DARK };
+enum Ground { PAVING = 128, GRASS };
 static void patch(const Village *v, int x, int y, int rx, int ry, int surface)
 {
     int l = x - rx - v->x, r = x + rx - v->x, t = y - ry - v->y, b = y + ry - v->y;
@@ -733,31 +546,6 @@ static void grove(const Village *v, int x, int y, int end, int distance)
     }
 }
 
-static void rooms(const Village *v)
-{
-    memset(v->dots, 0, sizeof *v->dots * v->stride * v->height);
-    if (v->scene == BEDROOM) {
-        patch(v, 376, 144, 72, 64, BOARDS);
-        patch(v, 416, 186, 32, 24, 0);
-        patch(v, 364, 191, 20, 17, DARK);
-        put(v, UPSTAIRS, 0, 0, 1);
-        shade_floor(v, 345, 96, 60, 35, 147);
-        shade_floor(v, 419, 137, 32, 43, 189);
-        shade_floor(v, 393, 89, 52, 13, 91);
-        shade_floor(v, 357, 174, 37, 9, 142);
-    } else {
-        patch(v, 128, 127, 96, 65, BOARDS);
-        patch(v, 192, 192, 16, 5, BOARDS);
-        patch(v, 139, 79, 10, 19, DARK);
-        put(v, KITCHEN, 0, 0, 1);
-        shade_floor(v, 80, 74, 63, 29, 181);
-        shade_floor(v, 149, 152, 34, 19, 183);
-        shade_floor(v, 187, 78, 57, 14, 133);
-        shade_floor(v, 75, 140, 31, 40, 167);
-        shade_floor(v, 44, 139, 11, 14, 161);
-    }
-}
-
 typedef struct Site {
     int type, x, y;
 } Site;
@@ -794,7 +582,8 @@ void village_place(const Village *v)
     switch (v->scene) {
     case BEDROOM:
     case HOUSE:
-        rooms(v);
+        house_prepare(v);
+        put(v, v->scene == BEDROOM ? UPSTAIRS : KITCHEN, v->scene == BEDROOM ? 256 : 0, 0, 1);
         break;
     case SOUTH:
         patch(v, 384, 190, 490, 114, GRASS);
@@ -893,9 +682,9 @@ void village_place(const Village *v)
 
 void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material material)
 {
-    material.shader = shader;
     for (int i = 0; i < MODELS; i++) {
         const ModelData *m = models + i;
+        material.shader = (i == UPSTAIRS || i == KITCHEN) ? interior : shader;
         if (m->count) nshvc_draw_mesh(list, m->mesh, view, m->placed, m->count, &material);
     }
 }

@@ -53,10 +53,10 @@ The replay uses the original English script and default controls. It starts a ne
 
 ## Check the models without cartridges
 
-With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes. A synthetic field checks that every drawn face has a texture and that a palette change reaches the window on the next frame.
+With the engine checked out as in the Linux instructions, run the recording renderer from the repository root. It checks mesh sizes, material coordinates, placement on all eight field maps and reuse across scene changes. A synthetic field checks that every drawn face has a texture and that a palette change reaches the window on the next frame. It also checks the house surface records, light maps and space for actor shadows.
 
 ```sh
-cc -std=c11 -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c native/ct/src/video/village_art.c -lm -o build/check-models
+cc -std=c11 -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/village.c native/ct/src/video/village.c native/ct/src/video/village_art.c native/ct/src/video/house.c -lm -o build/check-models
 build/check-models
 ```
 
@@ -64,14 +64,21 @@ build/check-models
 
 The game reads the active map from your local conversion. Each frame, [village_art.c](native/ct/src/video/village_art.c) samples the two field layers before the renderer covers any painted objects. It uses the current palette, tile flips and animation. The source tree stores only the sampling coordinates and mesh definitions. You can use an existing conversion without running the converter again.
 
-The signs, quilt, open book and shop displays each fit a complete face. Tent panels share coordinates across their seams, so a star can span several triangles. Wood, paving and foliage repeat at the original pixel scale. Where the flat painting has no side or back, the model reuses a nearby section of the same material. On the kitchen table, complete boards replace the painted place settings under the 3D dishes.
+The signs and shop displays fit complete faces. The quilt curves around the mattress, and the open book spans two sloping pages. Tent panels share coordinates across their seams, so a star can span several triangles. Wood, paving and foliage repeat at the original pixel scale. Where the flat painting has no side or back, the model reuses a nearby section of the same material. On the kitchen table, complete boards replace the painted place settings under the 3D dishes.
 
-The lighting adds warm highlights, cool shadows and soft focus near the edges. **H** switches to the original flat game view. The previous 3D materials are available in revision `a6f5549` for comparisons.
+The lighting adds warm highlights, cool shadows and soft focus near the edges. **H** switches to the original flat game view. For comparison, revision `f2a2747` used the same field artwork on the earlier house models.
+
+## Inside Crono's house
+
+[house.c](native/ct/src/video/house.c) builds the upstairs room and the downstairs kitchen and parlour independently. The attic stairs descend below the floor. Downstairs, two roof peaks cover the range and the staircase. The field still owns the original walkable space and the events that move the characters.
+
+The house uses a lower camera angle than the market. The camera turns slightly as the party crosses a room. Both the sprite positions and the light sources use the same projection as the furniture.
+
+At load time the renderer projects the room geometry along the direction of sunlight through the window. It also measures the height of the furnishings above the floor. [house.shade](native/ct/shaders/house.shade) uses these maps for shadows from the window bars and for softer shading under furniture. It reads the live curtain animation to control the morning light. Each frame the renderer adds shadows for moving actors between the surface records and the lighting data.
 
 ## Rendering
 
 - The camera projects the world grid and the party's feet through the same lens. The engine draws a shared cottage mesh with two roof colours at 15 sites. The cottage walls, both roof colours and the small trees near Truce sample the live world map. The live world tiles supply the coastline, moving palette and relief elsewhere.
-- Both floors of the house are cutaway scenes with timber frames, stairs, windows and furniture. The light in the bedroom follows the original curtain tiles. The camera looks down more steeply in the house than in the market.
 - The fair has striped tents, stalls, a tiered fountain, stone railings, trees, flower beds and lamps. The bell hangs in a new arch and still uses its original animation. The two squares draw their own shadows and reserve the third layer's window rows for text. The Telepod machines, many paths and other details keep their original art.
 - The actors remain sprites. Changing the view changes how their feet reach the screen. The camera follows the game and has no free rotation. For placement and material definitions see [village.c](native/ct/src/video/village.c) and [village.shade](native/ct/shaders/village.shade).
 - The side areas include Gato's arena, the dance area and the Tent of Horrors. Menus, battles, incompatible screen effects and locations outside this slice use the original renderer. The game continues after the Gate. Movement, event scripts, collision, saves and audio use the upstream systems.

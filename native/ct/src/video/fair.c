@@ -38,7 +38,7 @@ typedef struct Stage {
 static Stage *stage;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
 static bool showing;
-static float pitch, tilt, zoom;
+static float pitch, tilt, zoom, eye_x, eye_y, side, forward;
 static const float lens = 435;
 
 bool fair_place(void)
@@ -177,7 +177,8 @@ static void paint(int left, int right)
    spot as SpriteListBuild and FieldSpritesShow, even during a camera pan. */
 static void shadows(void)
 {
-    bool seen[FIELD_OBJECTS] = { false };
+    bool seen[FIELD_OBJECTS] = {false};
+    bool inside = place == BEDROOM || place == HOUSE;
     for (unsigned i = 0; i < SPRITES; i++) {
         const Sprite *part = picture.sprites + i;
         unsigned n = part->palette - FIELD_FIGURE_PALETTES;
@@ -185,15 +186,22 @@ static void shadows(void)
         seen[n] = true;
         const FieldObject *o = field_objects + n;
         if (o->jumps || o->type > OBJECT_PERSON || (!o->solid && o->type == OBJECT_PERSON)) continue;
-        int cx = centre_x - origin_x - SCREEN_WIDTH/2 + o->screen_x + field_slide_x - field_screen.shake_x;
-        int cy = centre_y - origin_y - SCREEN_LINES/2 + o->screen_y + field_slide_y - field_screen.shake_y;
-        for (int y = -2; y <= 5; y++) {
-            if ((unsigned)(cy+y) >= H) continue;
+        int cx = centre_x - origin_x - SCREEN_WIDTH / 2 + o->screen_x + field_slide_x - field_screen.shake_x;
+        int cy = centre_y - origin_y - SCREEN_LINES / 2 + o->screen_y + field_slide_y - field_screen.shake_y;
+        /* Actor shadows stay in the middle of the house sheet. */
+        if (inside && (cx < 210 || cx >= 656)) continue;
+        for (int y = -2; y <= (inside ? 17 : 5); y++) {
+            if ((unsigned)(cy + y) >= H) continue;
             for (int x = -14; x <= 8; x++) {
-                if ((unsigned)(cx+x) >= W) continue;
-                float u = (x + y*1.6f) / 8, v = (y - 1) / 3.5f;
-                u32 *texel = &stage->ink[(cy+y)*W + cx+x];
-                unsigned dark = (unsigned)(135*unit(1 - u*u - v*v));
+                if ((unsigned)(cx + x) >= W) continue;
+                float u = (x + y * 1.6f) / 8, v = (y - 1) / 3.5f;
+                u32 *texel = &stage->ink[(cy + y) * W + cx + x];
+                float density = (inside ? 208 : 135) * unit(1 - u * u - v * v);
+                if (inside) {
+                    float long_x = (x + .46f * y) / 6, long_y = (y - 8) / 10.f;
+                    density = fmaxf(density, 104 * unit(1 - long_x * long_x - long_y * long_y));
+                }
+                unsigned dark = (unsigned)density;
                 if ((*texel & 255) < dark) *texel = (*texel & ~255u) | dark;
             }
         }
@@ -202,7 +210,8 @@ static void shadows(void)
 
 static nshvc_vertex project(float x, float y, float z)
 {
-    float dx = x - centre_x, dy = y - centre_y;
+    float dx = (x - eye_x) * forward + (y - eye_y) * side;
+    float dy = (y - eye_y) * forward - (x - eye_x) * side;
     float dz = z - floor_z(centre_y);
     float depth = tilt * dy + pitch * dz;
     float w = 1 - depth / lens;
@@ -247,27 +256,54 @@ static void pennants(int x, int end, int y, float t)
     nshvc_draw_tris(stage->bands[LAYER_2],flags,COUNT(flags),NULL);
 }
 
+/* Project light sources with the same lens as their fixtures. The house
+   shader reads these two positions in the unused end of the palette. */
+static void fixture(int at, float x, float y, float z)
+{
+    nshvc_vertex p = project(x, y, z);
+    int sx = (int)fmaxf(0, p.x * 4 + .5f), sy = (int)fmaxf(0, p.y * 4 + .5f);
+    stage->ink[W * H + at] = 0xff000000u | ((unsigned)sx << 12) | (unsigned)sy;
+}
+
 static void draw(void)
 {
-    int width = half_w*2, height = half_h*2;
+    int width = half_w * 2, height = half_h * 2;
     bool indoor = place == BEDROOM || place == HOUSE;
     bool market = place == NORTH || place == SOUTH;
-    pitch = indoor ? .755f : market ? .725f : .90f;
+    /* The house has a lower, slightly off-axis lens. Its target moves
+       independently of the field origin. Actors share the same transform. */
+    bool loft = place == BEDROOM;
+    float yaw = indoor ? (loft ? -.085f : .076f) : 0;
+    eye_x = centre_x - (loft ? 6 : 0);
+    eye_y = centre_y - (loft ? 18 : indoor ? 9 : 0);
+    if (indoor && field_party.members[0] < FIELD_OBJECTS) {
+        const FieldObject *lead = field_objects + field_party.members[0];
+        float offset = fminf(1, fmaxf(-1, (lead->x / 16.f - centre_x) / 74));
+        eye_x += 4 * offset;
+        yaw += .042f * offset;
+    }
+    forward = cosf(yaw);
+    side = sinf(yaw);
+    pitch = indoor ? .58f : market ? .725f : .90f;
     tilt = sqrtf(1 - pitch * pitch);
-    zoom = indoor ? 1.18f : market ? 1.09f : 1.04f;
+    zoom = indoor ? fminf(loft ? 1.19f : 1.14f, half_w / (loft ? 99.f : 125.f)) : market ? 1.09f : 1.04f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
         .inputs = { 0, place, t, origin_x, origin_y, width, height, H } };
-    build_stage();
+    if (!indoor) build_stage();
     paint(left, W-left);
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
     village_place(&village);
     shadows();
+    if (indoor) {
+        fixture(129, loft ? 310 : 217, loft ? 128 : 126, loft ? 35 : 34);
+        fixture(130, loft ? 357 : 75, loft ? 89 : 129, loft ? 26 : 23);
+    }
     nshvc_image_write(stage->sheet, stage->ink);
     for (int band = 0; band < 2; band++) nshvc_draw_list_clear(stage->bands[band], width, height);
     unsigned count = 0;
-    for (int j = 0; j < ROWS; j++) {
+    for (int j = 0; !indoor && j < ROWS; j++) {
         nshvc_vertex *a = stage->edge[(j+1)&1], *b = stage->edge[j&1];
         for (int i = left/STEP; i <= (W-left)/STEP; i++) {
             b[i] = project(origin_x + i*STEP, origin_y + j*STEP, stage->z[j][i]);
@@ -285,16 +321,23 @@ static void draw(void)
         count = 0;
     }
     /* The model eye matches project(), including the depth of the terrace. */
-    nshvc_view camera = {.eye = {centre_x, centre_y + tilt * lens, floor_z(centre_y) + pitch * lens},
-                         .rot = {1, 0, 0, 0, pitch, -tilt, 0, -tilt, -pitch},
-                         .f = zoom * lens,
-                         .cx = half_w,
-                         .cy = SCREEN_LINES / 2 + picture_rows_above(),
-                         .near = 1,
-                         .depth_a = .5f + lens / 900,
-                         .depth_b = lens * lens / 900,
-                         .depth_max = 1};
+    nshvc_view camera = {
+        .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_z(centre_y) + pitch * lens},
+        .rot = {forward, side, 0, -side * pitch, forward * pitch, -tilt, side * tilt, -forward * tilt, -pitch},
+        .f = zoom * lens,
+        .cx = half_w,
+        .cy = SCREEN_LINES / 2 + picture_rows_above(),
+        .near = 1,
+        .depth_a = .5f + lens / 900,
+        .depth_b = lens * lens / 900,
+        .depth_max = 1};
     m.inputs[0] = W / 2;
+    if (indoor) {
+        nshvc_vertex w = project(loft ? 391 : 104, loft ? 75 : 58, loft ? 33 : 38);
+        m.inputs[0] = zoom;
+        m.inputs[3] = w.x;
+        m.inputs[4] = w.y;
+    }
     village_draw(stage->bands[LAYER_2], &camera, m);
     if (place == SOUTH) {
         pennants(312, 456, 680, t);
@@ -401,7 +444,9 @@ void fair_project_sprite(nshvc_sprite *s)
     int x = o->screen_x + field_slide_x - field_screen.shake_x;
     int y = o->screen_y + field_slide_y - field_screen.shake_y;
     int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
-    nshvc_vertex p = project(wx, wy, floor_z(wy));
+    float z = floor_z(wy);
+    if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
+    nshvc_vertex p = project(wx, wy, z);
     s->x += (int)floorf(p.x) - x - view.margin;
     s->y += (int)floorf(p.y) - y - picture_rows_above();
     s->x_sub = (s16)((p.x - floorf(p.x))*256);

@@ -21,7 +21,7 @@ static const Print upstairs[] = {
     {OAK_WOOD, {350, 89, 15, 6}},     {WALNUT, {369, 85, 19, 4}},    {BRASS, {344, 53, 4, 5}},
     {MARBLE, {361, 53, 6, 6}},        {LINEN, {418, 126, 12, 12}},   {INDIGO, {424, 74, 7, 5}},
     {WINE, {421, 66, 8, 7}},          {TEAL, {392, 91, 5, 4}},       {MOSS, {392, 90, 6, 5}},
-    {BARK, {310, 70, 6, 12}},         {LANTERN, {357, 76, 5, 7}},    {PLASTER, {352, 60, 12, 8}},
+    {BARK, {368, 120, 26, 16}},       {LANTERN, {357, 76, 5, 7}},    {PLASTER, {352, 60, 12, 8}},
     {WINDOW, {373, 43, 38, 35}},      {LEATHER, {325, 99, 10, 5}},   {PAPER, {339, 88, 9, 5}},
     {IRON, {417, 84, 11, 6}},         {DRAPES, {373, 47, 5, 26}},    {CUSHION, {415, 128, 12, 14}},
     {LINEN_FOLD, {416, 114, 16, 10}}, {QUILT, {408, 124, 32, 24}},   {HEADBOARD, {409, 147, 30, 13}},
@@ -29,15 +29,15 @@ static const Print upstairs[] = {
     {CABINET, {321, 97, 15, 7}}};
 
 static const Print kitchen[] = {
-    {OAK_WOOD, {68, 118, 22, 10}}, {WALNUT, {153, 45, 5, 12}},     {BRASS, {149, 102, 5, 5}},
-    {MARBLE, {50, 64, 10, 10}},    {LINEN, {57, 120, 7, 13}},      {INDIGO, {55, 45, 6, 6}},
-    {WINE, {141, 146, 22, 6}},     {TEAL, {84, 131, 8, 8}},        {LEAVES, {36, 38, 9, 20}},
-    {MOSS, {82, 130, 10, 10}},     {LANTERN, {198, 42, 5, 6}},     {PLASTER, {142, 116, 16, 8}},
-    {WINDOW, {96, 19, 16, 26}},    {LEATHER, {117, 65, 8, 7}},     {RUG, {48, 129, 8, 16}},
-    {PETAL, {117, 82, 7, 5}},      {PAPER, {97, 26, 6, 7}},        {IRON, {97, 69, 13, 7}},
-    {VELVET, {142, 140, 21, 4}},   {DRAPES, {95, 20, 3, 20}},      {CABINET, {65, 65, 15, 13}},
-    {SOFA, {135, 129, 34, 15}},    {TABLE_TOP, {66, 115, 28, 43}}, {CLOCK, {143, 96, 16, 16}},
-    {CARPET, {48, 112, 64, 64}},   {FRAMED, {162, 114, 11, 11}}};
+    {OAK_WOOD, {68, 118, 22, 10}}, {WALNUT, {68, 125, 22, 3}},  {BRASS, {149, 102, 5, 5}},
+    {MARBLE, {52, 55, 4, 5}},      {LINEN, {57, 120, 7, 13}},   {INDIGO, {55, 45, 6, 6}},
+    {WINE, {141, 146, 22, 6}},     {TEAL, {84, 131, 8, 8}},     {LEAVES, {36, 38, 9, 20}},
+    {MOSS, {82, 130, 10, 10}},     {LANTERN, {198, 42, 5, 6}},  {PLASTER, {142, 116, 16, 8}},
+    {WINDOW, {96, 19, 16, 26}},    {LEATHER, {117, 65, 8, 7}},  {BARK, {176, 144, 16, 16}},
+    {RUG, {48, 129, 8, 16}},       {PETAL, {117, 82, 7, 5}},    {PAPER, {97, 26, 6, 7}},
+    {IRON, {97, 69, 13, 7}},       {VELVET, {142, 140, 21, 4}}, {DRAPES, {95, 20, 3, 20}},
+    {CABINET, {65, 65, 15, 13}},   {SOFA, {135, 129, 34, 15}},  {TABLE_TOP, {66, 115, 28, 43}},
+    {CLOCK, {143, 96, 16, 16}},    {CARPET, {48, 112, 64, 64}}, {FRAMED, {162, 114, 11, 11}}};
 
 static const Print lower[] = {
     {OAK_WOOD, {337, 463, 30, 6}},    {WALNUT, {343, 465, 17, 5}},      {BRASS, {382, 491, 5, 7}},
@@ -94,7 +94,6 @@ void village_art(int scene, uint32_t *palette, VillageDot read_dot)
 {
     Cut cuts[FINISHES] = {0};
     Cut paving = {368, 448, 16, 16}, grass = {336, 512, 16, 16};
-    Cut floor = {scene == BEDROOM ? 368 : 176, scene == BEDROOM ? 128 : 144, 16, 16};
     switch (scene) {
     case BEDROOM:
         APPLY(upstairs);
@@ -146,9 +145,7 @@ void village_art(int scene, uint32_t *palette, VillageDot read_dot)
     default:
         return;
     }
-    if (scene == BEDROOM || scene == HOUSE) {
-        print_on(palette, read_dot, 32, floor, -1);
-    } else if (scene != TENT) {
+    if (scene != BEDROOM && scene != HOUSE && scene != TENT) {
         print_on(palette, read_dot, 0, paving, -1);
         print_on(palette, read_dot, 16, grass, -1);
     }
