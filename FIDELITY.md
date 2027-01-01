@@ -10,12 +10,28 @@ Capture the same update with the enhanced view on and off, using the same game d
 | ---: | --- |
 | 25 | **Layout**. Count doors, steps, furniture, trees and paths. Compare footprints against the source map in tile coordinates. Trace the walk between landmarks. Preserve empty spaces, gaps and asymmetry. |
 | 25 | **Cartridge artwork**. Inspect the motifs, outlines, repeated tiles and colour families at the focus plane. Use the live tiles, palette and flips. Animated water, doors, switches and opened chests must follow game state. |
-| 15 | **Depth**. Inspect two positions while moving. Walls rise above floors, steps climb, props have recognisable profiles and foreground objects pass in front in the same places. Look for stretched faces and floating feet. |
+| 10 | **Architecture**. Trace the carpet edges, corners and masonry while moving. Straight edges may converge with perspective. Reject bends, extra steps, rounded corners on square posts and walls that climb with nearby stairs. |
+| 5 | **Independent objects**. Check bases and silhouettes. A vase sits on a tabletop. A rail has air between its posts. Verify that raising a prop leaves a continuous floor and does not change the wall behind it. |
 | 10 | **Light**. Name the source in the scene. Shadows start at the foot of the caster. Compare lit and shaded swatches. Keep dark doorways readable and highlights out of the dialogue. |
-| 10 | **Focus and framing**. Keep the player, nearby details and exit cues sharp. Check foreground softness and distant haze at both scroll limits. No duplicate rooms or exposed map edges. |
+| 10 | **Focus and framing**. Check geometry before blur. Keep the player, speakers, nearby details and exit cues readable. Use gradual focus changes across scenery and actors. Inspect both scroll limits for duplicates or exposed edges. Keep text sharp. |
 | 15 | **Play**. Enter and leave in both views. Talk, fight, collect items, save and reload where allowed. Check party followers, dialogue, transitions and original-view switching. Compare story timing and audio on a deterministic replay. |
 
 A changed walkable route, misplaced interaction, substituted landmark texture, obscured prompt, broken event or game-state difference blocks sign-off regardless of score. Preserve the native compositor for unsupported effects. Record any such cut in the review. An untested check stays open.
+
+## Layering checks
+
+For a revision, keep three views of each moment in the same order. Capture the port’s original view, the previous revision and the candidate. Record the revision and the playback position. For this pass the comparison baseline is `fa03e5c`.
+
+1. Inspect both source layers separately. Use the ground flags to locate paths and interactions. Storey numbers describe connectivity. Choose physical heights from the artwork. Never raise every blocked tile as a wall.
+2. Verify the party’s feet on landings, ramps and treads. Compare the upper and lower halves of each sprite against the original foreground while approaching and passing rails, pews and doors. A high-priority tile must respect the game’s sprite priorities.
+3. Check closed and open states of interactive objects. Inspect the floor under lifted art and check that shared motifs still join across layer boundaries. A duplicated object, a visible hole, a false step or a broken overlap blocks sign-off.
+4. Repeat while scrolling with the light and focus effects enabled. Verify the silhouette of fine details such as rail finials at phone size.
+
+| Scene | Details to check |
+| --- | --- |
+| Royal Welcome and throne room | Distinct rail posts with round finials, square corners, flat carpet borders, open archway and two independent throne backs. |
+| Marle’s room | Chest at (36, 43), pot above the table, upright wheel and bed frame. Compare both visits, including the reunion dialogue. |
+| Cathedral | Keep the glass light. Check both organs against their columns, the composite altar, pews, side walls beside the lower stairs, switch-operated spikes, the passage edge and balusters, and the two sanctuary chests. Trace the continuous paving between the rugs. |
 
 ## Required views through Marle’s return
 
@@ -49,6 +65,6 @@ These are development checks. Full release scores remain open pending a normal i
 
 ## Per-location scorecard
 
-| Map and update | Layout /25 | Artwork /25 | Depth /15 | Light /10 | Focus /10 | Play /15 | Total /100 | Blockers, deductions and comparison |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Location, revision, renderer | | | | | | | | |
+| Map and update | Layout /25 | Artwork /25 | Architecture /10 | Objects /5 | Light /10 | Focus /10 | Play /15 | Total /100 | Blockers, deductions and comparison |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Location, revision, renderer | | | | | | | | | |
