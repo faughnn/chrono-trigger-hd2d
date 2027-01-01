@@ -176,14 +176,62 @@ static const GuardiaPart organ[] = {
 };
 static const GuardiaPart passage[] = {
     {DECK,88,640,168,864,864},
-    STONE(32,640,80,752), STONE(176,640,224,752),
+    {MASONRY,32,640,88,752,664}, {MASONRY,168,640,224,752,664},
     UPRIGHT(24,752,40,832), UPRIGHT(56,752,72,832),
     UPRIGHT(184,752,200,832), UPRIGHT(216,752,232,832)
 };
 static const GuardiaPart sanctuary[] = {
-    {ALTAR,96,128,160,160,148},
-    {FITTING,48,144,64,160,150}, {FITTING,192,144,208,160,150}
+    {ALTAR,96,128,160,160,148}
 };
+
+/* Return the palette index of the solid fill in these 8-dot cells.
+   Some corners contain both masonry and fill. Only the matching dots
+   belong to the cap. A lower-layer fill behind an arch is an opening
+   (e.g. gallery tiles 503 over 112), even when it has no door flag. */
+unsigned guardia_wall_ink(int scene, unsigned front_cell, unsigned back_cell,
+                          unsigned front_tile, unsigned back_tile, bool door)
+{
+    switch (scene) {
+    case HALL: case QUEEN:
+        if (front_cell == 689) return 91;
+        break;
+    case NAVE: case GALLERY: case ORGAN: case PASSAGE: case SANCTUARY:
+        if (front_cell == 387 || front_cell == 386 ||
+            front_cell == 498 || front_cell == 499) return 79;
+        if (!door && front_tile == 0 && back_tile == 32 && back_cell == 387) return 79;
+        break;
+    default: break;
+    }
+    return 0;
+}
+
+/* MapOpenChest swaps these 16-dot pictures. The Chancellor's chest is
+   script driven and has the same pictures without a chest table entry.
+   The castle chest uses different art across two background layers. */
+bool guardia_chest(int scene, unsigned tile, int x, int y, GuardiaPart *out)
+{
+    if (scene != GALLERY && scene != ORGAN && scene != SANCTUARY) return false;
+    if (tile != 0x1fe && tile != 0x1ff) return false;
+    *out = (GuardiaPart){tile == 0x1fe ? CHEST_LID : CHEST_OPEN,x,y,x+16,y+16,y+10};
+    return true;
+}
+
+/* Rows of the cartridge picture wrapped over the curved cover, brass
+   band and lock. Depth is measured back from the fixed front foot. */
+const ChestFold *guardia_chest_folds(GuardiaKind kind, unsigned *count)
+{
+    static const ChestFold closed[] = {
+        {0,13,11,166}, {3,8,14,178}, {5,5,14,170}, {9,1,11,145},
+        {10,0,9,180}, {12,0,6,137}, {16,0,0,146}
+    };
+    static const ChestFold opened[] = {
+        {0,10,15,170}, {4,10,9,169}, {6,9,7,106}, {9,2,7,110},
+        {10,0,9,182}, {12,0,6,137}, {16,0,0,146}
+    };
+    *count = sizeof(closed)/sizeof(*closed);
+    _Static_assert(sizeof closed == sizeof opened, "Chest profiles must share the same mesh");
+    return kind == CHEST_OPEN ? opened : closed;
+}
 
 const GuardiaPart *guardia_parts(int scene, unsigned *count)
 {
@@ -224,6 +272,7 @@ bool guardia_pack(const GuardiaPart *parts, unsigned count, GuardiaCut *cuts)
     for (unsigned i = 0; i < count; i++) {
         const GuardiaPart *p = parts+i;
         int w = p->right-p->left, h = p->foot-p->top;
+        if (p->kind == CHEST_LID || p->kind == CHEST_OPEN) w += 9;
         if (w <= 0 || h <= 0) return false;
         if (u+w+4 > GUARDIA_WIDTH) { u = 4; v = bottom; }
         if (u+w+4 > GUARDIA_WIDTH || v+h+4 > GUARDIA_HEIGHT) return false;
@@ -245,6 +294,8 @@ float guardia_height(int scene, const GuardiaPart *part, int y)
         return base + 9 + (a-base)*(part->foot-y)/(part->foot-part->top);
     }
     if (part->kind == DECK) return 0;
+    if (scene == PASSAGE && part->kind == MASONRY)
+        return guardia_surface(scene,x,y);
     if (part->kind == VESSEL) base += 20;
     if (scene == PASSAGE && part->kind != DECK) base -= 34;
     if (part->kind == BED_FRAME && y < 676)
@@ -275,7 +326,9 @@ static float interior(int scene, int x, int y)
         return y < 192 ? wall(y,104,72) : y < 432 ? wall(y,296,72) : wall(y,512,68);
     case PASSAGE:
         if (y < 640) return wall(y,620,72);
-        return -34 * unit((y-640)/88.f) * unit((864-y)/32.f);
+        /* The stepped rail sits on the landing all the way to the
+           bridge. The drop only starts below the bottom crossbar. */
+        return -34 * unit((y-664)/88.f) * unit((864-y)/32.f);
     case SANCTUARY: return wall(y,128,88);
     default: return 0;
     }

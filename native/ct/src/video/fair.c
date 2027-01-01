@@ -30,8 +30,10 @@ enum {
 
 typedef struct Stage {
     nshvc_image atlas;
+    bool wall[H/2+2][W/2+2];
     bool softened[FIELD_OBJECTS];
     u32 pixels[GUARDIA_WIDTH * (GUARDIA_HEIGHT+1)];
+    GuardiaPart fittings[GUARDIA_PARTS];
     GuardiaCut cuts[GUARDIA_PARTS];
     nshvc_image sheet;
     nshvc_map letters;
@@ -230,6 +232,20 @@ static void paint(int left, int right)
 static bool arrange_parts(void)
 {
     if (!part_count) return true;
+    if (part_count > GUARDIA_PARTS) return false;
+    memcpy(stage->fittings,parts,part_count * sizeof *parts);
+    parts = stage->fittings;
+    /* Scan only the current field. Other rooms can occupy unused rows of
+       the map buffer. Re-evaluate the live IDs on every event update. */
+    for (int y = room_top; y < room_bottom; y += 16) {
+        for (int x = room_left; x < room_right; x += 16) {
+            unsigned tile = field_map.tiles[LAYER_1][y/16][x/16];
+            GuardiaPart chest;
+            if (!guardia_chest(place,tile,x,y,&chest)) continue;
+            if (part_count == GUARDIA_PARTS) return false;
+            stage->fittings[part_count++] = chest;
+        }
+    }
     if (!stage->atlas.id)
         stage->atlas = nshvc_image_create(GUARDIA_WIDTH, GUARDIA_HEIGHT+1, NSHVC_IMAGE_RGBA);
     if (!stage->atlas.id) return false;
@@ -246,6 +262,7 @@ static u32 under_part(const GuardiaPart *p, int x, int y, u32 back)
     if (p->kind == TABLE) return dot_at(592+(x&15),y);
     if (p->kind == ALTAR) return dot_at(x,p->foot+(y&7));
     if (back) return back;
+    if (p->kind == CHEST_LID || p->kind == CHEST_OPEN) return dot_at(x,y+16);
     if (place == QUEEN && p->left == 576) return dot_at(x+16,y);
     if (p->kind == PIPE_ORGAN) return dot_at(x,p->foot+(y&7));
     return 0;
@@ -263,15 +280,23 @@ static void separate_parts(int left, int right)
     for (unsigned i = 0; i < part_count; i++) {
         const GuardiaPart *p = parts+i;
         GuardiaCut *cut = stage->cuts+i;
+        bool chest = p->kind == CHEST_LID || p->kind == CHEST_OPEN;
+        unsigned folds = 0, fold = 0;
+        const ChestFold *lid = chest ? guardia_chest_folds(p->kind,&folds) : NULL;
         for (int y = p->top; y < p->foot; y++) {
             if ((unsigned)(y-origin_y) >= H || y < room_top || y >= room_bottom) continue;
+            while (fold+1 < folds && y-p->top >= lid[fold+1].row) fold++;
             for (int x = p->left; x < p->right; x++) {
                 int col = x-origin_x;
                 if (col < left || col >= right || x < room_left || x >= room_right) continue;
                 /* Both switches change the live passability of the spike
                    lanes. Leave retracted points flush with the paving. */
-                bool blocked = p->kind == SPIKES &&
-                    field_map.ground[y/16][x/16].levels[0].height == HEIGHT_CLOSED;
+                bool blocked = false;
+                if (p->kind == SPIKES) {
+                    GroundLevel ground = MapGroundAtSpot((TileSpot){x/16,y/16},
+                        (Place){x*STEP_DOT,y*STEP_DOT}).level;
+                    blocked = !ground.apart && ground.height == HEIGHT_CLOSED;
+                }
                 int at = (y >> 3)*FIELD_MAP_CELLS + (x >> 3);
                 u32 front = tile_dot(&field_maps[0].cells[at],x,y);
                 u32 back = tile_dot(&field_maps[1].cells[at],x,y);
@@ -288,6 +313,7 @@ static void separate_parts(int left, int right)
                     *ground = below | (*ground & 0xffff);
                 }
                 int light = y < p->lip ? 176 : 151;
+                if (chest) light = lid[fold].light - (x >= p->right-3 ? 32 : 0);
                 if (p->kind == DECK) light = 164;
                 if (p->kind == MASONRY) light = 143;
                 if (p->kind == RAIL || p->kind == SPIKES) light = 180;
@@ -297,12 +323,15 @@ static void separate_parts(int left, int right)
                 }
                 int dst = (cut->v+y-p->top)*GUARDIA_WIDTH + cut->u+x-p->left;
                 stage->pixels[dst] = dot | (light << 8);
+                if (chest && x < p->left+5)
+                    stage->pixels[dst+20] = dot | (95 << 8);
                 cut->visible = true;
                 if (p->kind == DECK || p->kind == VESSEL) continue;
                 /* Project the opaque silhouette only. Short, dark contact
                    shadows below the feet taper towards the light. */
                 int dx = 2 + (p->foot-y)/9;
                 int dy = 2 + (p->foot-y)/12;
+                if (chest) { dx = 2 + (p->foot-y)/3; dy = 3; }
                 if (col-dx >= left && y-origin_y+dy < H) {
                     u32 *shadow = ground+dy*W-dx;
                     unsigned value = 147 - (dx < 10 ? dx : 10)*9;
@@ -366,13 +395,122 @@ static nshvc_vertex project(float x, float y, float z)
     float dx = (x - eye_x) * forward + (y - eye_y) * side;
     float dy = (y - eye_y) * forward - (x - eye_x) * side;
     float depth = tilt * dy + pitch * dz;
-    float w = 1 - depth / (parts ? 850 : lens);
+    /* Scale by distance along the map in layered interiors. Applying
+       perspective to the painted rise as well made the foreground
+       walls lean down. Keep a slight upward and leftward parallax. */
+    float w = 1 - depth / lens;
+    if (parts) {
+        w = 1 - tilt * (dy - .8f*dz*forward) / 850;
+        dx -= (.8f*side + .009f)*dz;
+        dy -= .010f*dz;
+    }
     return (nshvc_vertex){.x = half_w + zoom * dx / w,
                           .y = SCREEN_LINES / 2 + picture_rows_above() + zoom * (pitch * dy - tilt * dz) / w,
                           .z = 0.5f - depth / (900 * w),
                           .w = w,
                           .u = x - origin_x,
                           .v = v};
+}
+
+/* A repeated fill cell marks the interior of a solid divider. Follow
+   the same ink into the partial cells on its border. A dark floor,
+   a palette fade or an arch with a dark opening cannot seed a wall. */
+static void outline(int left)
+{
+    memset(stage->wall,0,sizeof stage->wall);
+    for (int j = 0; j < H; j += 2) {
+        int y = origin_y+j;
+        if (y < room_top || y >= room_bottom) continue;
+        for (int i = left; i < W-left; i += 2) {
+            int x = origin_x+i;
+            if (x < room_left || x >= room_right) continue;
+            int at = (y/8)*FIELD_MAP_CELLS + x/8;
+            unsigned ink = guardia_wall_ink(place,field_maps[0].cells[at].tile,
+                field_maps[1].cells[at].tile,field_map.tiles[LAYER_1][y/16][x/16],
+                field_map.tiles[LAYER_2][y/16][x/16],field_map.ground[y/16][x/16].door);
+            if (!ink) continue;
+            const u32 *s = stage->ink+j*W+i;
+            stage->wall[1+j/2][1+i/2] = (s[0]>>16&127) == ink && (s[1]>>16&127) == ink &&
+                (s[W]>>16&127) == ink && (s[W+1]>>16&127) == ink;
+        }
+    }
+
+    /* Contact shade only. Preserve the backing's priority so a party
+       crossing the near wall disappears through the original opening. */
+    for (int j = 0; j < H; j += 2) {
+        for (int i = left; i < W-left; i += 2) {
+            int row = 1+j/2, col = 1+i/2;
+            if (stage->wall[row][col]) continue;
+            for (int d = 1; d <= 8; d++) {
+                if ((row>d && stage->wall[row-d][col]) ||
+                    (row+d<=H/2 && stage->wall[row+d][col]) ||
+                    (col>d && stage->wall[row][col-d]) || (col+d<=W/2 && stage->wall[row][col+d])) {
+                    unsigned dark = (9-d)*(9-d)*2;
+                    u32 *s = stage->ink+j*W+i;
+                    s[0] |= dark; s[1] |= dark; s[W] |= dark; s[W+1] |= dark;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+static void wall_quad(unsigned *n, nshvc_vertex a, nshvc_vertex b, nshvc_vertex c,
+                      nshvc_vertex d, u32 upper, u32 lower)
+{
+    if (*n + 6 > COUNT(stage->faces)) {
+        nshvc_draw_tris(stage->bands[LAYER_1],stage->faces,*n,NULL);
+        *n = 0;
+    }
+    nshvc_vertex *v = stage->faces + *n;
+    a.colour = b.colour = upper;
+    c.colour = d.colour = lower;
+    v[0] = a; v[1] = b; v[2] = c;
+    v[3] = c; v[4] = b; v[5] = d;
+    *n += 6;
+}
+
+static void walls(int left)
+{
+    unsigned n = 0;
+    for (int j = 1; j <= H/2; j++) {
+        int y = origin_y+2*(j-1);
+        for (int i = 1+left/2; i <= (W-left)/2; i++) {
+            if (!stage->wall[j][i]) continue;
+            int x = origin_x+2*(i-1);
+            /* Combine consecutive top faces into strips. Expose side
+               faces only on the boundary, including the near edge. */
+            int end = i;
+            while (end < (W-left)/2 && stage->wall[j][end+1]) end++;
+            int right = origin_x+end*2;
+            u32 cap = 0xff06070b;
+            wall_quad(&n,project(x,y,WALL_CAP),project(right,y,WALL_CAP),
+                         project(x,y+2,WALL_CAP),project(right,y+2,WALL_CAP),cap,cap);
+            for (; i <= end; i++, x += 2) {
+                static const int dx[] = {0,1,0,-1}, dy[] = {-1,0,1,0};
+                static const int ends[] = {0,1,3,2,0};
+                for (int k = 0; k < 4; k++) {
+                    if (stage->wall[j+dy[k]][i+dx[k]]) continue;
+                    int next_x = x+2*dx[k], next_y = y+2*dy[k];
+                    if (next_x < room_left || next_x >= room_right ||
+                        next_y < room_top || next_y >= room_bottom) continue;
+                    nshvc_vertex top[2], foot[2], edge[2];
+                    for (int e = 0; e < 2; e++) {
+                        int v = ends[k+e], u = x+(v&1)*2, w = y+(v/2)*2;
+                        foot[e] = project(u,w,guardia_surface(place,u,w));
+                        top[e] = project(u,w,WALL_CAP);
+                        edge[e] = project(u-2*dx[k],w-2*dy[k],WALL_CAP);
+                        edge[e].z -= .0002f;
+                        top[e].z -= .0002f;
+                    }
+                    wall_quad(&n,top[0],top[1],foot[0],foot[1],0xff393335,0xff121420);
+                    wall_quad(&n,top[0],top[1],edge[0],edge[1],0xff4a3e34,0xff100f15);
+                }
+            }
+            i--;
+        }
+    }
+    if (n) nshvc_draw_tris(stage->bands[LAYER_1],stage->faces,n,NULL);
 }
 
 static void draw_parts(nshvc_material m)
@@ -386,16 +524,45 @@ static void draw_parts(nshvc_material m)
         m.inputs[3] = p->left-cut->u;
         m.inputs[4] = p->top-cut->v;
         int rows[] = {p->top, p->kind == BED_FRAME ? 676 : p->top, p->lip, p->foot};
-        nshvc_vertex v[18], above[2];
+        unsigned row_count = COUNT(rows);
+        const ChestFold *lid = NULL;
+        if (p->kind == CHEST_LID || p->kind == CHEST_OPEN)
+            lid = guardia_chest_folds(p->kind,&row_count);
+        nshvc_vertex *v = stage->faces, above[2];
         unsigned n = 0;
-        for (unsigned row = 0; row < COUNT(rows); row++) {
-            int y = rows[row];
-            if (row && y == rows[row-1]) continue;
-            float z = guardia_height(place,p,y);
-            nshvc_vertex a = project(p->left,y,z), b = project(p->right,y,z);
+        for (unsigned row = 0; row < row_count; row++) {
+            int y = lid ? p->top+lid[row].row : rows[row];
+            if (!lid && row && y == rows[row-1]) continue;
+            float z, at = y, side_offset = 0;
+            if (lid) {
+                z = guardia_ground(place,p->left+8,p->foot)+1+lid[row].height;
+                /* The lid supplies its own depth, undo the compensation
+                   for a painted face that project() normally applies. */
+                at = p->foot-lid[row].depth-.8f*lid[row].height;
+                side_offset = .27f*lid[row].depth;
+            } else z = guardia_height(place,p,y);
+            nshvc_vertex a = project(p->left+side_offset,at,z), b = project(p->right+side_offset,at,z);
+            /* The upper landing and deck meet the backing exactly.
+               Offset only depth to prevent coplanar z fighting. */
+            if (place == PASSAGE) { a.z -= .0002f; b.z -= .0002f; }
             a.u = cut->u;
             b.u = cut->u + p->right-p->left;
             a.v = b.v = cut->v + y-p->top;
+            if (lid && row && lid[row-1].depth != lid[row].depth) {
+                /* Close the visible end with the chest's own wooden
+                   side and metal corner, wrapped down to the floor. */
+                float floor = guardia_ground(place,p->left+8,p->foot)+1;
+                nshvc_vertex caps[2] = {above[1],b}, feet[2];
+                for (int k = 0; k < 2; k++) {
+                    int d = lid[row-1+k].depth;
+                    feet[k] = project(p->right+.27f*d,p->foot-d,floor);
+                    caps[k].u = feet[k].u = cut->u+20 + d*.31f;
+                    caps[k].v = cut->v+9;
+                    feet[k].v = cut->v+16;
+                }
+                v[n++] = caps[0]; v[n++] = caps[1]; v[n++] = feet[0];
+                v[n++] = feet[0]; v[n++] = caps[1]; v[n++] = feet[1];
+            }
             if (row) {
                 v[n++] = above[0]; v[n++] = above[1]; v[n++] = a;
                 v[n++] = a; v[n++] = above[1]; v[n++] = b;
@@ -498,7 +665,10 @@ static void draw(void)
     paint(left, W-left);
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
     village_place(&village);
-    if (parts) separate_parts(left,W-left);
+    if (parts) {
+        outline(left);
+        separate_parts(left,W-left);
+    }
     shadows();
     if (parts) nshvc_image_write(stage->atlas,stage->pixels);
     if (indoor) house_lights(loft);
@@ -522,7 +692,10 @@ static void draw(void)
         }
         count = 0;
     }
-    if (parts) draw_parts(m);
+    if (parts) {
+        draw_parts(m);
+        walls(left);
+    }
     /* The model eye matches project(), including the depth of the terrace. */
     nshvc_view camera = {
         .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_focus + pitch * lens},

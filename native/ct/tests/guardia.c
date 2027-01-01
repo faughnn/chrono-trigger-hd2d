@@ -45,13 +45,72 @@ static void check_layers(int scene)
         float base = guardia_height(scene,p+i,p[i].foot);
         float top = guardia_height(scene,p+i,p[i].lip);
         assert(isfinite(base) && isfinite(top));
-        if (p[i].kind != RAIL)
+        for (int y = p[i].top; y <= p[i].foot; y++)
+            assert(guardia_height(scene,p+i,y) < WALL_CAP);
+        if (scene == PASSAGE && p[i].kind == MASONRY) {
+            assert(p[i].lip == 664 && base == -34 && top == 0);
+            for (int y = p[i].top; y <= p[i].lip; y++)
+                assert(guardia_height(scene,p+i,y) == guardia_ground(scene,128,y));
+        } else if (p[i].kind != RAIL)
             assert(fabsf(.8f*(top-base) - (p[i].foot-p[i].lip)) < .001f);
+    }
+}
+
+static void check_walls(void)
+{
+    assert(guardia_wall_ink(HALL,689,256,234,273,false) == 91);
+    assert(guardia_wall_ink(QUEEN,689,256,234,0,false) == 91);
+    assert(guardia_wall_ink(ORGAN,387,387,16,32,false) == 79);
+    assert(guardia_wall_ink(ORGAN,256,387,0,32,false) == 79);
+    /* A door and the unflagged opening under the gallery arch. */
+    assert(!guardia_wall_ink(GALLERY,256,387,0,32,true));
+    assert(!guardia_wall_ink(GALLERY,422,387,503,112,false));
+    assert(!guardia_wall_ink(QUEEN,387,387,16,32,false));
+    assert(!guardia_wall_ink(FOREST,689,256,234,0,false));
+    assert(!guardia_wall_ink(PASSAGE,523,256,337,256,false));
+}
+
+static void check_chests(int scene)
+{
+    unsigned n;
+    const GuardiaPart *fixed = guardia_parts(scene,&n);
+    GuardiaPart parts[GUARDIA_PARTS];
+    GuardiaCut cuts[GUARDIA_PARTS];
+    assert(n+4 <= GUARDIA_PARTS);
+    for (unsigned i = 0; i < n; i++) parts[i] = fixed[i];
+    assert(!guardia_chest(scene,0x1e0,0,0,parts+n));
+    for (unsigned i = 0; i < 4; i++) {
+        GuardiaPart *p = parts+n+i;
+        int x = 48+48*i;
+        assert(guardia_chest(scene,0x1fe + (i%2),x,144,p));
+        assert(p->kind == (i%2 ? CHEST_OPEN : CHEST_LID));
+        assert(p->left == x && p->right == x+16 && p->top == 144 && p->foot == 160);
+        unsigned rows;
+        const ChestFold *lid = guardia_chest_folds(p->kind,&rows);
+        assert(rows >= 4 && lid[0].row == 0 && lid[rows-1].row == 16);
+        assert(lid[0].depth > 0 && !lid[rows-1].height && !lid[rows-1].depth);
+        assert(i%2 ? lid[1].depth == lid[0].depth : lid[1].height > lid[0].height);
+        for (unsigned j = 1; j < rows; j++) {
+            assert(lid[j].row > lid[j-1].row && lid[j].depth <= lid[j-1].depth);
+            assert(lid[j-1].height+1+guardia_ground(scene,x+8,p->foot) < WALL_CAP);
+        }
+    }
+    assert(guardia_pack(parts,n+4,cuts));
+    for (unsigned i = n; i < n+4; i++) {
+        assert(cuts[i].u+25+4 <= GUARDIA_WIDTH);
+        if (i > n && cuts[i].v == cuts[i-1].v) assert(cuts[i].u >= cuts[i-1].u+25+8);
     }
 }
 
 int main(void)
 {
+    check_walls();
+    check_chests(ORGAN);
+    check_chests(GALLERY);
+    check_chests(SANCTUARY);
+    GuardiaPart furnishing;
+    assert(!guardia_chest(HALL,0x1fe,0,0,&furnishing));
+    assert(!guardia_chest(QUEEN,0x1ff,0,0,&furnishing));
     int scenes[] = {CLEARING, CANYON, FOREST, HALL, EAST_STAIRS, QUEEN, WEST_STAIRS,
                     KING, NAVE, GALLERY, ORGAN, PASSAGE, SANCTUARY, 199, 200, 201, 202};
     for (unsigned n = 0; n < sizeof scenes / sizeof *scenes; n++) {
@@ -62,7 +121,7 @@ int main(void)
         for (int y = 0; y <= 1024; y += 4) {
             for (int x = 0; x <= 1024; x += 4) {
                 float z = guardia_surface(scene,x,y);
-                assert(isfinite(z));
+                assert(isfinite(z) && z < WALL_CAP && guardia_ground(scene,x,y) < WALL_CAP);
                 high = fmaxf(high,z);
                 low = fminf(low,z);
             }
@@ -116,7 +175,9 @@ int main(void)
     assert(relief(PASSAGE,128,768) == -34 && part_at(PASSAGE,FITTING,56,768));
     for (int y = 160; y <= 240; y++)
         assert(guardia_surface(SANCTUARY,128,y) == guardia_ground(SANCTUARY,128,240));
-    assert(part_at(SANCTUARY,FITTING,56,152) && part_at(SANCTUARY,FITTING,200,152));
+    assert(!part_at(SANCTUARY,FITTING,56,152) && !part_at(SANCTUARY,FITTING,200,152));
+    assert(part_at(PASSAGE,MASONRY,87,656) && part_at(PASSAGE,MASONRY,168,656));
+    assert(guardia_surface(PASSAGE,88,664) == 0 && guardia_surface(PASSAGE,168,664) == 0);
     puts("Guardia surfaces and layers OK");
     return 0;
 }

@@ -16,13 +16,20 @@ float guardia_surface(int scene, int x, int y);
 /* Bounds in live map dots, exclusive at the right and foot. The lip
    divides a horizontal top from a standing face. */
 typedef enum {
-    FITTING, BED_FRAME, RAIL, TABLE, VESSEL, ALTAR, PIPE_ORGAN, SPIKES, MASONRY, DECK
+    FITTING, BED_FRAME, RAIL, TABLE, VESSEL, ALTAR, PIPE_ORGAN, SPIKES, MASONRY, DECK,
+    CHEST_LID, CHEST_OPEN
 } GuardiaKind;
 typedef struct {
     GuardiaKind kind;
     int left, top, right, foot, lip;
 } GuardiaPart;
-enum { GUARDIA_WIDTH = 512, GUARDIA_HEIGHT = 256, GUARDIA_PARTS = 24 };
+enum { GUARDIA_WIDTH = 512, GUARDIA_HEIGHT = 256, GUARDIA_PARTS = 24, WALL_CAP = 168 };
+/* The tile numbers here are specific to their source tilesets. */
+unsigned guardia_wall_ink(int scene, unsigned front_cell, unsigned back_cell,
+                          unsigned front_tile, unsigned back_tile, bool door);
+bool guardia_chest(int scene, unsigned tile, int x, int y, GuardiaPart *out);
+typedef struct { int row, depth, height, light; } ChestFold;
+const ChestFold *guardia_chest_folds(GuardiaKind kind, unsigned *count);
 typedef struct { int u, v; bool visible; } GuardiaCut;
 enum GuardiaSource { KEEP_IN_FIELD, TAKE_FRONT, TAKE_BACK };
 enum GuardiaSource guardia_source(int scene, const GuardiaPart *part, int x,
