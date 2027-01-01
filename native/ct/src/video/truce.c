@@ -13,7 +13,7 @@
 #include "world/world_map.h"
 #include "world/world_people.h"
 
-enum { LEFT = -112, TOP = -96, WIDTH = 1088, HEIGHT = 672, STEP = 4, SEA = 36, LAST_SEA = 47 };
+enum { LEFT = -112, TOP = -96, WIDTH = 1088, HEIGHT = 800, STEP = 4, SEA = 36, LAST_SEA = 47 };
 enum { PIXELS = WIDTH * HEIGHT, GRID = WIDTH / STEP + 1 };
 typedef struct Surface {
     u32 texels[PIXELS + WIDTH];  /* index, light, water distance and priority, then one palette row */
@@ -27,23 +27,36 @@ static Surface *land;
 static nshvc_shader shader;
 static nshvc_image image;
 static nshvc_draw_list layers[2];
-static bool enabled, active, trace;
+static bool enabled, active, trace, initialized;
 static int focus_x, focus_y;
 
-/* Keep scripted flights, the opening panorama, sign screens and other eras on the original path. */
-static bool on_foot(void)
+/* The first panorama visits the same coastline before the party is on foot. */
+static bool in_truce(void)
 {
     Spot p = game.travel.walkers[0];
     return game.arrival.place == FIRST_WORLD && world_map.number == 0 && world_shown == SHOWS_WORLD
-        && world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
-        && game.travel.by == BY_FOOT && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384
+        && (game.story[STORY_PROGRESS] == 0 || (world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
+        && game.travel.by == BY_FOOT && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384))
         && picture.layer[0].map == &world_layer_maps[0] && picture.layer[1].map == &world_layer_maps[1]
         && picture.sprite_tiles == &world_sprite_tiles && picture.mode == 1;
 }
 
 void truce_input(const nshvc_input *input)
 {
-    if (!NSHVC_KEY_PRESSED(input, 'H') || !on_foot()) {
+    if (!initialized) {
+        enabled = getenv("CT_TRUCE_ORIGINAL") == NULL;
+        trace = getenv("CT_TRUCE_TRACE") != NULL;
+        initialized = true;
+    }
+    if (trace) {
+        static int location = -1, progress = -1;
+        if (location != game.arrival.place || progress != game.story[STORY_PROGRESS]) {
+            location = game.arrival.place;
+            progress = game.story[STORY_PROGRESS];
+            fprintf(stderr, "route: %d %d %llu\n", location, progress, (unsigned long long)nshvc_updates());
+        }
+    }
+    if (!NSHVC_KEY_PRESSED(input, 'H') || !(in_truce() || fair_place())) {
         return;
     }
     for (unsigned i = 0; i < ACTIONS; i++) {
@@ -52,7 +65,6 @@ void truce_input(const nshvc_input *input)
         }
     }
     enabled = !enabled;
-    trace = getenv("CT_TRUCE_TRACE") != NULL;
     if (trace && !enabled) fprintf(stderr, "truce: original\n");
 }
 
@@ -101,6 +113,93 @@ static float elevation(unsigned index, bool raised, unsigned tile, int run)
         }
     }
     return 0;
+}
+
+/* A cottage with two gables, overhanging slate planes and a chimney.
+   Each face gets a square of its own for the timber and tile patterns. */
+static nshvc_mesh cottage;
+static const nshvc_instance green[] = {
+    {422,250,1,0.82f}, {438,261,1,1.05f}, {348,285,1,0.98f}, {376,254,1,0.94f},
+    {414,300,1,0.80f}, {379,329,1,0.88f}, {504,312,1,0.86f}
+};
+static const nshvc_instance blue[] = {
+    {346,272,1,1.03f}, {354,255,1,0.9f}, {365,261,1,0.82f}, {379,246,1,0.85f},
+    {395,320,1,1.05f}, {409,319,1,0.90f}, {429,302,1,0.98f}, {434,315,1,0.82f}
+};
+
+typedef struct Point { float x, y, z; } Point;
+static void quad(nshvc_mesh_vertex *v, unsigned face, Point a, Point b, Point c, Point d)
+{
+    float u = face * 16;
+    v[0] = (nshvc_mesh_vertex){ a.x,a.y,a.z,u,0,0 };
+    v[1] = (nshvc_mesh_vertex){ b.x,b.y,b.z,u+16,0,0 };
+    v[2] = (nshvc_mesh_vertex){ c.x,c.y,c.z,u,16,0 };
+    v[3] = v[2];
+    v[4] = v[1];
+    v[5] = (nshvc_mesh_vertex){ d.x,d.y,d.z,u+16,16,0 };
+}
+
+static void make_cottage(void)
+{
+    nshvc_mesh_vertex v[11*6];
+    Point a = {-6,5,8}, b = {6,5,8}, c = {-6,-5,8}, d = {6,-5,8};
+    Point e = {-6,5,0}, f = {6,5,0}, g = {-6,-5,0}, h = {6,-5,0};
+    Point peak = {0,5,14}, ridge = {0,6,14}, back = {0,-6,14};
+    quad(v, 0, a,b,e,f);
+    quad(v+6, 1, c,a,g,e);
+    quad(v+12, 1, b,d,f,h);
+    quad(v+18, 2, peak,peak,a,b);
+    quad(v+24, 3, back,ridge,(Point){-7,-6,7},(Point){-7,6,7});
+    quad(v+30, 4, back,ridge,(Point){7,-6,7},(Point){7,6,7});
+    Point fl = {2,-1,16}, fr = {4,-1,16}, bl = {2,-3,16}, br = {4,-3,16};
+    quad(v+36, 5, bl,br,fl,fr);
+    quad(v+42, 6, fl,fr,(Point){2,-1,9},(Point){4,-1,9});
+    quad(v+48, 7, bl,fl,(Point){2,-3,9},(Point){2,-1,9});
+    quad(v+54, 7, fr,br,(Point){4,-1,9},(Point){4,-3,9});
+    quad(v+60, 1, d,c,h,g);
+    cottage = nshvc_mesh_create(COUNT(v));
+    if (cottage.id) nshvc_mesh_write(cottage, v, COUNT(v));
+}
+
+/* The model camera and the ground share the same eye and reciprocal depth.
+   The ground alone compensates for the perspective already in its artwork. */
+static const float lens = 1.0f / 0.0012f;
+static void buildings(nshvc_material material)
+{
+    if (!cottage.id) return;
+    float c = 0.785f, s = 0.62f, scale = lens/(c*c+s*s);
+    nshvc_view camera = {
+        .eye = {focus_x, focus_y + s*scale, c*scale},
+        .rot = {1,0,0, 0,c,-s, 0,-s,-c},
+        .f = 1.04f*lens, .cx = SCREEN_WIDTH/2 + view.margin,
+        .cy = SCREEN_LINES/2 + picture_rows_above(), .near = 1,
+        .depth_a = 0.5f + lens/640, .depth_b = lens*lens/640, .depth_max = 1
+    };
+    material.inputs[7] = 1;
+    nshvc_draw_mesh(layers[LAYER_2], cottage, &camera, green, COUNT(green), &material);
+    material.inputs[7] = 2;
+    nshvc_draw_mesh(layers[LAYER_2], cottage, &camera, blue, COUNT(blue), &material);
+}
+
+/* Sink the old painted roofs under the mesh and keep each foundation's
+   original stone edge. Cast the pitch of the roof onto the nearby grass. */
+static void foundation(nshvc_instance house)
+{
+    int base = ((int)house.y - TOP)*WIDTH + (int)house.x - LEFT;
+    for (int y = -12; y <= 10; y++) {
+        for (int x = -17; x <= 8; x++) {
+            int at = base + y*WIDTH + x;
+            float dx = x/house.size, dy = y/house.size;
+            if (fabsf(dx) <= 6 && dy >= -10 && dy <= 5) {
+                land->heights[at] = 0;
+                land->texels[at] &= 0x40ffffffu;
+            }
+            float a = fmaxf(0, fabsf(dx+6)-6), b = fmaxf(0, fabsf(dy-3)-4);
+            float shade = 1 - 0.42f * clampf(1 - (a*a+b*b)*0.08f,0,1);
+            unsigned light = (land->texels[at] >> 8) & 255;
+            land->texels[at] = (land->texels[at] & ~0xff00u) | ((u32)(light*shade) << 8);
+        }
+    }
 }
 
 /* Bake the relief when the game edits the map. A separable tent smooths the silhouettes.
@@ -169,6 +268,8 @@ static void refresh(void)
     u32 versions[] = { world_layer_maps[0].version, world_layer_maps[1].version, world_ground_tiles.version };
     if (memcmp(land->versions, versions, sizeof versions) != 0) {
         sculpt();
+        for (unsigned i = 0; i < COUNT(green); i++) foundation(green[i]);
+        for (unsigned i = 0; i < COUNT(blue); i++) foundation(blue[i]);
         memcpy(land->versions, versions, sizeof versions);
     } else if (memcmp(land->palette, picture.colours, sizeof land->palette) == 0) {
         return;
@@ -189,11 +290,11 @@ static nshvc_vertex project(float x, float y, float height)
        relief towards the camera to avoid stretching those walls a second time. */
     float dx = x - focus_x, dy = y - focus_y + 0.58f * height;
     float depth = 0.62f * dy + 0.785f * height;
-    float w = 1 - 0.0012f * depth;
+    float w = 1 - depth / lens;
     return (nshvc_vertex){
         .x = SCREEN_WIDTH / 2 + view.margin + 1.04f * dx / w,
         .y = SCREEN_LINES / 2 + picture_rows_above() + 1.04f * (0.785f * dy - 0.62f * height) / w,
-        .z = 0.5f - depth / 640.0f, .w = w, .u = x - LEFT, .v = y - TOP
+        .z = 0.5f - depth / (640.0f * w), .w = w, .u = x - LEFT, .v = y - TOP
     };
 }
 
@@ -212,7 +313,7 @@ static void draw_grid(void)
     int top = (focus_y - 200) & ~(STEP - 1), bottom = focus_y + 184;
     float t = game.time.frames / 60.0f + game.time.seconds + game.time.minute_ones * 60;
     nshvc_material m = { .image = image, .shader = shader,
-        .inputs = { 0, HEIGHT, t, focus_x - LEFT, focus_y - TOP, width, height } };
+        .inputs = { 0, HEIGHT, t, focus_x - LEFT, focus_y - TOP, width, height, game.story[STORY_PROGRESS] == 0 ? -1 : 0 } };
     for (unsigned l = 0; l < 2; l++) nshvc_draw_list_clear(layers[l], width, height);
     int row = 0, count = 0;
     for (int y = top; y <= bottom; y += STEP, row++) {
@@ -237,6 +338,7 @@ static void draw_grid(void)
         }
         count = 0;
     }
+    buildings(m);
 }
 
 void truce_prepare(bool allow)
@@ -244,7 +346,8 @@ void truce_prepare(bool allow)
     const Layer *a = &picture.layer[0], *b = &picture.layer[1];
     bool previous = active;
     active = false;
-    if (!enabled || !allow || !on_foot() || picture.off || picture.cut_on || picture.ground.on ||
+    fair_prepare(enabled && allow, trace);
+    if (!enabled || !allow || !in_truce() || picture.off || picture.cut_on || picture.ground.on ||
         picture.mode7.tiles || picture.figure_count || picture.brightness == 0 ||
         (picture.main & (SHOW_1 | SHOW_2)) != (SHOW_1 | SHOW_2) ||
         a->tiles != &world_ground_tiles || b->tiles != &world_ground_tiles ||
@@ -259,6 +362,7 @@ void truce_prepare(bool allow)
     if (!land) {
         land = calloc(1, sizeof *land);
         if (!land) return;
+        make_cottage();
         shader = nshvc_shader_load("truce");
         image = nshvc_image_create(WIDTH, HEIGHT + 1, NSHVC_IMAGE_RGBA);
         for (unsigned i = 0; i < 2; i++) layers[i] = nshvc_draw_list_create();
@@ -272,7 +376,8 @@ void truce_prepare(bool allow)
 
 bool truce_layer(unsigned layer, nshvc_layer *to)
 {
-    if (!active || layer > LAYER_2) return false;
+    if (!active) return fair_layer(layer, to);
+    if (layer > LAYER_2) return false;
     to->draw_list = layers[layer];
     to->draw_list_place = layer == LAYER_1 ? NSHVC_LIST_FRONT : NSHVC_LIST_BACK;
     return true;
@@ -281,7 +386,11 @@ bool truce_layer(unsigned layer, nshvc_layer *to)
 void truce_project_sprite(nshvc_sprite *s)
 {
     int x, y;
-    if (!active || s->tile >= NAME_TILES ||
+    if (!active) {
+        fair_project_sprite(s);
+        return;
+    }
+    if (s->tile >= NAME_TILES ||
         !WorldSpriteOrigin(s->tile, s->x - view.margin, s->y - picture_rows_above(), &x, &y)) return;
     int wx = focus_x + x - SCREEN_WIDTH / 2, wy = focus_y + y - SCREEN_LINES / 2;
     if (wx <= LEFT || wx >= LEFT + WIDTH || wy <= TOP || wy >= TOP + HEIGHT) return;

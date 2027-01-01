@@ -9,4 +9,10 @@ void truce_prepare(bool allow);
 bool truce_layer(unsigned layer, nshvc_layer *to);
 void truce_project_sprite(nshvc_sprite *sprite);
 
+/* The house and the fair use field objects, not the world map's sprite table. */
+bool fair_place(void);
+void fair_prepare(bool allow, bool trace);
+bool fair_layer(unsigned layer, nshvc_layer *to);
+void fair_project_sprite(nshvc_sprite *sprite);
+
 #endif
