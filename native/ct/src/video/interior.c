@@ -614,11 +614,14 @@ static void furnish(Placement f)
     Cut oak=print[OAK_WOOD],walnut=print[WALNUT];
     switch (f.kind) {
     case QUILTED_BED:
-        sample(HEADBOARD,x+8,y+3,32,10);
-        sample(QUILT,x+8,y+28,32,h==48 ? 19 : 23);
-        sample(LINEN_FOLD,x+11,y+19,26,10);
-        sample(CUSHION,x+15,y+22,16,6);
-        sample(LINEN,x+10,y+23,12,7);
+        /* Keep the two red piping columns on the pillow. The narrow
+           folded hem and cushion sides need plain linen, otherwise
+           the border repeats in horizontal streaks across the bed. */
+        sample(HEADBOARD,x+9,y+8,30,11);
+        sample(QUILT,x+9,y+28,30,h==48 ? 19 : 22);
+        sample(LINEN_FOLD,x+16,y+19,16,9);
+        sample(CUSHION,x+19,y+21,10,5);
+        sample(LINEN,x+18,y+32,12,8);
         cover(x,y,w,h,BACK);
         for (int u=x;u<x+w;u+=16) {
             int tile=out->map.back[y/16][u/16];

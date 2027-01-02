@@ -14,7 +14,7 @@ typedef struct Village {
     uint32_t *dots;
     float (*floor_z)(float y);
     unsigned (*tile)(int column, int row);
-    int (*cloth)(int x, int y, unsigned slot);
+    int (*cloth)(int x, int y, unsigned slot, int goods, int rows);
     unsigned (*cell)(int column, int row);
     uint32_t (*back)(int x, int y);
     unsigned (*lower)(int column, int row);

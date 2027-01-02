@@ -52,6 +52,8 @@ BRANCHES = {
     'porre-manor': world(PORRE + 'r40 d8 r8 d32 l56 u8', [50, 51], 'l129 u63 r32 u60 w190'),
     'porre-residence': world(PORRE + 'r40 d8 r8 d56 l8', [52]),
     'porre-ticket': world(PORRE + 'r40 d8 r8 d56 r8 d64 l8', [56]),
+    # Retrace the narrow path behind the balloon cart and cross in front.
+    'cart': (6440, 'u180 r300 u26 r64 l64 d70 r64 l64 w24', (496, 5)),
     'tent': (6440, 'u180 r300 u26 r64 u100 w190', (496, 5, 434)),
     'gato': (11600, WEST, (496, 5, 439, 6)),
     'dance': (11600, 'r40 d100 r125 u136 r105 u116 r89 w140', (496, 5, 439, 7)),

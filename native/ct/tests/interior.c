@@ -74,6 +74,17 @@ static void bedroom(void)
     m.tile_set=2;
     assert(room_build(&mesh,&m));
     assert(mesh.plan.kinds[QUILTED_BED]==2);
+    /* Both pillows sample the centre tile, including the two seam
+       columns. Nothing on the plain fold can use that print. */
+    int pillows=0;
+    for (unsigned n=0;n<mesh.panels;n++) {
+        const uint32_t *p=mesh.sheet[RECORDS+n/128]+(n%128)*8;
+        if ((p[5]>>8 & 65535)!=(16*256+9)) continue;
+        int x=(p[4]>>8)&65535,y=(p[4]>>24)+256*(p[4]&255);
+        assert((x==80 && y==99) || (x==288 && y==131));
+        pillows++;
+    }
+    assert(pillows==2);
     assert(room_support(&mesh.plan,88,120)==14);
     assert(room_support(&mesh.plan,296,152)==14);
     assert(!room_support(&mesh.plan,63,120));

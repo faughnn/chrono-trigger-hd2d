@@ -11,6 +11,7 @@
 #include "field/field_frame.h"
 #include "field/field_objects.h"
 #include "system/system.h"
+#include "video/figure.h"
 #include "video/guardia.h"
 #include "video/house.h"
 #include "video/interior.h"
@@ -28,12 +29,14 @@ enum {
     ROWS = H / STEP + 1,
     ACTOR_SHEET = 256,
     AWNING = 32,
+    MARKET_ROWS = 2 * AWNING,
     BATCH = 8,
     MASK = FIELD_MAP_CELLS * 8 - 1
 };
 
 _Static_assert(GRID_SIDE == (int)FIELD_MAP_CELLS, "Survey dimensions must match the field");
 _Static_assert(6*(ACTOR_SHEET/16)*(ACTOR_SHEET/16) <= 6*COLS*BATCH, "Actor triangle capacity");
+_Static_assert(TRAY == 31 && DISHES == 32, "See village.shade");
 _Static_assert(TEAL == 8 && RUG == 17 && PETAL == 18, "See village.shade");
 _Static_assert(BARK == 11 && PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
 
@@ -56,7 +59,7 @@ typedef struct Stage {
     nshvc_map letters;
     nshvc_shader shader;
     nshvc_draw_list bands[2];
-    u32 ink[W * (H + 1 + ART_HEIGHT + AWNING)];
+    u32 ink[W * (H + 1 + ART_HEIGHT + MARKET_ROWS)];
     float z[ROWS][COLS];
     /* Fixed knots in field coordinates, with a final row at the map edge. */
     float relief[MASK / STEP + 2][MASK / STEP + 2];
@@ -779,7 +782,7 @@ static void house_lights(bool loft)
 
 /* Copy from the actual four cells of each awning before replacing
    the stall footprint. Mixed stripes and mirrored patterns stay local. */
-static int market_cloth(int x, int y, unsigned slot)
+static int market_cloth(int x, int y, unsigned slot, int goods, int rows)
 {
     if (slot >= W/AWNING) return -1;
     int address = slot*AWNING;
@@ -789,6 +792,12 @@ static int market_cloth(int x, int y, unsigned slot)
         for (int i = 0; i < AWNING; i++) {
             u32 dot = dot_at(x+i,y+j);
             row[i] = palette[(dot>>16)&127];
+            /* A second shelf at the same address contains the whole
+               display between the valance and the counter trim. */
+            if (rows) {
+                dot=dot_at(x+i,y+goods+j*rows/AWNING);
+                row[AWNING*W+i]=palette[(dot>>16)&127];
+            }
         }
     }
     return address;
@@ -1126,7 +1135,7 @@ void fair_prepare(bool allow, bool trace)
             static const Cell blank[FIELD_MAP_CELLS * FIELD_WINDOW_ROWS];
             nshvc_map_write(stage->letters, 0, 0, FIELD_MAP_CELLS, FIELD_WINDOW_ROWS, blank);
         }
-        stage->sheet = nshvc_image_create(W, H+1+ART_HEIGHT+AWNING, NSHVC_IMAGE_RGBA);
+        stage->sheet = nshvc_image_create(W, H+1+ART_HEIGHT+MARKET_ROWS, NSHVC_IMAGE_RGBA);
         for (int i = 0; i < 2; i++) stage->bands[i] = nshvc_draw_list_create();
     }
     if (!stage->shader.id || !stage->sheet.id || !stage->bands[0].id || !stage->bands[1].id) return;
@@ -1374,15 +1383,18 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
         /* Undo the foot translation for a pose crossing a doorway.
            Use the original priority at each dot of the arch. */
         const RoomMesh *room=generated && s->priority==2 ? stage->residence : NULL;
-        int local_x=centre_x+sx-SCREEN_WIDTH/2-room_left+s->x-(int)floorf(foot.x);
-        int local_y=centre_y+sy-SCREEN_LINES/2-room_top+s->y-(int)floorf(foot.y);
+        int px=sx+s->x-(int)floorf(foot.x),py=sy+s->y-(int)floorf(foot.y);
+        int local_x=centre_x+px-SCREEN_WIDTH/2-room_left;
+        int local_y=centre_y+py-SCREEN_LINES/2-room_top;
+        u16 covered[16]={0};
+        figure_mask(&field_sprite_tiles,FIELD_FIGURE_TILES,list,left,
+                    px+view.margin,py+picture_rows_above(),covered);
         const u16 *palette = picture.more_colours+16*n;
         int u = (used%ACROSS)*16, v = (used/ACROSS)*16;
         for (int j = 0; j < 16; j++) {
             for (int k = 0; k < 16; k++) {
-                int x = s->hflip ? 15-k : k, y = s->vflip ? 15-j : j;
-                const Tile *t = field_sprite_tiles.tiles+s->tile+x/8+16*(y/8);
-                unsigned index = t->dots[y&7][x&7] & 15, c = palette[index];
+                unsigned index=figure_dot(&field_sprite_tiles,s,k,j),c=palette[index];
+                if (covered[j] & (1u<<k)) index=0;
                 if (room && room->plan.kinds[ARCH_DOOR] && room_overhead(room,local_x+k,local_y+j))
                     index=0;
                 stage->frames[(v+j)*ACTOR_SHEET+u+k] = !index ? 0 : 0xff000000u |

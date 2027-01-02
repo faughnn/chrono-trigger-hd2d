@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "video/house.h"
+#include "video/figure.h"
 #include "video/village.h"
 #include "video/village_art.h"
 
@@ -11,7 +12,8 @@ static unsigned created, capacity[64], writes, instances;
 static uint32_t ground[464 * 928];
 #define DOT(x, y) ground[(y) * 928 + (x)]
 static bool left_table, right_table, used[64][FINISHES];
-static unsigned bell_models, logs, basins, benches;
+static unsigned bell_models, logs, basins, benches, carts, stalls;
+static bool missing_rail, full_shelf;
 static int location;
 static unsigned front[64][64], back[64][64], roof_count;
 static int roof_x, roof_y;
@@ -142,10 +144,23 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
     } else
         assert(material->shader.id == 1);
     for (int k = 0; k < FINISHES; k++)
-        if (used[model.id][k]) assert(art[ART_DIRECTORY + 2 * k + 1]);
+        if (used[model.id][k]) {
+            /* The southern cart uses a per-instance backing strip. */
+            if (location==SOUTH && k==RUG) assert(material->inputs[2]<0 && used[model.id][PETAL]);
+            else assert(art[ART_DIRECTORY + 2 * k + 1]);
+        }
     for (unsigned i = 0; i < count; i++) {
         assert(at[i].size > 0 && isfinite(at[i].z));
         if (at[i].x==roof_x && at[i].y==roof_y && roof_x) roof_count++;
+        if (location==SOUTH && at[i].x==168 && at[i].y==528) {
+            assert(material->inputs[2]==-65);
+            assert(used[model.id][RUG] && used[model.id][PETAL]);
+            carts++;
+        }
+        if (location==SOUTH && at[i].x==464 && at[i].y==595) {
+            assert(material->inputs[2]==-1);
+            stalls++;
+        }
         if (location==SOUTH && at[i].x==344 && at[i].y==374) benches++;
         if (location==SOUTH && at[i].x==384 && at[i].y==536) basins++;
         if (location==SOUTH && at[i].y==643 && (at[i].x==300 || at[i].x==308)) {
@@ -193,19 +208,26 @@ static unsigned market_tile(int x, int y)
     /* A complete awning and an incomplete one at the same height. */
     if (y==30 && (x==23 || x==24)) return 177+x-23;
     if (y==31 && x>=22 && x<=25) return 192+x-22;
+    if (y==37 && (x==28 || (x==29 && !missing_rail))) return 486+x-28;
     if (y < 34 || y > 35) return 0;
     if (x == 28 || x == 30) return y == 34 ? 46 : 62;
     if (x == 29) return y == 34 ? 47 : 63;
     return 0;
 }
 
-static int market_cloth(int x, int y, unsigned slot)
+static int market_cloth(int x, int y, unsigned slot, int goods, int rows)
 {
-    if (slot==1) {
+    if (x==296) {
+        assert(!goods && !rows && slot==1);
         assert(x==296 && y==624);
         return 32;
     }
-    assert(x == 448 && y == 544 && slot == 0);
+    if (y==400) {
+        assert(x==96 && slot==0);
+        assert((goods==32 && rows==32) || (goods==48 && rows==16));
+        return 0;
+    }
+    assert(x==448 && y==544 && slot==0 && goods==32 && rows==16);
     return 0;
 }
 
@@ -230,11 +252,14 @@ static unsigned market_lower(int i,int j)
 
 static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
 {
-    if (backing) {
+    if (backing && location==SOUTH) {
+        assert(x==144 && y==448 && slot==2 && w==48 && h==96);
+        if (full_shelf) return -1;
+    } else if (backing) {
         assert(y==128 && w==48 && h==64);
         assert((x==64 && slot==0) || (x==144 && slot==6));
     } else if (location==SOUTH) {
-        assert(x==320 && y==352 && w==48 && h==32 && slot==2);
+        assert(x==320 && y==352 && w==48 && h==32 && (slot==2 || slot==11));
     } else assert(x==352 && y==96 && w==80 && h==96);
     return 32*slot;
 }
@@ -315,6 +340,89 @@ static void check_roofs(void)
     assert(roof_count==1 && !(DOT(roof_x,roof_y-16)>>16));
 }
 
+static void check_cart(void)
+{
+    static const unsigned print[6][3]={
+        {0,101,102},{0,117,118},{359,358,0},{375,374,492},{506,507,508},{493,494,495}
+    };
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
+    for (int j=0;j<6;j++) memcpy(front[28+j]+9,print[j],sizeof print[j]);
+    back[31][9]=490;
+    back[31][10]=491;
+    scene(SOUTH,0,320);
+    assert(carts==1 && DOT(152,488-320)>>16);
+    assert(!(DOT(152,448-320)>>16) && !(DOT(184,488-320)>>16));
+    full_shelf=true;
+    scene(SOUTH,0,320);
+    assert(carts==1 && !(DOT(152,488-320)>>16));
+    full_shelf=false;
+    back[31][10]=0;
+    scene(SOUTH,0,320);
+    assert(carts==1 && !(DOT(152,488-320)>>16));
+    back[31][10]=491;
+    front[33][10]=0;
+    scene(SOUTH,0,320);
+    assert(carts==1 && !(DOT(152,488-320)>>16));
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
+}
+
+static void check_stocks(void)
+{
+    /* A second course of goods and a longer valance put the counter
+       at the same height, but require different source rectangles. */
+    missing_rail=true;
+    unsigned before=stalls;
+    scene(SOUTH,0,112);
+    assert(stalls==before && !(DOT(464,550-112)>>16));
+    front[25][6]=10; front[25][7]=11;
+    front[26][6]=26; front[26][7]=27;
+    front[29][6]=488; front[29][7]=489;
+    scene(SOUTH,0,0);
+    assert(DOT(110,430)>>16);
+    front[27][6]=42; front[27][7]=43;
+    scene(SOUTH,0,0);
+    assert(DOT(110,430)>>16);
+    front[27][7]=0;
+    scene(SOUTH,0,0);
+    assert(!(DOT(110,430)>>16));
+    front[27][7]=43;
+    front[29][7]=0;
+    scene(SOUTH,0,0);
+    assert(!(DOT(110,430)>>16));
+    missing_rail=false;
+    memset(front,0,sizeof front);
+}
+
+static void check_figures(void)
+{
+    Tile tiles[20]={0};
+    TileSet set={.tiles=tiles,.handle={1},.count=20};
+    tiles[2].dots[1][0]=1;
+    tiles[19].dots[6][7]=2;
+    nshvc_sprite list[2]={
+        {.x=100,.y=30,.width=2,.height=2,.tiles={1},.tile=2,.priority=0},
+        {.x=99,.y=29,.width=2,.height=2,.tiles={1},.tile=2,.priority=1,.hflip=true,.vflip=true}
+    };
+    u16 mask[16]={0};
+    figure_mask(&set,2,list,1,100,30,mask);
+    for (int j=0;j<16;j++) assert(mask[j]==(j==1 ? 1 : j==14 ? 32768 : 0));
+    figure_mask(&set,2,list,2,100,30,mask);
+    assert(mask[13]==(1<<14) && !mask[0]);
+    /* Ignore later pieces, other tile sets and invalid footprints. */
+    memset(mask,0,sizeof mask);
+    list[0].priority=2;
+    list[1].tiles.id=2;
+    figure_mask(&set,2,list,2,100,30,mask);
+    list[0].priority=0;
+    list[0].tile=3;
+    list[1].tiles.id=1;
+    list[1].height=1;
+    figure_mask(&set,2,list,2,100,30,mask);
+    for (int j=0;j<16;j++) assert(!mask[j]);
+}
+
 static void check_light(void)
 {
     /* Neither the contact map nor the window shadow should be empty.
@@ -376,7 +484,7 @@ int main(void)
     assert(DOT(384 + 80, 537 - 320));
     assert(DOT(464 + 80, 558 - 320));
     assert(!DOT(496 + 80, 558 - 320));
-    assert(logs==2 && basins==1 && benches==1);
+    assert(logs==2 && basins==1 && benches==1 && stalls==1);
     /* Keep the native backing. Contact can change the low byte. */
     assert((DOT(300+80,636-320)>>16)==(field_dot(300,636)>>16));
     assert(!(DOT(316+80,636-320)>>16));
@@ -413,6 +521,9 @@ int main(void)
     scene(NORTH,-80,-64);
     assert(bell_models==1);
     check_roofs();
+    check_figures();
+    check_cart();
+    check_stocks();
     assert(village_ready() && created == models && writes == models);
     /* Remeasurement reuses the meshes. Repeating an unchanged
        measurement should not upload any more geometry. */

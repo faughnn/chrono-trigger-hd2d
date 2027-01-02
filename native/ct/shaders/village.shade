@@ -22,10 +22,10 @@ vec3 cloth(int k, vec2 p, float blur) {
     ivec2 origin=ivec2(int(addr.x*256.+addr.y),row+1);
     vec2 size=max(sizeMode.xy,vec2(1));
     vec2 q=sizeMode.z>0.?p*size/64.:mod(p,size);
-    // PINK_CLOTH through SIDE_CLOTH. The last shelf has one source
+    // PINK_CLOTH through DISHES. The two shelves hold one paired
     // print per stall. Negative input 2 encodes -(shelf x + 1).
-    if (k>=28 && k<=30 && nshvc_input(2)<0.) {
-        origin=ivec2(int(-nshvc_input(2)-1.),row+65);
+    if (k>=28 && k<=32 && nshvc_input(2)<0.) {
+        origin=ivec2(int(-nshvc_input(2)-1.),row+65+(k>=31 ? 32 : 0));
         size=vec2(32.);
         q=p*.5;
     }
@@ -71,13 +71,14 @@ vec4 shade(vec2 uv) {
     }
     if (k==16) p.x+=.79*sin(t*3.4+p.y*.76);
     vec3 c;
-    if (t<0. && ((scene==7. && (k==8 || k==17)) || ((scene==439. || scene==5.) && k==18))) {
-        // Source strips for the two table layers or the bell relief.
+    if (t<0. && ((scene==7. && (k==8 || k==17)) || (scene==5. && (k==17 || k==18)) ||
+                 (scene==439. && k==18))) {
+        // Source strips for benches, bell, two-layer tables and cart.
         // Match the native alpha holes, including the arch opening.
         bool arch=k==18 && scene==439.;
         int width=arch ? 80 : 48;
-        ivec2 at=clamp(ivec2(p),ivec2(0),ivec2(width-1,arch ? 95 : k==18 ? 31 : 63));
-        int origin=int(-t-1.)+(k==17 ? 96 : 0);
+        ivec2 at=clamp(ivec2(p),ivec2(0),ivec2(width-1,scene==7. ? 63 : 95));
+        int origin=int(-t-1.)+(k==17 ? (scene==5. ? 144 : 96) : 0);
         vec4 paint=nshvc_image(ivec2(origin+at.x+width*(at.y/32),int(nshvc_input(7))+65+at.y%32));
         if (paint.a==0.) return vec4(0.);
         c=paint.rgb;

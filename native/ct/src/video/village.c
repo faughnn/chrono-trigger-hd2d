@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "video/village.h"
+#include "video/market.h"
 #include "video/house.h"
 #include "video/village_art.h"
 
@@ -22,6 +23,7 @@ enum Model {
     FOUNTAIN,
     BELL_ARCH,
     BENCH,
+    BALLOON_CART,
     BANQUET,
     PIER,
     LOG_POST,
@@ -415,6 +417,23 @@ static void build_model(int model)
         impression(PETAL,10,point(-24,7,8.2f),point(24,7,8.2f),
                    point(-24,7,0),point(24,7,0),0,20,48,12);
         break;
+    case BALLOON_CART:
+        /* Two separate layers share the top of the cart. Fold the
+           backing boards down to the wheels and stand the pots on
+           them. Keep the outline of the balloon on its own plane. */
+        impression(RUG,13,point(-24,-12,26),point(8,-12,26),
+                   point(-24,4,26),point(8,4,26),0,48,32,16);
+        impression(PETAL,13,point(8,-12,26),point(24,-12,26),
+                   point(8,4,26),point(24,4,26),32,48,16,16);
+        impression(PETAL,13,point(-24,4,26),point(24,4,26),
+                   point(-24,12,26),point(24,12,26),0,64,48,8);
+        impression(PETAL,11,point(-24,12,26),point(24,12,26),
+                   point(-24,12,0),point(24,12,0),0,72,48,24);
+        impression(PETAL,13,point(-25,-3,60),point(5,-3,60),
+                   point(-25,2,26),point(5,2,26),0,32,32,32);
+        impression(PETAL,13,point(-12,-7,91),point(18,-7,91),
+                   point(-12,-3,60),point(18,-3,60),16,0,32,32);
+        break;
     case BANQUET:
         banquet();
         break;
@@ -625,22 +644,6 @@ static unsigned roofs(const Village *v, Site *sites, unsigned limit)
     return count;
 }
 
-/* The normal valance repeats the top two tiles one course lower.
-   Side-facing stalls can share the fold between two lengths of cloth.
-   Validate both columns so a script or a neighbouring tile cannot leave
-   half a 3D canopy floating over its painted counterpart. */
-static int awning(unsigned a, unsigned b, unsigned c, unsigned d)
-{
-    if ((a == 14 || a == 46) && (b == 15 || b == 47) && c == a+16 && d == b+16)
-        return b == 15 ? SWEETS : WARES;
-    if (b != a+1 || d != c+1) return -1;
-    if (a == 10 && c == 26) return SIDE_STALL;
-    if (a == 76 && c == 92) return WARES;
-    if ((a == 74 || a == 122) && c == 90) return WARES;
-    if (a == 124 && c == 92) return SIDE_STALL;
-    return -1;
-}
-
 /* Keep the sky and shadow channels while exposing the lower layer. */
 static void reveal(const Village *v,int x,int y,int w,int h)
 {
@@ -669,11 +672,34 @@ static unsigned palisade(const Village *v,unsigned slot)
         unsigned body=v->cell(i,j+1),foot=v->cell(i,j+2);
         if (!((body==494 && (foot==510 || foot==495)) || (body==479 && foot==495))) continue;
         int *address=&prints[k][body==479];
-        if (*address<0) *address=v->cloth(x,y,slot++);
+        if (*address<0) *address=v->cloth(x,y,slot++,0,0);
         if (*address<0 || post->count>=sizeof post->placed/sizeof *post->placed) continue;
         reveal(v,x,y,8,24);
         post->cloth[post->count]=*address;
         put(v,LOG_POST,x+4,y+19,1);
+    }
+    return slot;
+}
+
+static unsigned carts(const Village *v,unsigned slot)
+{
+    if (!v->tile || !v->lower || !v->layers || !v->back) return slot;
+    for (int j=0;j<59;j++) for (int i=0;i<62;i++) {
+        if (!balloon_cart(v->tile,v->lower,i,j)) continue;
+        int x=i*16,y=j*16;
+        int print=v->layers(x,y,slot,48,96,true);
+        if (print<0) continue;
+        ModelData *cart=models+BALLOON_CART;
+        unsigned before=cart->count;
+        put(v,BALLOON_CART,x+24,y+80,1);
+        if (cart->count==before) continue;
+        slot+=9;
+        cart->cloth[before]=print;
+        reveal(v,x+16,y,32,32);
+        reveal(v,x,y+32,32,16);
+        patch(v,x+16,y+56,16,8,PAVING);
+        reveal(v,x+32,y+48,16,16);
+        reveal(v,x,y+64,48,32);
     }
     return slot;
 }
@@ -796,18 +822,13 @@ static void market(const Village *v)
     if (v->tile) {
         for (int j = 0; j < 63; j++) {
             for (int i = 0; i < 63; i++) {
-                unsigned a = v->tile(i,j);
-                if (!a) continue;
-                int type = awning(a,v->tile(i+1,j),v->tile(i,j+1),v->tile(i+1,j+1));
-                if (type < 0 || count == sizeof stalls / sizeof *stalls) continue;
-                int x = (i+1)*16, y = j*16;
-                /* Four courses including the counter. The mesh's front
-                   edge lies 13 dots beyond its origin. Allow for a third
-                   course of fabric before the goods on a long stall. */
-                unsigned next = v->tile(i,j+2);
-                bool long_side = next == 42 || next == 106 || next == 108;
-                int height = long_side ? 80 : 64;
-                fabric[count] = v->cloth ? v->cloth(x-16,y,count) : -1;
+                static const int models_by_cloth[]={SWEETS,WARES,SIDE_STALL};
+                StallPrint print;
+                if (count==sizeof stalls/sizeof *stalls || !stall_print(v->tile,i,j,&print)) continue;
+                int type=models_by_cloth[print.cloth];
+                int x=(i+1)*16,y=j*16,height=print.height;
+                fabric[count]=v->cloth ? v->cloth(x-16,y,count,print.goods,print.rows) : -1;
+                if (fabric[count]<0) continue;
                 patch(v,x,y+height/2,16,height/2,PAVING);
                 stalls[count++] = (Site){type,x,y+height-13};
                 i++;
@@ -818,7 +839,7 @@ static void market(const Village *v)
         Site s = sites[i];
         put(v, s.type, s.x, s.y, s.type == MARQUEE ? 1.55f : 1);
     }
-    if (v->scene==SOUTH) benches(v,palisade(v,count));
+    if (v->scene==SOUTH) benches(v,carts(v,palisade(v,count)));
     if (v->scene==NORTH) belfry(v,count);
     for (unsigned i = 0; i < count; i++) {
         Site s = stalls[i];
@@ -911,7 +932,8 @@ void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material m
     for (int i = 0; i < MODELS; i++) {
         const ModelData *m = models + i;
         material.shader = (i == UPSTAIRS || i == KITCHEN) ? interior : shader;
-        if ((i >= SWEETS && i <= SIDE_STALL) || i==LOG_POST || i==BANQUET || i==BELL_ARCH || i==BENCH) {
+        if ((i >= SWEETS && i <= SIDE_STALL) || i==LOG_POST || i==BANQUET || i==BELL_ARCH ||
+            i==BENCH || i==BALLOON_CART) {
             /* These models have no animated material. The time
                slot holds the address of this instance's live print. */
             nshvc_material stall = material;
