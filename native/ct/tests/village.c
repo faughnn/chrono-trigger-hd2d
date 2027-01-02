@@ -13,6 +13,15 @@ static uint32_t ground[464 * 928];
 static bool left_table, right_table, used[64][FINISHES];
 static unsigned bell_models, logs, basins, benches;
 static int location;
+static unsigned front[64][64], back[64][64], roof_count;
+static int roof_x, roof_y;
+static bool missing_support;
+
+static bool support(int x, int y)
+{
+    assert(x>=0 && x<128 && y>=0 && y<128);
+    return !(missing_support && x==roof_x/8 && y==43);
+}
 static unsigned room_mesh[3];
 static uint32_t art[ART_WIDTH * (ART_HEIGHT + 1)];
 
@@ -136,6 +145,7 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
         if (used[model.id][k]) assert(art[ART_DIRECTORY + 2 * k + 1]);
     for (unsigned i = 0; i < count; i++) {
         assert(at[i].size > 0 && isfinite(at[i].z));
+        if (at[i].x==roof_x && at[i].y==roof_y && roof_x) roof_count++;
         if (location==SOUTH && at[i].x==344 && at[i].y==374) benches++;
         if (location==SOUTH && at[i].x==384 && at[i].y==536) basins++;
         if (location==SOUTH && at[i].y==643 && (at[i].x==300 || at[i].x==308)) {
@@ -165,6 +175,8 @@ static float level(float y)
 static bool damage_arch, damage_table;
 static unsigned market_tile(int x, int y)
 {
+    if ((unsigned)x>=64 || (unsigned)y>=64) return 0;
+    if (front[y][x]) return front[y][x];
     if (location==SOUTH && (y==22 || y==23) && x>=20 && x<=22) {
         if (damage_table && x==21 && y==23) return 0;
         return 480+16*(y-22)+x-20;
@@ -208,6 +220,7 @@ static unsigned market_cell(int i,int j)
 static bool missing_corner;
 static unsigned market_lower(int i,int j)
 {
+    if (back[j][i]) return back[j][i];
     if (location==EAST && j>=9 && j<=11 && ((i>=4 && i<=6) || (i>=9 && i<=11)))
         return 320+(j-9)*16+(i-4)%5;
     if (missing_corner && i==25 && j==34) return 0;
@@ -230,13 +243,76 @@ static void scene(int place, int x, int y)
 {
     location = place;
     const Village v = {place, x, y, 928, 464, 928, ground, level, market_tile, market_cloth,
-                       market_cell, field_dot, market_lower, market_layers};
+                       market_cell, field_dot, market_lower, market_layers, support};
     memset(ground, 0, sizeof ground);
     instances = 0;
     check_art(place);
     village_place(&v);
     village_draw((nshvc_draw_list){1}, &(nshvc_view){.near = 1}, (nshvc_material){0});
     assert(instances);
+}
+
+/* Move the family away from every authored position. Breaking one
+   support, one side or the lower print must leave the painting intact. */
+static void check_roofs(void)
+{
+    static const unsigned blue[6][4] = {
+        {0,6,7,8}, {21,0,0,24}, {37,0,0,40}, {53,120,121,56}, {69,70,71,72}, {85,0,0,88}
+    };
+    static const unsigned red[6][4] = {
+        {0,2,3,4}, {17,18,19,20}, {33,162,163,36}, {49,104,105,52}, {65,66,67,68}, {81,0,0,84}
+    };
+    for (int type=0; type<3; type++) {
+        unsigned left=5+type*3, top=19;
+        memset(front,0,sizeof front);
+        memset(back,0,sizeof back);
+        for (int j=0; j<6; j++)
+            memcpy(front[top+j]+left, type==2 ? red[j] : blue[j], sizeof blue[0]);
+        if (type==1) {
+            front[top+4][left+1]=66;
+            front[top+4][left+2]=67;
+        }
+        back[top+3][left+1]=type==2 ? 50 : 54;
+        back[top+3][left+2]=back[top+3][left+1]+1;
+        roof_x=(left+2)*16;
+        roof_y=(top+4)*16+(type==2 ? 3 : type==1 ? 2 : 0);
+        int scene_id = type==0 ? WEST : type==1 ? SOUTH : NORTH;
+        roof_count=0;
+        scene(scene_id,0,0);
+        assert(roof_count==1 && DOT(roof_x,roof_y-16));
+        missing_support=true;
+        scene(scene_id,0,0);
+        assert(roof_count==1 && !(DOT(roof_x,roof_y-16)>>16));
+        missing_support=false;
+        back[top+3][left+1]=0;
+        scene(scene_id,0,0);
+        assert(roof_count==1);
+        back[top+3][left+1]=back[top+3][left+2]-1;
+        front[top+5][left+3]=0;
+        scene(scene_id,0,0);
+        assert(roof_count==1);
+    }
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
+    for (int k=0;k<3;k++) {
+        front[19][7+k]=139+k;
+        front[24][7+k]=98+k;
+        front[25][7+k]=114+k;
+        front[26][7+k]=133+k;
+        for (int row=1; row<=4; row++) back[19+row][7+k]=139+k+16*row;
+    }
+    for (int row=1; row<=7; row++) {
+        front[19+row][6]=138+16*row;
+        front[19+row][10]=142+16*row;
+    }
+    roof_x=136;
+    roof_y=401;
+    roof_count=0;
+    scene(SOUTH,0,0);
+    assert(roof_count==1);
+    front[26][8]=0;
+    scene(SOUTH,0,0);
+    assert(roof_count==1 && !(DOT(roof_x,roof_y-16)>>16));
 }
 
 static void check_light(void)
@@ -336,6 +412,7 @@ int main(void)
     assert(left_table && !right_table);
     scene(NORTH,-80,-64);
     assert(bell_models==1);
+    check_roofs();
     assert(village_ready() && created == models && writes == models);
     /* Remeasurement reuses the meshes. Repeating an unchanged
        measurement should not upload any more geometry. */

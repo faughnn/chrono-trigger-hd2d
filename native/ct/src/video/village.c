@@ -556,8 +556,74 @@ static void grove(const Village *v, int x, int y, int end, int distance)
 typedef struct Site {
     int type, x, y;
 } Site;
-static const Site south[] = {{PAVILION,304,482}, {PAVILION,512,482}, {ROSE_TENT,240,579}, {MARQUEE,696,449}};
-static const Site north[] = {{ROSE_TENT,320,131}, {ROSE_TENT,592,147}};
+/* A roof can extend onto a path or into another high-priority run.
+   Start on the fabric seam. Require both outer edges down to the
+   supports, and a pair of solid foreground columns in the middle.
+   The back layer sometimes carries the centre under a shop sign. */
+static bool dome(const Village *v, int i, int j, unsigned seam, Site *site)
+{
+    if (!v->lower || !v->roof_support || i < 1 || i+2 >= 64 || j+5 >= 64) return false;
+    bool blue = seam == 6;
+    if (v->tile(i+1,j) != seam+1 || v->tile(i+2,j) != seam+2) return false;
+    for (unsigned row = 1; row <= 5; row++) {
+        unsigned edge = seam-1 + 16*row;
+        if (v->tile(i-1,j+row) != edge || v->tile(i+2,j+row) != edge+3) return false;
+    }
+    unsigned hem = blue ? 120 : 104, liner = blue ? 54 : 50;
+    unsigned base = v->tile(i,j+4);
+    if (base != 66 && !(blue && base == 70)) return false;
+    for (int k = 0; k < 2; k++) {
+        if (v->tile(i+k,j+3) != hem+k || v->tile(i+k,j+4) != base+k ||
+            v->lower(i+k,j+3) != liner+k) return false;
+    }
+    int x = (i+1)*16;
+    for (int y = j*2+3; y < j*2+8; y++)
+        if (!v->roof_support(x/8-1,y) || !v->roof_support(x/8,y)) return false;
+    /* Put the mesh origin just inside the hem. The open variant has
+       no inset. The source print and foot stay tied to this run. */
+    int inset = base == 70 ? 0 : blue ? 2 : 3;
+    *site = (Site){blue ? PAVILION : ROSE_TENT, x, (j+4)*16+inset};
+    return true;
+}
+
+/* The larger mask tent has three central columns and an open exit.
+   A fragment of its crest is also visible at a scroll boundary. */
+static bool marquee(const Village *v, int i, int j, Site *site)
+{
+    if (!v->lower || !v->roof_support || i < 2 || i+4 >= 64 || j+7 >= 64) return false;
+    for (int k = 0; k < 3; k++) {
+        if (v->tile(i+k,j) != 139u+k || v->tile(i+k,j+5) != 98u+k ||
+            v->tile(i+k,j+6) != 114u+k || v->tile(i+k,j+7) != 133u+k) return false;
+        for (int row = 1; row <= 4; row++)
+            if (v->lower(i+k,j+row) != 139u+k+16*row) return false;
+    }
+    for (int row = 1; row <= 7; row++) {
+        if (v->tile(i-1,j+row) != 138u+16*row || v->tile(i+3,j+row) != 142u+16*row) return false;
+    }
+    int x = i*16+24;
+    for (int y = j*2; y < j*2+13; y++)
+        if (!v->roof_support(x/8-1,y) || !v->roof_support(x/8,y)) return false;
+    *site = (Site){MARQUEE, x, (j+6)*16+1};
+    return true;
+}
+
+static unsigned roofs(const Village *v, Site *sites, unsigned limit)
+{
+    unsigned count = 0;
+    if (!v->tile) return 0;
+    for (int j = 0; j < 64; j++) for (int i = 0; i < 64; i++) {
+        unsigned seam = v->tile(i,j);
+        Site s;
+        if (seam == 139 && v->scene == SOUTH) {
+            if (!marquee(v,i,j,&s)) continue;
+        } else if (seam == 2 || seam == 6) {
+            if ((seam == 6 && v->scene == NORTH) || (seam == 2 && v->scene == WEST)) continue;
+            if (!dome(v,i,j,seam,&s)) continue;
+        } else continue;
+        if (count < limit) sites[count++] = s;
+    }
+    return count;
+}
 
 /* The normal valance repeats the top two tiles one course lower.
    Side-facing stalls can share the fold between two lengths of cloth.
@@ -713,8 +779,10 @@ static void belfry(const Village *v,unsigned slot)
     }
 }
 
-static void market(const Village *v, const Site *sites, unsigned n)
+static void market(const Village *v)
 {
+    Site sites[64];
+    unsigned n = roofs(v, sites, sizeof sites / sizeof *sites);
     Site stalls[64];
     int fabric[64];
     unsigned count = 0;
@@ -778,7 +846,7 @@ void village_place(const Village *v)
         patch(v, 129, 745, 220, 41, GRASS);
         patch(v, 646, 745, 221, 41, GRASS);
         patch(v, 384, 755, 35, 41, PAVING);
-        market(v, south, sizeof south / sizeof *south);
+        market(v);
         basin(v);
         for (int s = -1; s <= 1; s += 2) {
             for (int j = 0; j < 7; j++)
@@ -800,7 +868,7 @@ void village_place(const Village *v)
         grove(v, 286, -54, 542, 36);
         patch(v, 392, -24, 24, 25, PAVING);
         grove(v, 450, 40, 730, 33);
-        market(v, north, sizeof north / sizeof *north);
+        market(v);
         for (int s = -1; s <= 1; s += 2) {
             for (int j = 0; j < 6; j++) put(v, j % 2 ? OAK : LINDEN, 384 + s * 360, 79 + 37 * j, 1);
         }
@@ -808,8 +876,12 @@ void village_place(const Village *v)
     case EAST:
     case WEST:
         if (v->scene == WEST) {
-            patch(v, 208, 48, 32, 40, PAVING);
-            put(v, PAVILION, 208, 64, 1);
+            Site sites[64];
+            unsigned n = roofs(v, sites, sizeof sites / sizeof *sites);
+            for (unsigned i = 0; i < n; i++) {
+                patch(v, sites[i].x, sites[i].y-16, 32, 40, PAVING);
+                put(v, sites[i].type, sites[i].x, sites[i].y, 1);
+            }
         } else {
             dining(v);
         }

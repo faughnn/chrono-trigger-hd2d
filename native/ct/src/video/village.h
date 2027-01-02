@@ -19,6 +19,7 @@ typedef struct Village {
     uint32_t (*back)(int x, int y);
     unsigned (*lower)(int column, int row);
     int (*layers)(int x, int y, unsigned slot, int w, int h, bool backing);
+    bool (*roof_support)(int cell_x, int cell_y);
 } Village;
 
 bool village_ready(void);

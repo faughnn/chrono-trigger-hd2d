@@ -838,6 +838,23 @@ static unsigned market_tile(int x, int y)
     return field_map.tiles[LAYER_1][y][x];
 }
 
+/* Sample the shape at the actual 8-dot cell. A priority flag on a
+   transparent tile or a walkable overhang alone cannot support a roof. */
+static bool market_support(int i, int j)
+{
+    int x = i/2, y = j/2;
+    GroundLevel g = MapGroundAtSpot((TileSpot){x,y},(Place){(8*i+4)*STEP_DOT,(8*j+4)*STEP_DOT}).level;
+    if (g.apart || g.height != HEIGHT_CLOSED || field_map.ground[y][x].door ||
+        field_map.exits[y][x] != NO_EXIT) return false;
+    for (int k = 0; k < 2; k++) {
+        const Cell *c = field_maps[k].cells + j*FIELD_MAP_CELLS + i;
+        if (!c->priority) continue;
+        for (int v = 0; v < 8; v++) for (int u = 0; u < 8; u++)
+            if (tile_dot(c,u,v)) return true;
+    }
+    return false;
+}
+
 static bool build_room(void)
 {
     RoomTiles map = {.width=(room_right-room_left)/16,.height=(room_bottom-room_top)/16,
@@ -1028,7 +1045,7 @@ static void draw(void)
     if (!indoor) build_stage();
     paint(left, W-left);
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z, market_tile,
-                       market_cloth, market_cell, market_back, market_lower, market_layers};
+                       market_cloth, market_cell, market_back, market_lower, market_layers, market_support};
     village_place(&village);
     if (cap_height) outline(left);
     if (parts) separate_parts(left,W-left);

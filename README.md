@@ -24,7 +24,7 @@ python3 native/ct/tools/atlas_build.py build/linux build/atlas
 
 Open `build/atlas/phone.html` on your phone. The file works offline. Add `--watch` to regenerate the comparisons after renderer edits. The [build guide](docs/ct/scene-catalog.md#visual-atlas-on-a-phone) also covers full-resolution comparisons, previous builds and a PDF for mobile readers.
 
-[Browse scene scores](docs/ct/scenes.csv) · [Find reusable fittings](docs/ct/fittings.csv) · [Compare related projects](docs/ct/related-projects.md)
+[Browse scene scores](docs/ct/scenes.csv) · [Find reusable fittings](docs/ct/fittings.csv) · [Compare related projects](docs/ct/related-projects.md) · [See the renderer experiments](docs/ct/renderer-experiments.md)
 
 ## Bring your classic game to a new generation
 

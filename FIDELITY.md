@@ -34,6 +34,8 @@ Apply these rules to every new tileset, room, overworld region and revision. A p
 8. When a tile spans a staggered row, check individual cells for complete vertical runs. Retain the source spacing, cap, contact and material at each base. Preserve an incomplete run, a clipped neighbouring view and any uncovered path. Do not add a convenient model to fill a gap. Check the original number of objects and their different contents on repeated layouts.
 9. Check clearance in the projected image when fitting a model around an animated actor. Measure the distance from the supporting footprint to the original opening. Project that span at the selected pitch and compare the highest and lowest poses. Test the final composition with the actor visible and with the opening empty.
 
+10. For a canopy above a path, require evidence of the roof family and its supports before cutting out the painted print. Test both sides, a missing backing, a clipped seam at a scroll boundary and a neighbouring landmark. A solid run alone cannot distinguish trees, roofs and machines. Group actor pieces by native identity and preserve each piece’s priority and transparent edges.
+
 ## 4. Camera, light and pixel art
 
 | Adopt as a rule | Check against the original |

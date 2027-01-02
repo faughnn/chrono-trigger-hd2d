@@ -50,11 +50,11 @@ def hook(src, before, after):
     return src.replace(before, after)
 
 
-def build(directory):
+def build(directory, probe=TESTS / "atlas_probe.c"):
     directory = directory.resolve()
     subprocess.run(['cmake', '--build', directory, '--target', 'ct'], check=True)
     lines = subprocess.check_output(['ninja', '-t', 'commands', 'ct'], text=True, cwd=directory).splitlines()
-    out = directory / 'atlas-probe'
+    out = directory / probe.stem.replace('_', '-')
     out.mkdir(exist_ok=True)
     link = shlex.split(next(cmd for cmd in lines if ' -o ct ' in cmd))
     link = link[link.index('&&') + 1:] if link[0] == ':' else link
@@ -83,7 +83,7 @@ def build(directory):
 
     (out / 'world.c').write_text(WORLD)
     compile_copy('loop', None)
-    compile_copy('fair', TESTS / 'atlas_probe.c')
+    compile_copy('fair', probe)
     compile_copy('truce', out / 'world.c')
     subprocess.run(link, cwd=directory, check=True)
     return out / 'ct'
