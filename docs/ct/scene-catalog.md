@@ -17,6 +17,20 @@ python3 native/ct/tools/scene_catalog.py --check --html build/atlas.html
 
 Open the file and select a scene to see its scorecard and links to matching records. **Pre-Gate** shows the current work. **All scenes** includes future work. **Fittings** groups by family. Select a front or both layers to follow a match. Search by map number, name, Bead, `layout-60`, `tileset-2` or `feat-chair`.
 
+## Review after a renderer change
+
+Start with the pre-Gate list and choose a technique in **Filters**. The [experiment results](renderer-experiments.md) explain the evidence. Each filter includes candidates for testing. Membership alone never establishes that an effect is visible or a location passes.
+
+| Technique | First comparison | What to check elsewhere |
+| --- | --- | --- |
+| `depth-order` | Crono under the blanket (M002), then the Fair cart (M005) | Check pixel gaps, native priority and each actor’s identity. Compare opposite sides and movement. |
+| `roof-support` | Fair squares M005 and M439, Gato M006 | Check roof seams, lining and supports. The Telepod machines must stay visible. |
+| `scroll-height` | Truce Inn stairs V012.2 | Compare the same map points as the camera scrolls. Check both levels of a crossing. |
+| `visible-layers` | Truce on foot V496.2 and ferry V496.3 | Include fades and scripted travel without walking control. Check return trips and the first Gate separately. |
+| `wall-span` | Truce Market M017 and Porre Inn M055 | Check window clearance and gallery rise above the measured floor. Inspect the black edge on every side. |
+
+For a public playtest report, record the GitHub issue link on the matching Bead after triage. Keep the scene score and sign-off in Beads. If the defect concerns reused art, use the fittings index to identify other sites before closing the report.
+
 ## Visual atlas on a phone
 
 Follow the [Linux Vulkan build](../../TRUCE.md) once with your own dumps, the pinned NativeSHVC revision and Ninja. Install NumPy for Python 3 and ImageMagick 7 with WebP support. A headless Vulkan device such as Mesa lavapipe works. Run from the repository root.

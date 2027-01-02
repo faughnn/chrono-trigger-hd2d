@@ -1,8 +1,12 @@
 # From Truce to Marle’s return in 600 AD
 
-Start a new game. The enhanced view is on by default for the opening panorama, both floors of Crono's house, the 1000 AD overworld and ferry, Truce, Lucca’s house, Guardia Forest and the castle entrance, Zenan Bridge, Porre, the Millennial Fair and the main route through Queen Leene’s rescue and Marle’s return. Press **H** to switch between views. Leave H unassigned in the button settings. The choice lasts until you quit. Set `CT_TRUCE_ORIGINAL=1` before launch to start in the original view.
+Start a new game. The enhanced view is on by default for the opening panorama, both floors of Crono's house, the 1000 AD overworld and ferry, Truce, Lucca’s house, Guardia Forest and the castle entrance, Zenan Bridge, Porre, the Millennial Fair and the main route through Queen Leene’s rescue and Marle’s return. Click the **right stick (R3)** on Steam Deck or a gamepad, or press **H** on a keyboard to switch views while playing. Each press switches once. If you bind one of these to a game action, the other shortcut still works. The choice lasts until you quit. Set `CT_TRUCE_ORIGINAL=1` before launch to start in the original view.
 
 Use the arrow keys to walk, **X** to interact and **Z** to cancel or run. Return confirms a name. Escape opens the pause screen.
+
+### Steam Deck controls
+
+Use a Steam Input gamepad layout with **Right Stick Click** mapped to the right stick button. You can also assign a rear grip such as **R4** to keyboard **H** in Steam’s controller layout. This second option works with older builds that only support H. Use one command per button.
 
 ## Play on Mac
 
@@ -37,9 +41,9 @@ cmake --build build/linux --target ct
 build/linux/ct
 ```
 
-## Compare wall heights
+## Residential wall heights
 
-The default renderer measures each residential wall from the map and allows room for window frames. Try `CT_TRUCE_WALL_72=1 build/linux/ct` to give generated rooms a 72-pixel wall above the supporting floor. Start normally to return to the measured version. Press **H** in either run to see the original game. The [wall study](docs/ct/renderer-experiments.md#fixed-72-px-walls) includes instructions for making a three-way phone comparison.
+The renderer measures each residential wall from the map and allows room for window frames above the supporting floor. The [wall study](docs/ct/renderer-experiments.md#fixed-72-px-walls) explains why the trial with one fixed height was retired.
 
 ## Test the story route
 
@@ -53,7 +57,7 @@ python3 native/ct/tools/mac_audio_check.py "$PWD/build/null/ct"
 python3 native/ct/tests/truce.py "$PWD/build/null/ct"
 ```
 
-The replay uses the original English script and default controls. It starts a new game twice, meets Marle, returns her pendant, visits the lower square, stops at the candy stand, runs the Telepod experiment and follows her through the Gate. It compares map and story changes by update number, checks graphics switches and compares the two stereo mixes byte for byte. It uses temporary save directories. These are offline mixer tests. Check output through the speakers separately.
+The replay uses the original English script and default controls. It starts a new game twice, meets Marle, returns her pendant, visits the lower square, stops at the candy stand, runs the Telepod experiment and follows her through the Gate. It compares map and story changes by update number, checks two R3 clicks on the overworld and two H presses at the Fair, and compares the two stereo mixes byte for byte. It uses temporary save directories. These are offline mixer tests. Check output through the speakers separately.
 
 For the longer test, keep the same resource directory and run the following command. Allow at least 1.2 GB of temporary storage for two uncompressed stereo files.
 
@@ -91,6 +95,13 @@ build/check-guardia
 ```
 
 The second test needs only a C compiler and the math library. It checks the 600 AD fields, including the bridge, ladder slopes, trees, stair runs and furniture. It also checks that every cutout fits in the texture atlas with space for the focus filter, the pot meets the tabletop, the crossing is level and the paving between the sanctuary rugs is continuous.
+
+On Linux, this input test checks independent button remapping, taps, held buttons and disconnected controllers. It uses no game data.
+
+```sh
+cc -std=c11 -ffunction-sections -fdata-sections -Ibuild/nativeshvc/include -Inative/ct/src native/ct/tests/view_controls.c native/ct/src/input/controls.c -Wl,--gc-sections -o build/check-view
+build/check-view
+```
 
 ## Where the textures come from
 

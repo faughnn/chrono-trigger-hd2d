@@ -34,7 +34,7 @@ The survey sampled **80 moments on 30 pre-Gate fields** using 22 recordings. Cou
 
 ## Fixed 72 px walls
 
-**Optional trial.** Launch with `CT_TRUCE_WALL_72=1` to replace the measured wall span in the generated residential interiors. This measures 72 map pixels from the supporting floor before camera projection. The renderer still surveys the room, requires a valid span and respects window clearance. A raised storey adds its own rise. Stairs, thresholds, railings and partial dividers keep their local dimensions. The hand-built reference and other scene types are outside the experiment.
+**Retired after review.** Keep the measured floor-to-cap span, window clearance and separate storey rise. The 72 px trial exposed window artwork above the frame at Porre Inn. The game now has one wall rule for generated residential rooms. The original comparison scripts and switch remain in the history at [c5339db](https://github.com/faughnn/chrono-trigger-hd2d/commit/c5339dbdd4311271a3d85c71cb811e80b843a1aa).
 
 The Linux Vulkan test replayed all 25 atlas views of the 20 pre-Gate residential fields in original, current and fixed modes. The original and current frames matched the saved atlas byte for byte. Screen position, story state, layer controls, scroll and brightness were matched by update. Across both enhanced views, actor anchors, fitted boxes, pixel priorities, wall footprints and floor support outside the walls were unchanged. We checked 474,160 solid wall samples including repeated views. These measurements describe the geometry before projection. They cannot certify the final shading of every black edge.
 
@@ -48,25 +48,22 @@ The Linux Vulkan test replayed all 25 atlas views of the 20 pre-Gate residential
 
 **What to inspect.** At Truce Market (6,640), compare the top of the shelves with the lintel above the door. At Porre Inn (7,300), the taller backing reveals a second strip of the window above its frame. Before adopting a fixed height, separate the backing boards from the printed window wherever the family recurs. At Truce Inn (6,940), the 48 px landing puts the wall top at 112 px in the current renderer and 120 px in the trial. At Crono’s house (3,570 and 4,270), both 3D views draw Crono above the blanket while he sleeps. Track that separately on V002.1 and V002.2.
 
-To regenerate the matched set, follow the [Linux Vulkan setup](../../TRUCE.md#build-on-linux) and install NumPy, ReportLab and ImageMagick 7 with WebP support.
-
-```sh
-python3 native/ct/tests/wall_72.py build/linux build/wall72 --jobs 4
-python3 native/ct/tools/wall_review.py build/wall72 build/wall72/review
-```
-
-Open `review.pdf` for one triple per page or `review.html` to switch views in place offline. The capture tool isolates the flag from normal atlas runs. `walls.json` records the raw span, cap elevations including storey rise, sample counts and changed pixel counts before image compression. Keep these outputs local.
-
-The [model checks](../../TRUCE.md#check-the-models-without-cartridges) passed. The English replay with `CT_TRUCE_WALL_72=1` matched both story timing and stereo output for 28,200 updates through the first Gate. Run it after the [Linux null build](../../TRUCE.md#test-the-story-route).
-
-```sh
-CT_TRUCE_WALL_72=1 PORT_RESDIR="$PWD/build/null" python3 native/ct/tests/truce.py "$PWD/build/null/ct"
-```
+The trial matched story timing and stereo output for 28,200 updates through the first Gate. The [atlas capture](../../native/ct/tools/atlas_capture.py) now checks measured rooms on each new replay. It requires a generated mesh, a positive source span, a ceiling at least that high and a cap at ceiling plus storey rise. Every sampled solid wall must reach that cap, including foreground dividers. Inspect the final colour separately.
 
 ## Regression checks worth keeping
 
 - **Truce Inn.** Following the same-position idea from the FFVI bridge test, align the overlapping parts of the three source views at 6,550, 6,940 and 7,250. All 45,312 shared support-height samples stayed constant as the camera moved. This tests view stability. A crossing with two traversable routes at the same coordinate still needs its own test.
 - **Overworld and ferry.** Following the transition and fallback reports from squarepixels90 and snes2DHD, compare visible layers and brightness with an input-only selector. Of 421 consecutive updates from 5,900 to 6,320, 335 showed the overworld and 46 of those lacked normal walking control. Of 246 sampled ferry updates, 119 showed the world and all 119 lacked walking control. The existing renderer stayed active on all 454 visible samples, covering brightness 1 through 15 on both recordings. Ferry samples cover departure, selected sailing moments and arrival, not the whole sailing.
+
+### What a visible world frame means
+
+The overworld stays on screen after walking input stops and before it returns. If the view depended on walking control alone, the original map could briefly show through a fade. The probe checks that the display is on, brightness is positive and both expected world layers are visible. It then verifies that the enhanced world renderer ran. All 454 sampled frames passed, including 165 without normal walking control. A fully black screen is excluded. This checks renderer selection, not the colour of the final image.
+
+A separate continuous English replay now checks every update on the walk to the port (5,942 through 6,322) and the outbound ferry (6,843 through 8,556). The null build logged 381 and 1,714 visible updates respectively with the enhanced renderer active. Each leg covered brightness 1 through 15. The test fails on a missing update or a fallback. Counts overlap the earlier samples. The return sailing and the Gate handoff still need separate coverage.
+
+```sh
+PORT_RESDIR="$PWD/build/null" python3 native/ct/tests/present.py "$PWD/build/null/ct" --branch ferry
+```
 
 ## Reproduce
 

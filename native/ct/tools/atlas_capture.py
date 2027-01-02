@@ -99,12 +99,10 @@ def replay(binary, destination, route, ticks, mode):
     with tempfile.TemporaryDirectory() as saves:
         env = dict(os.environ, PORT_SAVEDIR=saves, PORT_RESDIR=str(binary.parents[1]),
                    CT_TRUCE_TRACE='1', RR_SIZE='800x600', ATLAS_TICKS=','.join(map(str, ticks)), LP_NUM_THREADS='2')
-        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'CT_TRUCE_WALL_72', 'RR_DRAWS'):
+        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'RR_DRAWS'):
             env.pop(key, None)
         if mode == 'original':
             env['CT_TRUCE_ORIGINAL'] = '1'
-        elif mode == 'fixed72':
-            env['CT_TRUCE_WALL_72'] = '1'
         log = folder / 'trace.log'
         with log.open('w') as stream:
             subprocess.run([binary, '--headless', '--ahead', '0', '--input', recording, '--updates',
@@ -128,6 +126,21 @@ def verify(a, b):
             raise ValueError(f'Unmatched state {first} / {second}')
 
 
+def verify_room(frame, path):
+    # The probe writes signed support + 64 in green and the solid wall mask
+    # in blue. Check every sampled wall, including the foreground.
+    cap = frame['cap']
+    if (frame['mode'] != 'room' or not frame['span'] or frame['ceiling'] < frame['span']
+            or cap != frame['ceiling'] + frame['rise']):
+        raise ValueError(f'Bad room height or fallback at {path}')
+    data = path.read_bytes()
+    if not data.startswith(b'P6\n256 224\n255\n') or len(data) != 172047:
+        raise ValueError(f'Bad diagnostic plane at {path}')
+    mask = data[17::3]
+    if not any(mask) or any(z != cap + 64 for z, wall in zip(data[16::3], mask) if wall):
+        raise ValueError(f'Empty or uneven wall cap at {path}')
+
+
 def capture(directory, dest, plan, jobs=2, previous=None):
     binary = build(directory)
     prior = build(previous) if previous else None
@@ -147,6 +160,8 @@ def capture(directory, dest, plan, jobs=2, previous=None):
         for i, r in enumerate(b[0]):
             if r['field'] != plan[route][str(r['tick'])]['field']:
                 raise ValueError(f"{route} has wrong field at {r['tick']}: {r['field']}")
+            if r['field'] in present.RESIDENCES:
+                verify_room(r, dest/route/'current'/f"{r['tick']}.ppm")
             frames.append(dict(r, index=i, route=route, previous=bool(prior)))
         print(route, len(frames), 'matched', flush=True)
         return frames

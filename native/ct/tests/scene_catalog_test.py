@@ -60,6 +60,14 @@ class ReviewTests(unittest.TestCase):
         labels = scene_features.labels(self.meta)
         self.assertTrue({'feat-chair', 'tech-props', 'tech-canopy', 'tech-depth-order'} <= labels)
 
+    def test_experiment_checks_follow_the_features(self):
+        for feature, expected in [('tent', 'roof-support'), ('telepod', 'roof-support'),
+                                  ('bridge', 'scroll-height'), ('gallery-stairs', 'scroll-height'),
+                                  ('ferry', 'visible-layers'), ('fade', 'visible-layers')]:
+            labels = scene_features.labels(dict(observed=[feature]))
+            self.assertIn('tech-' + expected, labels)
+        self.assertNotIn('tech-roof-support', scene_features.labels(dict(observed=['railing'])))
+
     def test_snapshot_round_trip(self):
         issues = [json.loads(line) for line in catalog.SNAPSHOT.read_text(encoding='utf-8').splitlines()]
         rows = catalog.index(issues)

@@ -36,6 +36,9 @@ Apply these rules to every new tileset, room, overworld region and revision. A p
 
 10. For a canopy above a path, require evidence of the roof family and its supports before cutting out the painted print. Test both sides, a missing backing, a clipped seam at a scroll boundary and a neighbouring landmark. A solid run alone cannot distinguish trees, roofs and machines. Group actor pieces by native identity and preserve each piece’s priority and transparent edges.
 
+11. Test the visible pixels at the original coordinates and priority. A single opaque dot in an 8 by 8 cell cannot hide an entire sprite piece. Count the rejected pixels separately from the rendered result. Check the gaps between railings and the edge of a blanket as the actor moves.
+12. Detect a visible overworld from its live layers and nonzero brightness even while the player has no input. Check every update through both fades and scripted travel. Report missing updates as well as fallbacks. Also inspect the final frames for colour and geometry changes.
+
 ## 4. Camera, light and pixel art
 
 | Adopt as a rule | Check against the original |

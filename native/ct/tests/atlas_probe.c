@@ -57,16 +57,17 @@ void atlas_log(int tick, const char *path)
 {
     float z;
     bool world=atlas_world(0,0,&z);
+    const RoomPlan *plan=showing && generated ? &stage->residence->plan : NULL;
     int sx=picture.layer[0].scroll_x,sy=picture.layer[0].scroll_y+1;
     fprintf(stderr,"atlas: {\"tick\":%d,\"field\":%d,\"story\":%d,\"scroll\":[%d,%d],"
             "\"dialogue\":%d,\"brightness\":%d,\"layers\":[%d,%d],\"margins\":[%d,%d],"
-            "\"mode\":\"%s\",\"cap\":%d,\"span\":%d,\"boxes\":[",
+            "\"mode\":\"%s\",\"cap\":%d,\"span\":%d,\"ceiling\":%d,\"rise\":%d,\"boxes\":[",
             tick,game.arrival.place,game.story[0],sx,sy,dialogue.step,picture.brightness,
             picture.main,picture.sub,view.margin,view.margin_rows,
             showing ? (generated?"room":"field") : world?"world":"original",
-            showing?cap_height:0,showing && measured?stage->room.height:0);
-    if (showing && generated) {
-        const RoomPlan *plan=&stage->residence->plan;
+            showing?cap_height:0,showing && measured?stage->room.height:0,
+            plan?plan->ceiling:0,plan?plan->gallery.rise:0);
+    if (plan) {
         for (int i=0;i<plan->count;i++) {
             Placement p=plan->props[i];
             fprintf(stderr,"%s[%d,%d,%d,%d,%d]",i?",":"",room_left+p.x-sx,room_top+p.y-sy,p.w,p.h,p.kind);

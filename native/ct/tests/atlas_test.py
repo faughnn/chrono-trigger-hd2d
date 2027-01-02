@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import atlas_capture as capture
 import atlas_media as media
 import scene_catalog
-import wall_72
+import present
 
 
 class AtlasTests(unittest.TestCase):
@@ -43,29 +43,37 @@ class AtlasTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture.verify(base, ([], base[1]))
 
-    def test_wall_trial_preserves_floor_and_mask(self):
-        wall_72.routes()  # every residential field must have a recorded view
+    def test_measured_walls_on_raised_floor(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-
-            def save(mode, image):
-                folder = root/mode
-                folder.mkdir(exist_ok=True)
-                (folder/'1.ppm').write_bytes(b'P6\n256 224\n255\n' + image.tobytes())
-
+            plane = Path(tmp)/'1.ppm'
+            frame = dict(mode='room', span=56, ceiling=64, rise=48, cap=112)
             grid = np.zeros((224,256,3), dtype='uint8')
             grid[:,:,1] = 64
-            grid[0,:,1:] = (64+56,255)
-            save('current', grid)
-            grid[0,:,1] = 64+72
-            save('fixed72', grid)
-            self.assertEqual(wall_72.check_planes(root, 1, 56, 72), 256)
-            for y,channel in ((0,1),(0,2),(1,1),(1,0)):
-                wrong = grid.copy()
-                wrong[y,0,channel] ^= 1
-                save('fixed72', wrong)
+            grid[0,:,1:] = grid[-1,:,1:] = (64+112,255)
+
+            def save():
+                plane.write_bytes(b'P6\n256 224\n255\n' + grid.tobytes())
+
+            save()
+            capture.verify_room(frame, plane)
+            for key, value in [('mode','field'),('span',0),('span',72),('rise',0)]:
                 with self.assertRaises(ValueError):
-                    wall_72.check_planes(root, 1, 56, 72)
+                    capture.verify_room(dict(frame, **{key:value}), plane)
+            grid[-1,0,1] -= 1
+            save()
+            with self.assertRaises(ValueError):
+                capture.verify_room(frame, plane)
+            grid[:,:,2] = 0
+            save()
+            with self.assertRaises(ValueError):
+                capture.verify_room(frame, plane)
+
+    def test_missing_ferry_update(self):
+        frames = {tick: 1 + tick % 15 for tick in range(5942, 8557)}
+        present.check_ferry_visibility(frames)
+        del frames[7720]
+        with self.assertRaisesRegex(ValueError, '7720.*M496'):
+            present.check_ferry_visibility(frames)
 
     def test_flip_priority_and_transparency(self):
         art = np.zeros((2,8,8), dtype='uint8')

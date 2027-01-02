@@ -154,12 +154,25 @@ def check_interiors(branch, expected, log):
         raise ValueError(f'{branch} missing tile-built interiors {missing}')
 
 
+def check_ferry_visibility(frames):
+    # English new game, default controls, no run-ahead. Also catch a frame
+    # that vanishes from the trace when the layer selector regresses.
+    for leg, start, end in [('walk to the port', 5942, 6322), ('ferry crossing', 6843, 8556)]:
+        levels = set()
+        for tick in range(start, end+1):
+            if tick not in frames:
+                raise ValueError(f'Missing visible world update {tick} during {leg} on M496')
+            levels.add(frames[tick])
+        if levels != set(range(1, 16)):
+            raise ValueError(f'Incomplete fade during {leg} on M496')
+
+
 def check_trace(branch, log):
     covered = {1, *(place for _, _, path in BRANCHES.values() for place in path)}
     for size, exits in roads(log):
         if exits - covered:
             raise ValueError(f'{branch} needs routes to {exits-covered} from {size} walkable points')
-    route, fields, visible = [], set(), []
+    route, fields, visible = [], set(), {}
     for line in log.splitlines():
         if line.startswith('route: '):
             place = int(line.split()[1])
@@ -170,8 +183,8 @@ def check_trace(branch, log):
         elif line.startswith('world: '):
             _, tick, brightness, active = line.split()
             if active != '1':
-                raise ValueError(f'{branch} reverted to the original map on update {tick}')
-            visible.append(int(brightness))
+                raise ValueError(f'{branch} reverted to the original map on M496 at update {tick}')
+            visible[int(tick)] = int(brightness)
         elif line.startswith('survey: field '):
             data = line.split()
             if int(data[2]) not in (19, 20, 32) and int(data[6]) == 0:
@@ -184,7 +197,9 @@ def check_trace(branch, log):
         raise ValueError(f'{branch} missing enhanced fields {missing}')
     # A fallback also draws an enhanced field. Check the generator separately.
     check_interiors(branch, expected, log)
-    if set(visible) != set(range(1, 16)):
+    if branch == 'ferry':
+        check_ferry_visibility(visible)
+    if set(visible.values()) != set(range(1, 16)):
         raise ValueError(f'{branch} missing overworld fade levels')
     print(f'{branch} OK {expected}, {len(visible)} visible world frames', flush=True)
 
