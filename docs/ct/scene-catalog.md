@@ -19,7 +19,9 @@ Open the file and select a scene to see its scorecard and links to matching reco
 
 ## World database
 
-The [world index](../../world/README.md) combines the three tables with local tile data, object support links and matched replay evidence. The visual build adds **World**, **Tiles** and **Progress**. The lightweight text export above still works without a conversion.
+The [shared SQLite database](../../world/atlas.sqlite) links scenes to tile labels, object supports and matched replay evidence. Add `--world world/atlas.sqlite` to the text export above for **World**, **Tiles** and **Progress** without any game files.
+
+For an illustrated copy, run `python3 world/local.py "/path/to/Chrono Trigger.sfc"` with NumPy. Open `build/local-atlas/atlas.html` on your phone. The [local import guide](../../world/README.md#add-artwork-from-one-cartridge) covers ZIP files, US and Japanese differences and existing conversions. The shared file stays unchanged. Use the full visual build below for gameplay comparisons.
 
 Use **Progress** to switch between **Before the First Time Jump** and **Full Game**. Expand **What still needs work?** for groups of unnamed patterns, missing supports and unmatched 3D targets. Use **World** to inspect support links and travel references, or choose **Coverage and supports** on a scene. **Tiles** covers initial field foregrounds. **Repeat scan** shows candidates even when they have since received names. **Unnamed leads** lists the patterns awaiting a label, starting with those that explain the most uncovered sites. Select **Single site** for unrepeated art. Tile coordinates in the crops are in 16-dot units. Fitting coordinates are in source pixels.
 

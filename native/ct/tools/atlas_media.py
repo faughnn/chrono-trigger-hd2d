@@ -151,7 +151,13 @@ class Media:
         return name
 
     def maps(self, game):
-        sections = tables(game)
+        return self.maps_from_sections(tables(game))
+
+    def preview(self, rgb, thumbnail):
+        options = '-resize 220x180> -quality 76 webp:-' if thumbnail else '-define webp:lossless=true webp:-'
+        return self.store(ppm(rgb), options)
+
+    def maps_from_sections(self, sections):
         maps, icons = {}, {}
         grouped = defaultdict(list)
         with FITTINGS.open(encoding='utf-8', newline='') as stream:
@@ -162,7 +168,7 @@ class Media:
                 key = f'M{number:03}'
                 h,w,_ = rgb.shape
                 if rgb.any():
-                    maps[key] = dict(src=self.store(ppm(rgb), '-resize 220x180> -quality 76 webp:-'),
+                    maps[key] = dict(src=self.preview(rgb, True),
                                      width=w, height=h, x=left, y=top)
                 for f in grouped[key]:
                     x,y = int(f['x'])-left, int(f['y'])-top
@@ -171,8 +177,7 @@ class Media:
                         raise ValueError(f'Bad fitting window {key} {f["site"]}')
                     tile = rgb[y:y+dy,x:x+dx]
                     if tile.any():
-                        icons['/'.join((key, f['feature'], f['site']))] = self.store(
-                            ppm(tile), '-define webp:lossless=true webp:-')
+                        icons['/'.join((key, f['feature'], f['site']))] = self.preview(tile, False)
         return dict(maps=maps, icons=icons)
 
     def artwork(self, raw, meta, phone=False):
@@ -239,7 +244,7 @@ def attach(directory, external=False, phone=False):
     for group in [content['icons'].values(), (m['src'] for m in content['maps'].values()),
                   (v for r in content['frames'] for k,v in r.items()
                    if v and k in ('original','current','previous','mask','thumb'))]:
-        for name in set(group):
+        for name in sorted(set(group)):
             path = directory / name
             if path.name != name or path.suffix not in ('.png','.webp') or not path.is_file():
                 raise ValueError(f'Missing or invalid atlas file {name}')

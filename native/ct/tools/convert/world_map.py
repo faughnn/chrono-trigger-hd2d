@@ -74,9 +74,9 @@ def clouds_below(rom, pack):
     pack_strip(pack, 'world_wide_clouds', rows, rows[-1][0] >> 4, 16)
 
 
-def build(rom, pack):
+def build(rom, pack, *, wide_clouds=True):
     share_strip('world_wide_clouds')
-    if not rom.jp:
+    if wide_clouds and not rom.jp:
         clouds_below(rom, pack)
     pack.blocks('world_tile_blocks', [pictures.tiles(data, 2 if n in LAYER_3_TILES else 4)
                                       for n, data in enumerate(unpacked(rom, TILES))])

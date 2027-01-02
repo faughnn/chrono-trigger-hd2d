@@ -70,7 +70,21 @@ The [conversion atlas](docs/ct/scene-catalog.md#visual-atlas-on-a-phone) combine
   <img src="docs/ct/atlas-fittings.png" width="31%" alt="Searchable furniture index with source thumbnails and reuse counts">
 </p>
 
-After the Linux setup, install NumPy and ImageMagick 7 with WebP support. Generate the atlas from your own local game data.
+### Explore the database
+
+[Download the SQLite Atlas](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/world/atlas.sqlite) to query all 504 maps, tile labels, object placements, supports, reviews and replay evidence without a ROM. The shared file contains no artwork or playable maps. See the [schema and example queries](world/README.md).
+
+To add pictures, run this from a checkout with Python 3 and NumPy. One unmodified US or Japanese ROM, its ZIP or an existing `game.dat` is enough for the Atlas.
+
+```sh
+python3 world/local.py "/path/to/Chrono Trigger.sfc"
+```
+
+Open `build/local-atlas/atlas.html` on your phone or query `build/local-atlas/world.sqlite`. Both files stay private. The US edition lacks one Japanese ending picture. Omit the path to use an existing local conversion or a dump in `references/`.
+
+### Rebuild gameplay comparisons
+
+After the Linux setup, install NumPy and ImageMagick 7 with WebP support. Generate the comparison images from your own game data.
 
 ```sh
 python3 native/ct/tools/atlas_build.py build/linux build/atlas

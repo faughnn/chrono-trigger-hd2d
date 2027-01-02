@@ -15,6 +15,22 @@ import scene_catalog as catalog
 from scene_fittings import tile_labels
 
 
+def map_digest(sections):
+    """Check all the inputs for the private grids and previews, independent of scripts."""
+    digest = hashlib.sha256()
+    for name in ('place_records', 'place_layouts', 'layout_tiles', 'layout_ground', 'ground_kinds',
+                 'place_tile_sets', 'place_over_sets', 'ground_sheet_sets', 'ground_sheets',
+                 'place_colours', 'place_moving_tiles', 'world_records', 'world_maps',
+                 'world_big_tiles', 'world_tile_blocks', 'world_colour_blocks'):
+        for key in (name, name + '.starts'):
+            if key != name and (key, 0) not in sections:
+                continue
+            data = sections[key, 0]
+            digest.update(key.encode() + struct.pack('<I', len(data)))
+            digest.update(data)
+    return digest.hexdigest()
+
+
 def closed(kind):
     """Only flag a whole square if every ground selected by its shape is closed."""
     a = kind[6:8] == (0, 0)
@@ -60,8 +76,8 @@ def layer(db, scene, number, plane, ts, grid, bounds=None, ground=None):
 
 
 class Source:
-    def __init__(self, path):
-        self.data = catalog.tables(path)
+    def __init__(self, path=None, *, sections=None):
+        self.data = catalog.tables(path) if sections is None else sections
         self.art = {}
         self.fronts = {}
         self.names = json.loads((HERE / 'catalog.json').read_text())

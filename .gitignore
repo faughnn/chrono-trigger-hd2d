@@ -9,6 +9,8 @@ references/
 *.smc
 *.SFC
 *.SMC
+*.zip
+*.ZIP
 
 # Local Beads runtime files
 /.dolt/
@@ -16,5 +18,10 @@ references/
 /.beads.gate.lock*
 
 # Local world index and embedded source imagery
-world.sqlite
-world.sqlite-*
+*.sqlite
+*.sqlite-*
+!/world/atlas.sqlite
+*.sqlite3
+*.sqlite3-*
+game.dat
+atlas.html

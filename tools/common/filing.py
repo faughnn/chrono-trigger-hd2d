@@ -21,8 +21,8 @@ literal unless it is a constant (an immediate, PEA's word, a block move's
 banks, an offset into the stack), and data is an incbin of the user's ROM,
 never typed in. asm/ct/include/ holds the names' values and is not judged.
 
-No byte of the ROMs is committed: build/ and references/, ROM images and any
-other binary file but a picture are refused.
+Keep ROMs, saves, build/ and references/ out of Git. Binary files are
+limited to pictures and the validated public Atlas at world/atlas.sqlite.
 
 The hook judges only the files a commit adds or changes, so a backlog never
 blocks an unrelated commit.
@@ -98,6 +98,13 @@ def check(rel, data, added):
     ext = os.path.splitext(rel)[1].lower()
     if ext in NEVER_EXT:
         return ['%s: a ROM or save image is never committed' % rel]
+    if rel == 'world/atlas.sqlite':
+        # Pass the exact staged bytes, even if the working tree has a different file.
+        validator = os.path.join(ROOT, 'world', 'shared.py')
+        result = subprocess.run([sys.executable, validator, '--stdin'], input=data, capture_output=True)
+        if result.returncode:
+            return ['%s: %s' % (rel, result.stderr.decode('utf-8', 'replace').strip())]
+        return []
     if b'\0' in data and ext not in PICTURES:
         return ['%s: a binary file; the game\'s data stays in the user\'s ROM' % rel]
     if not rel.startswith(CODE_DIRS):

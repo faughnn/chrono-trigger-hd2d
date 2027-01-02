@@ -143,7 +143,7 @@ function thumbnail(r){
 function visual(r){
  const frames=shots.get(r.scene), map=media?.maps[r.scene];
  if(frames)return '<div class="viewer" data-scene="'+r.scene+'"></div>';
- if(map)return '<div class="source">'+picture(map.src,r.name,'')+'<div><b>Base map</b><p class="hint">'+map.width+' × '+map.height+' dots<br>No replay yet</p></div></div>';
+ if(map)return '<div class="source">'+picture(map.src,r.name,'')+'<div><b>Base map</b><p class="hint">'+map.width+' × '+map.height+' dots<br>No replay image in this copy</p></div></div>';
  return media?'<p class="hint">No image for this entry yet.</p>':'';
 }
 function rects(f){
@@ -381,12 +381,13 @@ $('stats').textContent=scenes.length+' scene Beads · '+scenes.filter(r=>r.total
 if(media){
  document.body.classList.add('visual');
  $('coverage').hidden=false;
+ if(!media.frames.length)$('coverage').querySelector('[value="pairs"]').remove();
  $('coverage').oninput=apply;
  $('options').onclick=()=>{
   $('refine').hidden=!$('refine').hidden;
   $('options').setAttribute('aria-expanded',String(!$('refine').hidden));
  };
- $('stats').textContent=scenes.length+' scenes · '+media.frames.filter(f=>f.mask).length+' comparisons · '+data.placements.length+' fittings';
+ $('stats').textContent=scenes.length+' scenes · '+(media.frames.length?media.frames.filter(f=>f.mask).length+' comparisons':Object.keys(media.maps).length+' base maps')+' · '+data.placements.length+' fittings';
  $('lightbox').onclose=()=>$('lightbox').firstElementChild.replaceChildren();
 }
 for(const id of tabs)$(id).onclick=()=>{reset(id);apply();};

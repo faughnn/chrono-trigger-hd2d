@@ -117,10 +117,15 @@
     '<h3>Location coverage</h3>'+scores(field);
   $('wField').value=field;$('wField').oninput=e=>open('map',e.target.value);
  }
+ function tileImage(t,cls=''){
+  return t.img?'<img class="'+cls+'" alt="" src="'+t.img+'">':'';
+ }
  function tileInfo(i){
   const t=w.tiles[i],a=t[scope],maps=t.maps.filter(k=>scope==='All'||active(k));
-  sheet.innerHTML='<form method="dialog"><button>Close</button></form><img class="wIcon" alt="" src="'+t.img+'">'+
+  sheet.innerHTML='<form method="dialog"><button>Close</button></form>'+tileImage(t,'wIcon')+
    '<code>Set '+t.set.slice(1)+' · Tile '+t.id+'</code><h2>'+clean(t.name||'Unclassified')+'</h2>'+
+   (t.img?'':'<p class="hint">'+(w.illustrated?'The US cartridge omits this Japanese ending picture.':
+     'This index contains no artwork. Run <code>python3 world/local.py</code> with your ROM to add it.')+'</p>')+
    (t.name?'<p>'+pretty(t.category)+' · '+clean(t.proof)+'</p>':'')+
    '<p>'+a.count+' sites · '+a.stops+' fully blocked · '+a.backs+' aligned backgrounds · '+a.hit+' overlap larger fittings</p>'+
    '<p class="hint">'+t.ink+' of 256 pixels opaque. '+clean(a.flags)+(a.suggested?' · Flagged by the repeat scan':'')+'</p>'+
@@ -152,13 +157,15 @@
   $('wList').insertAdjacentHTML('beforeend',part.map(i=>{
    const t=w.tiles[i],a=t[scope];
    const label=$('wFilter').value==='unmatched'?countOf(a.count-a.hit,'lead'):t.name||countOf(a.count,'site');
-   return '<button data-tile="'+i+'"><img alt="" src="'+t.img+'"><code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(label)+'</small></button>';
+   return '<button data-tile="'+i+'">'+tileImage(t)+'<code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(label)+'</small></button>';
   }).join(''));
   $('wCount').textContent=hits.length?shown+' of '+hits.length+' patterns':'No patterns match these filters.';
   $('wMore').hidden=shown>=hits.length;
  }
  function tiles(filter){
-  panel.innerHTML='<h2>Foreground tiles</h2><p class="hint">Set / tile ID · Select a tile to see the evidence. Site counts refer to the selected scope.</p>'+
+  panel.innerHTML='<h2>Foreground tiles</h2>'+
+    (w.illustrated?'':'<p>Text index · Add images locally with your own ROM.</p>')+
+    '<p class="hint">Set / tile ID · Select a tile to see the evidence. Site counts refer to the selected scope.</p>'+
     '<div class="row"><select aria-label="Tile scope" id="wScope"><option value="Pre-Gate">Before the First Time Jump</option><option value="All">Full Game</option></select>'+
     '<select aria-label="Classification" id="wFilter"><option value="">All patterns</option><option value="suggested">Repeat scan</option><option value="unmatched">Unnamed leads</option><option value="unknown">All unlabelled</option><option value="known">Labelled</option><option value="single">Single site</option><option value="joined">Joined pieces</option></select>'+
     '<select aria-label="Map" id="wArea"></select><input id="wQuery" type="search" aria-label="Tile search" placeholder="Tile ID, pot, M005"></div>'+

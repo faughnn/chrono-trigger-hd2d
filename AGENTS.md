@@ -8,6 +8,8 @@ Use [Beads](.beads/README.md) as the scene checklist. Start with `bd ready -t ta
 
 Create a separate view under its field for a newly discovered room or significant state. Keep detected candidates, review observations and verified route evidence distinct. Update the seven marks and six checks on the issue. Reopen affected approvals if evidence changes. Run `python3 native/ct/tools/scene_catalog.py --export` and `python3 native/ct/tests/scene_catalog_test.py` before committing tracker changes. Use the documented refresh for feature changes. Commit the issue snapshot and generated tables together.
 
+Only publish the artwork-free `world/atlas.sqlite` database through the [full Atlas export](world/README.md#publishing-the-shared-index-and-progress-images). Run `python3 world/test_shared.py` before committing a new index. Keep decoded images, map cells and ground grids in private builds under `build/`. Test `world/local.py` from a clean checkout after changing the schema, extraction or local restore.
+
 ## Start with the cartridge
 
 - Capture the original view at a reproducible update. Check both backgrounds, foreground and sprite priorities, flips, collision, exits and script changes. Use the user's local data. Keep ROMs, converted assets, saves and captures out of Git.

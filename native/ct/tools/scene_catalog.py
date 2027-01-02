@@ -271,7 +271,7 @@ def main():
     parser.add_argument('--rooms', type=Path, help='room_survey.csv from the same game.dat')
     parser.add_argument('--parts', type=Path, help='authored part CSV from scene_fittings.c')
     parser.add_argument('--html', type=Path, help='write a standalone mobile checklist')
-    parser.add_argument('--world', type=Path, help='include the local semantic world index')
+    parser.add_argument('--world', type=Path, help='include the shared or illustrated world index')
     parser.add_argument('--media', type=Path, help='include the local atlas image library')
     parser.add_argument('--external', action='store_true', help='load images from a sibling directory')
     parser.add_argument('--phone', action='store_true', help='use smaller comparison images')
@@ -339,7 +339,7 @@ def main():
             directory = ROOT / 'world'
             sys.path.insert(0, str(directory))
             from export import read
-            from build import fingerprint
+            from shared import fingerprint
             payload['world'] = read(args.world, fingerprint())
             template = template.replace('<!--WORLD-->', (directory/'browser.html').read_text(encoding='utf-8'))
         text = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')

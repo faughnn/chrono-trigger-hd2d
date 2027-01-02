@@ -17,13 +17,15 @@ FILES = {
 
 
 class Cartridge:
-    def __init__(self, version):
+    def __init__(self, version, data=None):
         name, sha1 = FILES[version]
         path = os.path.join(ROOT, 'references', name)
-        with open(path, 'rb') as f:
-            self.data = f.read()
-        if hashlib.sha1(self.data).hexdigest() != sha1:
+        if data is None:
+            with open(path, 'rb') as f:
+                data = f.read()
+        if hashlib.sha1(data).hexdigest() != sha1:
             raise SystemExit('wrong dump: ' + path)
+        self.data = data
         self.version = version
         self.jp = version == 'jp'
 

@@ -1,5 +1,5 @@
 PRAGMA foreign_keys=ON;
-PRAGMA user_version=2;
+PRAGMA user_version=3;
 
 CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE eras(era TEXT PRIMARY KEY);
@@ -23,17 +23,10 @@ CREATE TABLE tiles(
  priority_cells INTEGER, animated INTEGER, label TEXT, category TEXT REFERENCES categories, evidence TEXT,
  PRIMARY KEY(tileset,tile)
 ) WITHOUT ROWID;
--- A shared layout holds one copy of the cell positions even when scripts or artwork change.
+-- Shared layout dimensions. Cell positions are available in the private extension.
 CREATE TABLE planes(id TEXT PRIMARY KEY, width INTEGER NOT NULL, height INTEGER NOT NULL);
-CREATE TABLE cells(plane TEXT REFERENCES planes, x INTEGER, y INTEGER, tile INTEGER NOT NULL,
- ground INTEGER REFERENCES ground_types, PRIMARY KEY(plane,y,x)) WITHOUT ROWID;
-CREATE TABLE ground_types(id INTEGER PRIMARY KEY, shape INTEGER, push_direction INTEGER, push_step INTEGER,
- door INTEGER, upper_priority INTEGER, battle_blocked INTEGER, level_a INTEGER, apart_a INTEGER,
- level_b INTEGER, apart_b INTEGER, lower_priority INTEGER, object_blocked INTEGER, fully_blocked INTEGER);
 CREATE TABLE layers(scene TEXT REFERENCES maps, layer INTEGER, plane TEXT REFERENCES planes,
  tileset TEXT REFERENCES tilesets, aligned INTEGER NOT NULL, PRIMARY KEY(scene,layer)) WITHOUT ROWID;
-CREATE VIEW tile_occurrences AS
- SELECT l.scene,l.layer,l.tileset,c.tile,c.x,c.y,c.ground FROM layers l JOIN cells c ON c.plane=l.plane;
 CREATE TABLE tile_usage(scene TEXT REFERENCES maps, layer INTEGER, tileset TEXT, tile INTEGER,
  placements INTEGER NOT NULL, in_window INTEGER, FOREIGN KEY(tileset,tile) REFERENCES tiles,
  PRIMARY KEY(scene,layer,tile)) WITHOUT ROWID;
@@ -84,8 +77,6 @@ CREATE TABLE leads(
 ) WITHOUT ROWID;
 CREATE TABLE checkpoints(scene TEXT REFERENCES scenes, route TEXT, tick INTEGER, title TEXT,
  PRIMARY KEY(route,tick)) WITHOUT ROWID;
--- Optional private thumbnails for the offline viewer.
-CREATE TABLE artwork(tileset TEXT, tile INTEGER, scene TEXT REFERENCES maps, png BLOB NOT NULL,
- FOREIGN KEY(tileset,tile) REFERENCES tiles, PRIMARY KEY(tileset,tile)) WITHOUT ROWID;
-CREATE TABLE samples(tileset TEXT, tile INTEGER, scene TEXT REFERENCES maps, x INTEGER, y INTEGER, png BLOB NOT NULL,
+-- Locations for locally generated thumbnails, without image data.
+CREATE TABLE sample_sites(tileset TEXT, tile INTEGER, scene TEXT REFERENCES maps, x INTEGER, y INTEGER,
  FOREIGN KEY(tileset,tile) REFERENCES tiles, PRIMARY KEY(tileset,tile,scene,x,y)) WITHOUT ROWID;
