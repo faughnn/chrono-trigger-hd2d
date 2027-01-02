@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import atlas_capture as capture
 import atlas_media as media
 import scene_catalog
+import wall_72
 
 
 class AtlasTests(unittest.TestCase):
@@ -41,6 +42,30 @@ class AtlasTests(unittest.TestCase):
             capture.verify(base, (base[0], []))
         with self.assertRaises(ValueError):
             capture.verify(base, ([], base[1]))
+
+    def test_wall_trial_preserves_floor_and_mask(self):
+        wall_72.routes()  # every residential field must have a recorded view
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def save(mode, image):
+                folder = root/mode
+                folder.mkdir(exist_ok=True)
+                (folder/'1.ppm').write_bytes(b'P6\n256 224\n255\n' + image.tobytes())
+
+            grid = np.zeros((224,256,3), dtype='uint8')
+            grid[:,:,1] = 64
+            grid[0,:,1:] = (64+56,255)
+            save('current', grid)
+            grid[0,:,1] = 64+72
+            save('fixed72', grid)
+            self.assertEqual(wall_72.check_planes(root, 1, 56, 72), 256)
+            for y,channel in ((0,1),(0,2),(1,1),(1,0)):
+                wrong = grid.copy()
+                wrong[y,0,channel] ^= 1
+                save('fixed72', wrong)
+                with self.assertRaises(ValueError):
+                    wall_72.check_planes(root, 1, 56, 72)
 
     def test_flip_priority_and_transparency(self):
         art = np.zeros((2,8,8), dtype='uint8')

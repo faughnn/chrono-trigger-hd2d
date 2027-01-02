@@ -32,6 +32,37 @@ The survey sampled **80 moments on 30 pre-Gate fields** using 22 recordings. Cou
 | Nearby sprite pieces as one billboard, inspired by HD-2D SNES | The proximity trial joined touching 16-dot pieces up to a 96-dot group extent. Of 1,478 pieces in 333 groups, 67 groups mixed native object IDs and 48 contained multiple priorities. At M439 update 13,200 one group combined four IDs. | Retain native object identity and per-piece priority. A group can contain several objects even if its silhouette is compact. |
 | Whole-cell foreground masking | Of 77,538 opaque priority-2 sprite pixel samples, 6,460 crossed a cell containing high art. Only 3,103 intersected an opaque high pixel at that coordinate. | A cell mask alone would hide 3,357 additional samples. Keep alpha holes. This is a BG1/BG2 source-space check, excluding window masks, other sprites and projected depth. |
 
+## Fixed 72 px walls
+
+**Optional trial.** Launch with `CT_TRUCE_WALL_72=1` to replace the measured wall span in the generated residential interiors. This measures 72 map pixels from the supporting floor before camera projection. The renderer still surveys the room, requires a valid span and respects window clearance. A raised storey adds its own rise. Stairs, thresholds, railings and partial dividers keep their local dimensions. The hand-built reference and other scene types are outside the experiment.
+
+The Linux Vulkan test replayed all 25 atlas views of the 20 pre-Gate residential fields in original, current and fixed modes. The original and current frames matched the saved atlas byte for byte. Screen position, story state, layer controls, scroll and brightness were matched by update. Across both enhanced views, actor anchors, fitted boxes, pixel priorities, wall footprints and floor support outside the walls were unchanged. We checked 474,160 solid wall samples including repeated views. These measurements describe the geometry before projection. They cannot certify the final shading of every black edge.
+
+| Current wall above floor | Views | At 72 px |
+| --- | ---: | --- |
+| 56 px | 5 | +16 px, including Truce Market and Lucca’s workshop |
+| 59 px | 4 | +13 px, including Porre Inn |
+| 64 px | 6 | +8 px, including the Truce Inn gallery |
+| 66 px | 3 | +6 px, including both curtain states in Crono’s room |
+| 72 px | 7 | All seven enhanced frame pairs were pixel-identical, including Crono’s kitchen |
+
+**What to inspect.** At Truce Market (6,640), compare the top of the shelves with the lintel above the door. At Porre Inn (7,300), the taller backing reveals a second strip of the window above its frame. Before adopting a fixed height, separate the backing boards from the printed window wherever the family recurs. At Truce Inn (6,940), the 48 px landing puts the wall top at 112 px in the current renderer and 120 px in the trial. At Crono’s house (3,570 and 4,270), both 3D views draw Crono above the blanket while he sleeps. Track that separately on V002.1 and V002.2.
+
+To regenerate the matched set, follow the [Linux Vulkan setup](../../TRUCE.md#build-on-linux) and install NumPy, ReportLab and ImageMagick 7 with WebP support.
+
+```sh
+python3 native/ct/tests/wall_72.py build/linux build/wall72 --jobs 4
+python3 native/ct/tools/wall_review.py build/wall72 build/wall72/review
+```
+
+Open `review.pdf` for one triple per page or `review.html` to switch views in place offline. The capture tool isolates the flag from normal atlas runs. `walls.json` records the raw span, cap elevations including storey rise, sample counts and changed pixel counts before image compression. Keep these outputs local.
+
+The [model checks](../../TRUCE.md#check-the-models-without-cartridges) passed. The English replay with `CT_TRUCE_WALL_72=1` matched both story timing and stereo output for 28,200 updates through the first Gate. Run it after the [Linux null build](../../TRUCE.md#test-the-story-route).
+
+```sh
+CT_TRUCE_WALL_72=1 PORT_RESDIR="$PWD/build/null" python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+```
+
 ## Regression checks worth keeping
 
 - **Truce Inn.** Following the same-position idea from the FFVI bridge test, align the overlapping parts of the three source views at 6,550, 6,940 and 7,250. All 45,312 shared support-height samples stayed constant as the camera moved. This tests view stability. A crossing with two traversable routes at the same coordinate still needs its own test.

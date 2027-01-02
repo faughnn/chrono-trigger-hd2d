@@ -99,10 +99,12 @@ def replay(binary, destination, route, ticks, mode):
     with tempfile.TemporaryDirectory() as saves:
         env = dict(os.environ, PORT_SAVEDIR=saves, PORT_RESDIR=str(binary.parents[1]),
                    CT_TRUCE_TRACE='1', RR_SIZE='800x600', ATLAS_TICKS=','.join(map(str, ticks)), LP_NUM_THREADS='2')
-        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'RR_DRAWS'):
+        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'CT_TRUCE_WALL_72', 'RR_DRAWS'):
             env.pop(key, None)
         if mode == 'original':
             env['CT_TRUCE_ORIGINAL'] = '1'
+        elif mode == 'fixed72':
+            env['CT_TRUCE_WALL_72'] = '1'
         log = folder / 'trace.log'
         with log.open('w') as stream:
             subprocess.run([binary, '--headless', '--ahead', '0', '--input', recording, '--updates',

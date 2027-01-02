@@ -37,6 +37,10 @@ cmake --build build/linux --target ct
 build/linux/ct
 ```
 
+## Compare wall heights
+
+The default renderer measures each residential wall from the map and allows room for window frames. Try `CT_TRUCE_WALL_72=1 build/linux/ct` to give generated rooms a 72-pixel wall above the supporting floor. Start normally to return to the measured version. Press **H** in either run to see the original game. The [wall study](docs/ct/renderer-experiments.md#fixed-72-px-walls) includes instructions for making a three-way phone comparison.
+
 ## Test the story route
 
 On Mac use `bash Play-Mac.command --check`. The following Linux commands exercise the same logic and sound without a display. The null renderer submits the scene but produces no pixels. Use the Vulkan or Metal build to check the picture.

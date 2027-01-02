@@ -859,6 +859,11 @@ static bool build_room(void)
 {
     RoomTiles map = {.width=(room_right-room_left)/16,.height=(room_bottom-room_top)/16,
                      .span=stage->room.height,.tile_set=place_record->tile_set};
+    /* Optional wall study. Keep the live survey as evidence and retain
+       the independent gallery rise, window clearance and missing-span fallback.
+       The effective span belongs in the mesh cache key. */
+    const char *fixed = getenv("CT_TRUCE_WALL_72");
+    if (map.span > 0 && fixed && !strcmp(fixed, "1")) map.span = 72;
     if (map.width>BAYS || map.height>BAYS) return false;
     if (!stage->residence) {
         stage->residence=calloc(1,sizeof *stage->residence);

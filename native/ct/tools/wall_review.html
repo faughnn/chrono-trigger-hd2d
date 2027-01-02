@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrono Trigger HD-2D | The 72 px wall test</title>
+<style>
+:root{color-scheme:dark;--gold:#ffcb81;--mint:#88e7cd;--muted:#bed2df}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:16px 12px;max-width:824px;background:#0d151e;color:#fffaf1;
+     font:15px/1.45 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{color:var(--gold);font-size:12px;letter-spacing:.08em;font-weight:700}
+h1{font:normal clamp(23px,6.4vw,36px)/1.12 Georgia,serif;margin:14px 0 8px}
+p{margin:8px 0;color:var(--muted)}
+button,select{min-width:0;border:1px solid #334455;background:#172431;font:inherit;color:inherit;
+              cursor:pointer;padding:7px;border-radius:7px;min-height:44px}
+select{margin-top:12px;width:100%;font-size:16px}
+nav{margin:13px 0 6px}
+nav button{flex:1;font-size:14px;font-weight:600;line-height:1.35;padding:5px 0;color:var(--tone)}
+nav button[aria-pressed=true]{background:var(--tone);color:#091623}
+nav button:first-child{--tone:var(--muted)}
+nav button:nth-child(2){--tone:var(--mint)}
+nav button:last-child{--tone:var(--gold)}
+#stage{aspect-ratio:4/3;width:100%;display:grid;background:#000;padding:0;border:0}
+img{width:100%;grid-area:1/1;visibility:hidden}
+img.active{visibility:visible}
+footer{margin-top:12px}
+footer button{padding:7px 15px}
+small{display:block;color:var(--muted);font-size:13px}
+#note{color:#fffaf1}
+</style>
+<header><span>1000 AD &nbsp; / &nbsp; WALL HEIGHT</span><span id="count"></span></header>
+<select aria-label="Choose a view"></select>
+<h1></h1>
+<p id="guide"></p>
+<nav aria-label="Renderer">
+  <button>Original<br>game</button>
+  <button>Current<br><span></span></button>
+  <button>Fixed<br><span></span></button>
+</nav>
+<button id="stage" aria-label="Switch between current and fixed wall height">
+  <img alt="Original game"><img alt="Current HD-2D"><img alt="Fixed height">
+</button>
+<footer>
+  <button id="prev">Previous</button>
+  <small id="state"></small>
+  <button id="next">Next</button>
+</footer>
+<p id="note"></p>
+<small>Tap the picture to flip between the two 3D views. Heights are in map pixels before camera projection.</small>
+<script>
+const pages = /*FRAMES*/;
+const find = s => document.querySelector(s);
+const menu = find('select'), tabs = [...document.querySelectorAll('nav button')];
+const images = [...document.querySelectorAll('img')];
+let index = 0, mode = 1;
+pages.forEach((p,i) => menu.add(new Option((i+1)+' · '+p.title,i)));
+function show(k) {
+  mode = k;
+  tabs.forEach((tab,i) => {
+    tab.setAttribute('aria-pressed',String(i===k));
+    images[i].classList.toggle('active',i===k);
+  });
+}
+function load(n) {
+  index = (n+pages.length)%pages.length;
+  const p = pages[index];
+  menu.value = index;
+  find('h1').textContent = p.title;
+  find('#count').textContent = (index+1)+' / '+pages.length;
+  find('#guide').textContent = p.guide;
+  find('#note').textContent = p.note;
+  find('#state').textContent = p.scene+' · '+p.tick.toLocaleString('en-US');
+  tabs[1].querySelector('span').textContent = p.height+' px';
+  tabs[2].querySelector('span').textContent = p.trial+' px';
+  images.forEach((el,i) => el.src = 'data:image/webp;base64,'+(p.frames[i] || p.frames[1]));
+  show(mode);
+}
+tabs.forEach((tab,i) => tab.onclick = () => show(i));
+find('#stage').onclick = () => show(mode===1 ? 2 : 1);
+find('#prev').onclick = () => load(index-1);
+find('#next').onclick = () => load(index+1);
+menu.onchange = () => load(+menu.value);
+load(0);
+</script>
+</html>
