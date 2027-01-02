@@ -1,0 +1,178 @@
+<style>
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#wPanel{margin-top:1rem}
+#wPanel h2{font:normal 1.65rem Georgia,serif;margin:.8rem 0}
+#wPanel .row{justify-content:flex-start}
+#wPanel .row>*{flex:1 1 36%}
+#wPanel .row>input{width:100%}
+.wGauge{border:1px solid var(--line);border-radius:.7rem;padding:.68rem .85rem;margin:.5rem 0;background:var(--paper)}
+.wGauge header{display:flex;justify-content:space-between;align-items:center;border:0;padding:0;gap:12px;font-size:.95rem}
+.wGauge b{font:600 .94rem monospace;color:var(--gold)}
+.wGauge div{border-radius:8px;overflow:hidden;background:#293e4d;margin:.48rem 0 .1rem}
+.wGauge i{display:block;height:5px;background:var(--mint)}
+.wTiles,.wSamples{display:grid;grid-template-columns:repeat(auto-fill,minmax(87px,1fr));gap:7px;margin:12px 0}
+.wTiles button{display:grid;justify-items:center;align-content:start;padding:.55rem .1rem;gap:.22rem}
+.wTiles img,.wIcon{width:48px;height:48px;image-rendering:pixelated}
+.wTiles small{overflow-wrap:anywhere;font-size:.77rem}
+.wIcon{float:right;margin:5px}
+.wSamples{grid-template-columns:repeat(auto-fill,minmax(117px,1fr))}
+.wSamples span{position:relative;display:block}
+.wSamples span:after{content:'';position:absolute;inset:40%;outline:1.5px solid var(--gold);box-shadow:0 0 0 2px #14212d}
+.wSamples img{width:100%;image-rendering:pixelated}
+.wSamples button{padding:5px}
+#wSheet{max-width:660px}
+#wSheet form{position:sticky;top:0;z-index:3;float:right;margin:0 0 .5rem .3rem}
+#wSheet form button{background:#304654}
+#wSheet h2{font-size:1.25rem}
+#wPanel h3{margin:1rem 0 .3rem}
+#wPanel .fit{display:block;padding:.8rem 0;overflow-wrap:anywhere}
+</style>
+<script>
+(()=>{
+ const w=data.world,nav=document.querySelector('nav.tabs');
+ const panel=document.createElement('section'), sheet=document.createElement('dialog');
+ panel.id='wPanel';panel.hidden=true;nav.after(panel);
+ sheet.id='wSheet';sheet.setAttribute('aria-label','Tile evidence');document.body.append(sheet);
+ let scope='Pre-Gate',field='',view='progress',hits=[],shown;
+ const buttons={progress:'Progress',map:'World',tiles:'Tiles'};
+ for(const [id,title] of Object.entries(buttons)){
+  const b=document.createElement('button');b.textContent=title;b.id='w'+id;nav.append(b);
+  b.onclick=()=>open(id,id==='map'?field||'M005':'');
+ }
+ for(const id of tabs)$(id).addEventListener('click',()=>{
+  panel.hidden=true;$('browse').hidden=false;
+  for(const key in buttons)$('w'+key).setAttribute('aria-pressed','false');
+ });
+ const mapName=k=>k+' · '+byScene.get(k).name;
+ const link=(text,action,value)=>button(text,action,value);
+ const ids=Object.keys(w.maps);
+ const active=k=>byScene.get(k).scope==='Pre-Gate';
+ const mapOptions=keys=>keys.map(k=>'<option value="'+k+'">'+clean(mapName(k))+'</option>').join('');
+ const pair=([n,d])=>d?(n*100/d).toFixed(1)+'%':'N/A';
+ function gauge(k,counts){
+  const [n,d]=counts;
+  return '<div class="wGauge"><header><span>'+clean(w.titles[k])+'</span><b>'+pair(counts)+'</b></header>'+
+   '<div><i style="width:'+(d?n*100/d:0)+'%"></i></div><small>'+(d?n.toLocaleString()+' of '+d.toLocaleString():'No tracked entries')+'</small></div>';
+ }
+ function scores(key){
+  const v=w.coverage[key];if(!v)return '<p>No eligible entries.</p>';
+  const open=v.identified[1]-v.identified[0],blank=v.tiles[1]-v.tiles[0];
+  return Object.keys(w.titles).map(k=>gauge(k,v[k])).join('')+
+   '<p><b class="score">'+open.toLocaleString()+'</b> unnamed leads · <b class="score">'+blank.toLocaleString()+'</b> unlabelled foreground patterns</p>';
+ }
+ function progress(){
+  panel.innerHTML='<div class="row"><button id="wPre">Before the Gate</button><button id="wAll">All maps</button></div>'+
+   '<h2>Conversion coverage</h2><p class="hint">Each measure uses its own checklist. A high visual score alone cannot approve a location.</p>'+
+   scores(scope)+'<details><summary>What counts?</summary><div class="inside">The tile count covers nonblank foreground art in starting field windows. Each tileset and ID counts once.'+
+   '<p>Object leads combine named fittings and unmatched positions flagged by the scan. Some may be pieces of scenery. Shared sites count once. Supports include inferred links.</p>'+
+   '<p>3D targets exclude flat mats and light-only placements. A live model match needs a recorded placement in view. Rule review also needs a specific checked example. Reloads and repeated visits never earn extra credit.</p>'+
+   '<p>Visual checks cover named views in Beads. Only closed location reviews meeting the rubric count as approved. Some scripted states have no tracked view yet.</p></div></details>'+
+   '<div class="pillbox">'+link('Inspect unknowns','unknown','')+link('Explore a location','map','M005')+'</div>';
+  for(const [id,name] of [['wPre','Pre-Gate'],['wAll','All']]){
+   $(id).setAttribute('aria-pressed',String(scope===name));
+   $(id).onclick=()=>{scope=name;progress()};
+  }
+ }
+ function map(){
+  const m=w.maps[field];
+  panel.innerHTML='<label class="hint" for="wField">Location</label><div class="row"><select id="wField">'+mapOptions(ids)+'</select></div>'+
+    '<h2>'+clean(m.place||byScene.get(field).name)+'</h2><p class="kicker">'+clean(m.era||'Era unassigned')+'</p>'+
+    '<div class="pillbox">'+link('Open scene','scene',field)+
+    (byScene.get(field).kind==='Field'?link('View tiles','tiles',field)+link('Unknowns','unknown',field):'')+'</div>'+
+    '<h3>Objects and supports</h3><p class="hint">Source pixels from the top left. Materials are proposed. Support links are inferred unless verified.</p>'+
+    (m.objects.map(o=>{
+      const f=fits.get(field)?.find(a=>a.site===o.site&&a.feature===o.family);
+      const support=o.parent?o.parent.split('/').slice(1).reverse().join(' · '):o.anchor;
+      const state=o.verified?'Rule checked':o.model?'3D match':o.target?'3D unconfirmed':'Surface or light';
+      return '<div class="fit" tabindex="-1" data-spot="'+(f?f.x+','+f.y:'')+'">'+(f?picture(icon(f),o.family,'photo icon'):'')+'<b>'+pretty(o.family)+'</b> · <span class="score">'+state+'</span>'+
+       '<br><code>'+clean(o.site)+'</code><br>'+pretty(o.category)+' · '+pretty(o.material||'material open')+(o.light?' · '+pretty(o.light):'')+
+       '<p class="hint">'+pretty(o.confidence)+' · '+pretty(o.rule)+'<br>'+(support?pretty(o.relation)+' '+clean(support.replace('market-stall','market stall'))+' · '+clean(o.basis):'Support unassigned')+'</p>'+
+       (o.sample?'<p class="hint">Model evidence · '+clean(o.sample)+'</p>':'')+
+       '<div class="pillbox">'+link('Find this family','family',o.family)+'</div></div>'}).join('')||
+       '<p class="hint">No object records yet.</p>')+
+    (m.exits.length?'<h3>Potential routes</h3><p class="hint">Table and script references. Access depends on the story.</p><div class="pillbox">'+
+       m.exits.map(([k,a])=>link((a==='exit_targets'?'Exit · ':'Script · ')+mapName(k),'map',k)).join('')+'</div>':'')+
+    '<h3>Location coverage</h3>'+scores(field);
+  $('wField').value=field;$('wField').oninput=e=>open('map',e.target.value);
+ }
+ function tileInfo(i){
+  const t=w.tiles[i],a=t[scope],maps=t.maps.filter(k=>scope==='All'||active(k));
+  sheet.innerHTML='<form method="dialog"><button>Close</button></form><img class="wIcon" alt="" src="'+t.img+'">'+
+   '<code>Set '+t.set.slice(1)+' · Tile '+t.id+'</code><h2>'+clean(t.name||'Unclassified')+'</h2>'+
+   (t.name?'<p>'+pretty(t.category)+' · '+clean(t.proof)+'</p>':'')+
+   '<p>'+a.count+' sites · '+a.stops+' fully blocked · '+a.backs+' aligned backgrounds · '+a.hit+' overlap larger fittings</p>'+
+   '<p class="hint">'+t.ink+' of 256 pixels opaque. '+clean(a.flags)+(a.suggested?' · Flagged by the repeat scan':'')+'</p>'+
+   (a.pairs.length?'<p>Always paired with '+a.pairs.map(([tile,x,y])=>tile+' '+(x>0?'to the right':x<0?'to the left':y>0?'below':'above')).join(', ')+'.</p>':'')+
+   (t.samples.length?'<h2>Before the Gate</h2><p class="hint">The square marks this tile in the initial map. Tap a crop for supports.</p><div class="wSamples">'+
+     t.samples.map(([k,x,y,img])=>'<button data-action="map" data-spot="'+(16*x)+','+(16*y)+'" data-value="'+k+'"><span><img src="'+img+'" alt="Map context"></span><small>'+k+' · '+x+', '+y+'</small></button>').join('')+'</div>':'')+
+   '<h2>Maps using this art</h2><div class="pillbox">'+maps.map(k=>link(mapName(k),'map',k)).join('')+'</div>';
+  sheet.showModal();sheet.scrollTop=0;
+ }
+ function results(){
+  const q=$('wQuery').value.toLowerCase().trim(),filter=$('wFilter').value;
+  field=$('wArea').value;
+  hits=[];
+  for(const [i,t] of w.tiles.entries()){
+   const a=t[scope];
+   if(!a||(field&&!t.maps.includes(field)))continue;
+   if(filter==='suggested'&&!a.suggested||filter==='unknown'&&t.name||filter==='known'&&!t.name||
+      filter==='unmatched'&&(!a.suggested||t.name)||filter==='joined'&&!a.pairs.length||filter==='single'&&a.count!==1)continue;
+   if(q&&!(String(t.id)===q||[t.name,t.category,t.set+'/'+t.id,a.flags,...t.maps].join(' ').toLowerCase().includes(q)))continue;
+   hits.push(i);
+  }
+  hits.sort((i,j)=>Number(!!w.tiles[j].name)-Number(!!w.tiles[i].name)||w.tiles[j][scope].backs-w.tiles[i][scope].backs);
+  shown=0;$('wList').replaceChildren();more();
+ }
+ function more(){
+  const part=hits.slice(shown,shown+60);shown+=part.length;
+  $('wList').insertAdjacentHTML('beforeend',part.map(i=>{
+   const t=w.tiles[i];
+   return '<button data-tile="'+i+'"><img alt="" src="'+t.img+'"><code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(t.name||countOf(t[scope].count,'site'))+'</small></button>';
+  }).join(''));
+  $('wCount').textContent=shown+' of '+hits.length+' patterns';$('wMore').hidden=shown>=hits.length;
+ }
+ function tiles(unknown){
+  panel.innerHTML='<h2>Foreground tiles</h2><p class="hint">Set / tile ID · Select a tile to see the evidence. Site counts refer to the selected scope.</p>'+
+    '<div class="row"><select aria-label="Tile scope" id="wScope"><option value="Pre-Gate">Before the Gate</option><option value="All">All fields</option></select>'+
+    '<select aria-label="Classification" id="wFilter"><option value="">All patterns</option><option value="suggested">Repeat scan</option><option value="unmatched">Unnamed leads</option><option value="unknown">All unlabelled</option><option value="known">Labelled</option><option value="single">Single site</option><option value="joined">Joined pieces</option></select>'+
+    '<select aria-label="Map" id="wArea"></select><input id="wQuery" type="search" aria-label="Tile search" placeholder="Tile ID, pot, M005"></div>'+
+    '<p class="hint" id="wCount" aria-live="polite"></p><div id="wList" class="wTiles"></div><button id="wMore">Show more</button>';
+  $('wScope').value=scope;$('wFilter').value=unknown?'unmatched':field?'':'suggested';
+  const refresh=()=>{
+   $('wArea').innerHTML='<option value="">All maps in scope</option>'+mapOptions(ids.filter(k=>byScene.get(k).kind==='Field'&&(scope==='All'||active(k))));
+   $('wArea').value=field;results()
+  };
+  $('wScope').oninput=e=>{scope=e.target.value;field='';refresh()};
+  for(const id of ['wArea','wQuery','wFilter'])$(id).oninput=results;
+  $('wMore').onclick=more;refresh();
+ }
+ function open(next,key){
+  view=next==='unknown'?'tiles':next;
+  field=key;if(key)scope=active(key)?'Pre-Gate':'All';
+  $('browse').hidden=true;panel.hidden=false;
+  for(const id of tabs)$(id).setAttribute('aria-pressed','false');
+  for(const id in buttons)$('w'+id).setAttribute('aria-pressed',String(view===id));
+  if(view==='progress')progress();else if(view==='map')map();else tiles(next==='unknown');
+  scrollTo(0,0);
+ }
+ function follow(e){
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.dataset.tile!==undefined)return tileInfo(+b.dataset.tile);
+  const a=b.dataset.action,v=b.dataset.value;
+  if(!a)return;
+  if(sheet.open)sheet.close();
+  if(a==='scene'){$('all').click();navigate(a,v)}
+  else if(a==='family'){$('items').click();$('search').value=v;apply();scrollTo(0,0)}
+  else {
+   open(a,v);
+   if(b.dataset.spot){
+    const target=[...panel.querySelectorAll('.fit')].find(x=>x.dataset.spot===b.dataset.spot);
+    if(target){target.style.outline='2px solid var(--gold)';target.focus();target.scrollIntoView({block:'center'})}
+   }
+  }
+ }
+ window.worldView=open;
+ panel.addEventListener('click',follow);sheet.addEventListener('click',follow);
+})();
+</script>

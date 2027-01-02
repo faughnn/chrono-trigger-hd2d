@@ -365,3 +365,15 @@ All 23 branches passed. The opening kept identical timing and stereo mixes throu
 All 52 quick reloads matched uninterrupted play in the recorded state, geometry, image and inspection planes. The harness reloads immediately before each chosen update. Leave the broader 83-frame transition suite, paired checks past the next crossing and manual menu returns open under `ct-checks.2`.
 
 The 31 location scores remain provisional. Nineteen have 90 and twelve have 92.5. The 23 named views carry separate evidence. Check the extra gallery visible at Truce Inn, the upper wall at M004, painted fence ends and additional vendor approaches in motion before sign-off. The browser checks covered widths of 360, 390 and 1024 CSS pixels.
+
+## World index and coverage baseline
+
+The [world database](../../world/README.md) joins the Beads review to the original map and the live renderer's model list. This pass changes the inspection tools. The game continues to read the same live layers and use the same presentation.
+
+The two main field layers referenced 18,000 distinct tileset and tile ID pairs across 54 sets. The active windows contained 1,132 foreground patterns with ink. The repeat scan selected 49 for inspection. Its positive signals are opacity gaps, consistently blocked ground and varied aligned backgrounds. It skips partially passable ground, fixed neighbours and matches confined to known fittings. False positives include foliage edges. Single-site artwork remains browsable.
+
+- On layouts 77 and 78, set 0 tile 401 has twelve distinct sites over nine different backing IDs. Eleven footprints are separate from the catalogued stalls. The twelfth sits on the counter at tile (12, 17) on layout 78. Give the supporting stall priority over a floor inference. Reject a rail overlap or ambiguous parent. Other tilesets using ID 401 do not inherit this label.
+- Tiles 384 and 400 add eleven pre-Gate mugs including layout 80. Five are inside display rows and six have no established support. Preserve the existing appearance until an independent conversion rule is tested. The placement inventory now includes 76 additional references across scripts and 886 total records. Reused later scripts received no new play evidence.
+- The room probe matched 172 distinct geometry targets by family and source rectangle. The Fair probe matched eleven stall origins and one balloon cart in view. Offscreen models, unmatched sites, native fallback and duplicate updates earn no extra credit. The quilt and the cart have an explicit site-level visual check. The remaining object family reviews stay open.
+
+Replayed the focused capture and restore plan from the [previous section](#before-the-first-gate), then ran the [database and browser checks](../../world/README.md#verification). All 52 original and enhanced frames, inspection planes and previously logged state fields matched their earlier versions. The extra market list also survived each isolated quick reload. The phone tests at 360, 390 and 1024 CSS pixels followed the pot to its supporting counter and back to the tile list. No scores or location approvals changed.

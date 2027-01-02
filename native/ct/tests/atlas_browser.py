@@ -28,7 +28,7 @@ def exercise(page, width):
         assert box.locator('canvas').evaluate('el=>el.getContext("2d").getImageData(0,0,256,224).data.some(x=>x)')
     box.get_by_text('Enlarge',exact=True).click()
     page.locator('dialog[open] canvas').wait_for()
-    page.get_by_text('Close',exact=True).click()
+    page.locator('dialog[open]').get_by_text('Close',exact=True).click()
     if box.locator('select').count():
         box.locator('select').select_option(index=0)
         box.locator('input').wait_for()
@@ -54,6 +54,28 @@ def exercise(page, width):
     if page.locator('.inside .viewer').count():
         assert 'Original view only' in page.locator('.inside').first.inner_text()
     assert page.evaluate('document.documentElement.scrollWidth') == width
+    if page.locator('#wprogress').count():
+        page.locator('#wprogress').click()
+        assert page.locator('.wGauge').count() == 7
+        page.locator('#wAll').click()
+        page.locator('#wPre').click()
+        page.locator('#wtiles').click()
+        page.locator('#wQuery').fill('brown pot')
+        page.locator('[data-tile]').click()
+        assert page.locator('#wSheet .wSamples img').count() == 12
+        assert page.locator('#wSheet .wSamples img').first.evaluate('async el=>{await el.decode();return el.naturalWidth}') == 80
+        page.locator('#wSheet .wSamples button').last.click()
+        assert page.locator('#wField').input_value() == 'M439'
+        assert 'on market stall' in page.locator('.fit[data-spot="192,272"]').inner_text()
+        assert page.evaluate('document.documentElement.scrollWidth') == width
+        page.locator('#wPanel [data-action=scene]').first.click()
+        page.locator('details[open] [data-action=tiles]').click()
+        assert page.locator('#wArea').input_value() == 'M439'
+        page.locator('#wFilter').select_option(value='unknown')
+        assert page.locator('[data-tile]').count()
+        page.locator('#wScope').select_option(value='All')
+        assert page.locator('#wMore').is_visible()
+        assert page.evaluate('document.documentElement.scrollWidth') == width
     print(width, 'px OK')
 
 

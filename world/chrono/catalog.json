@@ -1,0 +1,52 @@
+{
+  "eras": ["1000 AD","600 AD","2300 AD","65000000 BC","12000 BC","1999 AD"],
+  "locations": [
+    ["1000 AD","Crono's house",[1,2]],
+    ["1000 AD","Lucca's house",[3,4,9,10]],
+    ["1000 AD","Millennial Fair",[5,6,7,8,434,439]],
+    ["1000 AD","Truce",[12,13,14,15,16,17,18]],
+    ["1000 AD","Guardia Forest",[19,20]],
+    ["1000 AD","Guardia Castle",[21]],
+    ["1000 AD","Zenan Bridge",[32]],
+    ["1000 AD","Porre",[50,51,52,53,54,55,56]],
+    ["600 AD","Truce Canyon",[112]],
+    ["600 AD","Truce",[118]],
+    ["600 AD","Guardia Forest",[119]],
+    ["600 AD","Guardia Castle",[120,121,122]],
+    ["600 AD","Manoria Cathedral",[129,130,131,132,198]],
+    ["1000 AD","Overworld",[496]],
+    ["600 AD","Overworld",[497]],
+    ["2300 AD","Overworld",[498]],
+    ["65000000 BC","Overworld",[499]],
+    ["12000 BC","Overworld",[500,501,502]],
+    ["1999 AD","Overworld",[503]]
+  ],
+  "categories": {
+    "furniture":["chair","right-chair","side-chair","stool","table","dining-table","bed","quilted-bed","drawer","low-shelf","shelf","writing-desk","pew","sofa-set","counter","shop-counter","counter-return","furniture"],
+    "structure":["gallery-stairs","stairs-up","stairs-down","short-landing","railing","market-stall","altar","column"],
+    "architecture":["arch-door","window-pane"],
+    "lighting":["lantern-wall"],
+    "decoration":["door-mat","clock-panel"],
+    "container":["mug","plant-pot","pot","cane-jar","open-basket","bowl","chest"],
+    "machinery":["icebox","organ"],
+    "vehicle":["balloon-cart"],
+    "terrain":[], "vegetation":[], "water":[], "interactive":[], "effects":[], "character":[], "unknown":[]
+  },
+  "materials": {
+    "wood":["chair","right-chair","side-chair","stool","table","dining-table","drawer","low-shelf","shelf","writing-desk","pew","balloon-cart","counter","shop-counter","counter-return"],
+    "ceramic":["pot","plant-pot","bowl","cane-jar"],
+    "fabric":["quilted-bed","bed","door-mat","market-stall","sofa-set"],
+    "stone":["altar","column"],
+    "glass":["window-pane"]
+  },
+  "anchors": {
+    "wall":["lantern-wall","window-pane","arch-door","clock-panel"],
+    "floor":["quilted-bed","chair","side-chair","right-chair","stool","dining-table","drawer","plant-pot","cane-jar","open-basket","shelf","low-shelf","shop-counter","counter","counter-return","sofa-set","door-mat","writing-desk","icebox","market-stall","balloon-cart"]
+  },
+  "lights":{"window-pane":"daylight","lantern-wall":"lamp"},
+  "surface_only":["lantern-wall","door-mat"],
+  "reviews":[
+    {"scene":"V002.1","kind":"quilted-bed","site":"L60-400-96-48x64","revision":"a671d4f","route":"opening","tick":3570,"test":"Quilt and sleeper overlap"},
+    {"scene":"V005.5","kind":"balloon-cart","site":"L77-656-480-48x96","revision":"a671d4f","route":"tent","tick":6990,"test":"Near pot occludes actor behind the cart"}
+  ]
+}

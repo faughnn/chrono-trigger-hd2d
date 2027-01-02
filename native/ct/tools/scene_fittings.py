@@ -2,7 +2,18 @@
 from collections import defaultdict
 from hashlib import sha256
 import csv
+import json
+from pathlib import Path
 import struct
+
+
+TILE_LABELS = Path(__file__).resolve().parents[3] / 'world/chrono/tiles.json'
+
+
+def tile_objects():
+    """Only explicit standalone objects qualify. Most labelled tiles are fragments."""
+    return {(r['set'], r['id']): r['object'] for r in json.loads(TILE_LABELS.read_text())
+            if r.get('object')}
 
 
 def placements(sections, fields, block, rooms, parts):
@@ -65,7 +76,21 @@ def placements(sections, fields, block, rooms, parts):
                 kind = row['candidate'].lower().replace('_', '-')
                 source = 'market-plan' if kind in ('market-stall', 'balloon-cart') else origin
                 add(field, kind, *(int(row[k]) for k in ('x', 'y', 'width', 'height')), source)
+    singles = tile_objects()
+    allowed = {ts for ts, _ in singles}
     for field in range(496):
+        # A stall can contain a separate prop. Keep both records.
+        _, ts, _, _, layout, _, left, right, top, bottom, full = places[field]
+        if ts in allowed:
+            plane = layouts[layout]
+            w, h = plane[4:6]
+            if full:
+                left, right, top, bottom = 0, w - 1, 0, h - 1
+            for y in range(top, min(h, bottom + 1)):
+                for x in range(left, min(w, right + 1)):
+                    tile = tiles[plane[0] + y * w + x]
+                    if (ts, tile) in singles:
+                        add(field, singles[ts, tile], x * 16, y * 16, 16, 16, 'tile-label')
         for x, y, *_ in struct.iter_unpack('<4B2H', block(sections, 'place_chests', field)):
             add(field, 'chest', x * 16, y * 16, 16, 16, 'chest-table')
     if not all(any(item['origin'] == source for group in found.values() for item in group)

@@ -1,0 +1,33 @@
+{
+  "counts": {
+    "approved": [
+      0,
+      31
+    ],
+    "identified": [
+      277,
+      541
+    ],
+    "models": [
+      184,
+      236
+    ],
+    "rules": [
+      2,
+      236
+    ],
+    "support": [
+      245,
+      277
+    ],
+    "tiles": [
+      10,
+      1132
+    ],
+    "views": [
+      4,
+      23
+    ]
+  },
+  "scope": "Pre-Gate"
+}

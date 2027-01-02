@@ -24,6 +24,12 @@ def rebuild(args):
     frames = atlas_capture.capture(build, replay, plan, args.jobs, args.previous, args.restore)
     (replay / 'frames.json').write_text(json.dumps(frames, indent=1) + '\n')
     atlas_media.library(images, game, replay, plan)
+    world = atlas_capture.ROOT / 'world/build.py'
+    command = [sys.executable, world, game, out, '--frames', replay/'frames.json', '--plan', args.plan]
+    if args.publish_progress:
+        command.append('--publish')
+    subprocess.run(command, check=True)
+    catalog.extend(['--world', out/'world.sqlite'])
     for name, options in [('index.html', ['--external']), ('offline.html', []), ('phone.html', ['--phone'])]:
         tmp = out / (name + '.partial')
         subprocess.run(catalog + ['--html', tmp, '--media', images] + options, check=True)
@@ -37,6 +43,8 @@ def inputs(args):
     for directory in ('src', 'shaders', 'tests', 'tools'):
         paths.extend(p for p in (root / 'native/ct' / directory).rglob('*')
                      if p.is_file() and p.suffix in ('.h', '.c', '.shade', '.py', '.html', '.json'))
+    paths.extend(p for p in (root/'world').rglob('*') if p.suffix in ('.sql', '.json', '.py', '.html'))
+    paths.extend([root/'docs/ct/scenes.csv', root/'docs/ct/fittings.csv'])
     return {p: p.stat().st_mtime_ns for p in paths}
 
 
@@ -49,6 +57,7 @@ if __name__ == '__main__':
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--pre-gate', action='store_true', help='capture only the active 1000 AD review')
     parser.add_argument('--restore', action='store_true', help='check a quick save and load before each shot')
+    parser.add_argument('--publish-progress', action='store_true', help='also update the public coverage image')
     parser.add_argument('--watch', action='store_true', help='rebuild after local edits')
     opts = parser.parse_args()
     while True:

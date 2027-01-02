@@ -14,3 +14,7 @@ references/
 /.dolt/
 /.beads-credential-key
 /.beads.gate.lock*
+
+# Local world index and embedded source imagery
+world.sqlite
+world.sqlite-*

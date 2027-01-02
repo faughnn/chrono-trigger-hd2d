@@ -17,6 +17,12 @@ python3 native/ct/tools/scene_catalog.py --check --html build/atlas.html
 
 Open the file and select a scene to see its scorecard and links to matching records. **Pre-Gate** shows the current work. **All scenes** includes future work. **Fittings** groups by family. Select a front or both layers to follow a match. Search by map number, name, Bead, `layout-60`, `tileset-2` or `feat-chair`.
 
+## World database
+
+The [world index](../../world/README.md) combines the three tables with local tile data, object support links and matched replay evidence. The visual build adds **World**, **Tiles** and **Progress**. The lightweight text export above still works without a conversion.
+
+Use **Progress** to compare the active review and all recorded maps. Use **World** to inspect support links and travel references, or choose **Coverage and supports** on a scene. **Tiles** covers initial field foregrounds. **Repeat scan** shows candidates even when they have since received names. **Unnamed leads** filters the list to patterns still awaiting a label. Select **Single site** for unrepeated art. Tile coordinates in the crops are in 16-dot units. Fitting coordinates are in source pixels.
+
 ## Review after a renderer change
 
 Start with the pre-Gate list and choose a technique in **Filters**. The [experiment results](renderer-experiments.md) explain the evidence. Each filter includes candidates for testing. Membership alone never establishes that an effect is visible or a location passes.
@@ -44,6 +50,7 @@ This checks the Beads export and map metadata, rebuilds the executable and a sep
 
 | Output in `build/atlas/` | Use |
 | --- | --- |
+| `world.sqlite` | Private relational index used to generate the three extra tabs. Keep this database local. |
 | `phone.html` | Transfer just this file. Open it in a browser with JavaScript and WebP support. All assets are embedded. Comparisons are 480 × 360. Supplying a baseline also enables **Previous** here. |
 | `offline.html` | Full 800 × 600 frames, plus previous-build comparisons when supplied. |
 | `index.html` and `media/` | Serve together on a private HTTP origin. This version fetches thumbnails as they approach the screen and comparison images when the scene opens. Keep the replay directory private. |
@@ -127,7 +134,7 @@ To split out a new view, use `bd create --parent PARENT_ID -t task` with a title
 - **Signals** come from [field data](../../native/ct/src/data/field_places_tables.h), world records, native dispatch or static English command traversal. Field windows use inclusive tile limits. Script destinations include direct moves DF, E0 and E1. Variable destinations, battle calls, layer copies and scene requests are separate. Program calls are hexadecimal and may contain flags. Exit counts include inactive records. Script counts describe possible instructions, never play frequency.
 - Ground signals count 16-dot cells in the starting window. Priority, known cap ink and tile animation count 8-dot cells. The scanner omits a background when its movement prevents direct alignment. Palette motion counts configured slots. Some signals are presence flags. A ladder or shape flag describes movement. A priority flag describes compositing. Cap ink suggests where to measure. None gives a physical wall height.
 - **Observed** features are cues from previous review notes and reference work. **Candidates** count static fitting records. Features include broader families, so a side chair also matches `chair`. Technique labels are test leads. Inspect both layers at the live update before inferring an object, its depth or the success of its conversion.
-- **Fittings** combines the residential recognizer on sets 2 and 38, the shared stall and cart recognizer on set 0, declared castle and Cathedral parts and in-window chest table records. Count a site by layout and rectangle in source pixels. The same site can serve multiple field scripts. A field has its own palette, script and control state. A chest record locates its interaction tile. The script-controlled Chancellor chest needs an additional state check.
+- **Fittings** combines the residential recognizer on sets 2 and 38, the shared stall and cart recognizer on set 0, [reviewed single-tile props](../../world/chrono/tiles.json), declared castle and Cathedral parts and in-window chest table records. Count a site by layout and rectangle in source pixels. The same site can serve multiple field scripts. A field has its own palette, script and control state. A chest record locates its interaction tile. The script-controlled Chancellor chest needs an additional state check.
 - **Front** groups matching foreground cells within a kind, size and tileset. A front with fewer than half its cells on nonzero map tiles stays ungrouped. **Pattern** also includes the backing. Both use tile references, palette slots, priority and flips. Actual palette colours may differ. Blanks mean insufficient alignment or evidence. Matching IDs suggest reuse. Different IDs can still share a rule, including flipped or partly covered variants. No source pixels or script bytes are exported.
 
 ## Reproduce the inventory

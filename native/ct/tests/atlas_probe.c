@@ -11,6 +11,7 @@ void atlas_restore(void)
     fprintf(stderr,"atlas restored\n");
 }
 
+extern void atlas_market(void);
 extern bool atlas_world(int x, int y, float *height);
 
 static int atlas_layer(unsigned x, unsigned y)
@@ -88,6 +89,8 @@ void atlas_log(int tick, const char *path)
                     p.right-p.left,p.foot-p.top,KINDS+p.kind);
         }
     }
+    fprintf(stderr,"],\"market\":[");
+    if (showing && (game.arrival.place==5 || game.arrival.place==439)) atlas_market();
     fprintf(stderr,"],\"actors\":[");
     if (showing) {
         bool seen[FIELD_OBJECTS]={false},first=true;

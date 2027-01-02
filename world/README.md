@@ -1,0 +1,97 @@
+# World database
+
+This directory contains a local, rebuildable SQLite index for the [Conversion Atlas](../docs/ct/scene-catalog.md). The [schema](schema.sql), [pattern scanner](discovery.py), [coverage calculations](metrics.py) and [viewer export](export.py) live alongside the [Chrono Trigger adapter](chrono/source.py). The adapter reads the existing converter output. Game-specific object and replay rules live in [chrono/rules.py](chrono/rules.py).
+
+Beads owns the review checklist. Write deliberate classifications in [tiles.json](chrono/tiles.json) and family, location and review declarations in [catalog.json](chrono/catalog.json). Both files use JSON so a fresh clone can read the declarations with Python's standard library. The database is disposable. Editing it directly loses changes on the next build. The game loop never opens SQLite.
+
+## Build locally
+
+Run from the repository root with Python 3, NumPy and an existing [Linux conversion](../TRUCE.md#build-on-linux). For an index without captures, run the following.
+
+```sh
+python3 world/build.py build/linux/game.dat build/survey
+python3 native/ct/tools/scene_catalog.py --check --world build/survey/world.sqlite --html build/survey/atlas.html
+```
+
+A static build has no replay matches. For evidence from gameplay, use the normal [visual Atlas](../docs/ct/scene-catalog.md#visual-atlas-on-a-phone) with ImageMagick 7. The following command also tests quick reloads.
+
+```sh
+python3 native/ct/tools/atlas_build.py build/linux build/atlas --pre-gate --restore
+```
+
+The build produces `world.sqlite`, `phone.html`, `offline.html` and a private media library. The pre-Gate switch selects recordings. Every build still indexes the whole game's map records. The browser reads an embedded summary and works offline. A change to the inventory, schema or rules requires a rebuild.
+
+## How to read the numbers
+
+Each fraction describes a different population. The scope selector switches between **Pre-Gate** and **All maps**. The latter includes records with no confirmed play route. Choose **World** for one map. A child view shares the parent map's inventory. The same object appearing in several captures earns credit once.
+
+| Measure | Numerator | Denominator |
+| --- | --- | --- |
+| Foreground tiles labelled | Explicitly named tileset and tile ID pairs | Distinct foreground pairs with decoded ink inside initial field windows |
+| Object candidates identified | Named fitting sites, including inferred families | Named sites plus uncovered sites from the unnamed repeat scan |
+| Objects linked to a support | Named sites with a floor, wall or parent edge, including inferences | Named fitting sites |
+| 3D targets matched in replays | Matching model placements intersecting the native view in at least one lit capture | Named fitting sites eligible for separate geometry. Light-only brackets and flat mats are excluded |
+| 3D targets with reviewed rules | Replay matches with a checked view and explicit object, revision, route and update evidence | Same 3D targets |
+| Named views visually checked | Child views with an explicit positive visual check | Tracked child views, excluding explicit exclusions |
+| Locations fully approved | Closed map reviews meeting the [rubric](../FIDELITY.md) | Tracked fields and worlds in scope, excluding explicit exclusions |
+
+A zero denominator displays as N/A. A missing capture earns no model credit. The image also reports the remaining unnamed sites and unlabelled foreground patterns. Discovered sites include possible scenery fragments. Single-use art, moving layers and scripted states can still hide additional objects. Growing the inventory can lower a percentage. These fractions do not estimate the percentage of the game completed.
+
+The scanner runs independently for the two scopes. A partner that always touches a tile in 1000 AD might be absent later. A placement repeated on the same layout under another script is one physical site, keyed by tileset, layout, source rectangle and family. Any supporting replay in the selected scope counts for that site. Each map's own evidence stays separate. The numbers across maps therefore need not add up to the overall figure.
+
+## Data model
+
+- **Native sources.** `planes` and `cells` store each layout layer once. `layers` assigns a tileset to each map layer. `tile_occurrences` joins them. F sets are field art, O sets are field overlays and W sets identify an overworld definition and layer. `tile_usage` distinguishes full layouts and known starting windows. A null window count means that alignment is uncertain. Ground shapes and both levels are stored in `ground_types`. Floor numbers and priority bits cannot establish a physical height.
+- **Scenes.** `scenes` covers the entire Beads catalogue. `maps` covers 496 field records and eight worlds. Views reference a parent. `travel` contains potential destinations from exits and scripts. `checkpoints` records planned moments and `captures` records the subset replayed. Location and era stay empty where we lack an assignment. The flat map index can still find those records.
+- **Objects.** `object_types` gives each family a category, proposed main material, target and possible light source. `object_variants` groups shared front artwork by family and source detector. Each `instances` row retains the two-layer pattern and map. `relationships` connects it to a support on that map. Cross-map links and cycles fail validation. Uncertain links remain absent. The `objects` view joins this evidence for readers.
+- **Review.** `observations` distinguishes inferred, authored, native, recognized and verified findings. `model_evidence` records the matched updates. A room match requires the correct family and exact source rectangle after undoing scroll. The Fair probe checks actual instance origins. Other model families need equivalent probes before they earn credit. `reviews` stores the Beads scores and six checks. `coverage` stores integer fractions.
+- **Private media.** `artwork` uses one palette per foreground pattern, preferring the active review. `samples` shows labelled and suggested pre-Gate tiles in their surroundings. The static crops have no sprites, live script edits or overlay effects. Field records with no tileset and effects retaining earlier banks have no invented artwork. World weather overlays are outside this first survey.
+
+### Example queries
+
+Run these in SQLite against your own database. Find every use of a Fair pot and its support.
+
+```sql
+SELECT scene, site, anchor, parent, support_basis, modeled, verified
+FROM objects
+WHERE family = 'pot' AND origin = 'tile-label'
+ORDER BY scene, y, x;
+```
+
+Find unexplained sites and the scenes that would benefit from a new rule.
+
+```sql
+SELECT tileset, tile, count(DISTINCT site) AS sites, group_concat(DISTINCT scene) AS maps
+FROM leads WHERE scope = 'Pre-Gate'
+GROUP BY tileset, tile ORDER BY sites DESC;
+```
+
+## Adding evidence
+
+1. Inspect both layers, ground and nearest neighbours. The repeat scan requires a partially transparent foreground, fully blocked ground, at least two aligned backgrounds and two independent sites outside larger fittings. Doors, ladders, animated tiles and fixed pairs stay available through the other filters. A joined pair must touch in the same direction at every site and share a map window. Foliage edges can still pass.
+2. Add a label keyed by set and tile ID with its evidence. Only add an `object` family when the whole object fits the tile. Register a new family with its own fitting Bead, taxonomy and feature checks. Follow the [inventory refresh](../docs/ct/scene-catalog.md#reproduce-the-inventory) to update the checklist. A single ID can represent different artwork in another tileset.
+3. For multi-tile objects, extend the shared geometry detector with positive examples and partial-pattern rejections. Compare the new instances in motion. Keep a proposed material or inferred support separate from a measured property.
+4. Record the view check on the Bead. A reviewed rule also needs a matching entry in `chrono/catalog.json` with its exact site, revision, route and update. Reopen reviews when the supporting evidence changes. Build the Atlas again.
+
+## Publishing the progress image
+
+Install Pillow and the DejaVu Sans, Sans Mono and Serif fonts for chart generation. Add `--publish-progress` to an Atlas build, or regenerate from a complete, current set of matched replay frames.
+
+```sh
+python3 world/build.py build/linux/game.dat build/atlas --frames build/atlas/replay/frames.json --publish
+python3 world/progress.py --check
+```
+
+The public outputs are [aggregate counts](../docs/ct/coverage.json) and a [PNG](../docs/ct/conversion-progress.png) drawn entirely from the chart code. The PNG can also be regenerated from a clean clone with `python3 world/progress.py`. The byte comparison assumes the same font and Pillow environment. A Discord bot can read the [stable PNG](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/conversion-progress.png) or [JSON](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/coverage.json) from main after a push. Each JSON pair is the numerator followed by the denominator. The build sends no messages.
+
+Keep the database, thumbnails, HTML, recordings, saves and converted game data private under `build/`.
+
+## Verification
+
+```sh
+python3 world/test_world.py
+WORLD_DB=build/atlas/world.sqlite python3 world/test_world.py
+python3 native/ct/tests/scene_catalog_test.py
+python3 native/ct/tests/atlas_test.py
+python3 native/ct/tests/atlas_browser.py build/atlas/phone.html
+```

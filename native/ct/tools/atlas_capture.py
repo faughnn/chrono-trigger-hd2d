@@ -87,6 +87,7 @@ def build(directory, probe=TESTS / "atlas_probe.c"):
     (out / 'world.c').write_text(WORLD)
     compile_copy('loop', None)
     compile_copy('fair', probe)
+    compile_copy('village', TESTS / 'atlas_market.c')
     compile_copy('truce', out / 'world.c')
     subprocess.run(link, cwd=directory, check=True)
     return out / 'ct'

@@ -81,6 +81,7 @@ dialog .viewer{margin:0 auto}
 <p class="hint" id="stats"></p>
 </header>
 <nav class="tabs" aria-label="Index"><button id="now">Pre-Gate</button><button id="all">All scenes</button><button id="items">Fittings</button></nav>
+<div id="browse">
 <section class="filters">
 <input id="search" aria-label="Search" type="search" placeholder="Map, feature or Bead">
 <button id="options" hidden aria-expanded="false" aria-controls="refine">Filters</button>
@@ -94,7 +95,7 @@ dialog .viewer{margin:0 auto}
 </section>
 <div class="note" id="help"></div><div id="count" aria-live="polite"></div>
 <section id="results"></section><button id="more" hidden>Show more</button>
-<footer class="hint">Read-only Beads snapshot. Update the issue to change the checklist. Field names are working labels. Static matches need in-game confirmation.</footer>
+<footer class="hint">Read-only Beads snapshot. Update the issue to change the checklist. Field names are working labels. Static matches need in-game confirmation.</footer></div>
 </main><dialog id="lightbox" aria-label="Full-size inspection"><div class="viewer"></div></dialog>
 <script>
 'use strict';
@@ -275,6 +276,12 @@ function detail(r){
   h+=section('Scorecard','<div class="checks">'+scoreKeys.map(k=>'<div>'+k+'<br><b>'+(r[k]===''?'Open':r[k])+' / '+data.weights[k]+'</b></div>').join('')+'</div>');
   h+=section('Required checks','<div class="checks">'+Object.entries(checkKeys).map(([k,v])=>'<div>'+(r[k]===true?'✓ ':r[k]===false?'× ':'□ ')+v+'</div>').join('')+'</div>');
  }
+ if(data.world?.maps[s.scene]){
+  const m=data.world.maps[s.scene];
+  h+=section('World database','<p class="hint">'+clean([m.era,m.place].filter(Boolean).join(' · '))+'</p>'+
+    '<div class="pillbox">'+button('Coverage and supports','map',s.scene)+
+    (s.kind==='Field'?button('Inspect foreground','tiles',s.scene):'')+'</div>');
+ }
  if(grouped.length)h+=section('Same map','<div class="pillbox">'+grouped.map(a=>button(a.scene+' / '+a.name,'scene',a.scene)).join('')+'</div>');
  h+=section('Feature search',pills(words(r.features),'feature'));
  for(const [key,title] of [['observed','Review notes'],['candidates','Fitting counts'],['signals','Data signals']])
@@ -314,6 +321,7 @@ function apply(){
    if(coverage==='maps'&&(shots.has(r.scene)||!media.maps[r.scene]))return false;
    if(coverage==='none'&&(shots.has(r.scene)||media.maps[r.scene]))return false;
    if((mode==='now'&&r.scope!=='Pre-Gate')||(t&&r.kind!==t)||(f&&!words(r.features).includes(f))||(k&&!words(r.techniques).includes(k))||(v&&r.review!==v))return false;
+   if(/^m\d{3}$|^v\d{3}\.\d+$/.test(query))return r.scene.toLowerCase()===query;
    if(/^\d+$/.test(query))return r.field===Number(query);
    if(query.startsWith('layout-'))return String(r.layout_id)===query.slice(7);
    if(query.startsWith('tileset-'))return String(r.tileset).toLowerCase()===query.slice(8);
@@ -342,6 +350,7 @@ function reset(next){
  $('search').value='';$('search').placeholder=mode==='items'?'Chair, map, family or pattern ID':'Map, feature or Bead';
 }
 function navigate(action,value){
+ if(action==='tiles'||action==='map')return window.worldView(action,value);
  reset('all');
  if(action==='feature'||action==='rule')$(action).value=value;
  else $('search').value=action==='scene'?value:action+'-'+value;
@@ -389,4 +398,4 @@ if(media){
  const first=$('results').querySelector('[data-key="M001"]');
  if(first&&shots.has('M001'))first.open=true;
 }
-</script></body></html>
+</script><!--WORLD--></body></html>

@@ -20,6 +20,16 @@ The enhanced story route runs from waking up at Crono's house through **Marle's 
 
 Our current review covers every known place reachable in **1000 AD before Crono enters the first Gate**, including optional trips to Porre, the ferry, shops and homes. We're checking each view against a recording of normal play. A location needs at least 90/100, all mandatory checks and no unresolved blockers to pass the [fidelity rubric](FIDELITY.md). Scores remain provisional until review is complete.
 
+## Conversion progress
+
+The [world database](world/README.md) connects each object to its artwork, position, supporting surface and replay evidence. We measure the current 1000 AD review one checklist at a time. A model can appear in a replay while its depth, lighting or animation still needs work.
+
+<p align="center">
+  <a href="docs/ct/conversion-progress.png"><img src="docs/ct/conversion-progress.png" width="590" alt="Pre-Gate progress with counts for foreground tile labels, object identification, support links, replay matches, rule checks, visual checks and location approvals"></a>
+</p>
+
+[How we count](world/README.md#how-to-read-the-numbers) · [Raw counts](docs/ct/coverage.json) · [Share this image on Discord](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/conversion-progress.png)
+
 ## Try it locally
 
 Bring your own US and Japanese SNES dumps. The repository contains no ROMs or converted game data.
@@ -62,6 +72,8 @@ python3 native/ct/tools/atlas_build.py build/linux build/atlas
 ```
 
 For a focused review, add `--pre-gate` to capture the opening and all 23 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [review notes](docs/ct/scene-reviews.md#before-the-first-gate) cover the blanket, balloon cart and individual stall displays.
+
+Open **Progress** for the pre-Gate and full survey totals. In **Tiles**, search for `brown pot` and tap a crop. **World** shows what holds that pot up, including the one on the counter in Leene Square.
 
 Transfer `build/atlas/phone.html` to your phone and open it offline. Add `--watch` to the build command to refresh comparisons after renderer changes. You can also browse the [feature index](docs/ct/feature-index.csv) and [furniture catalogue](docs/ct/fittings.csv) directly on GitHub.
 
