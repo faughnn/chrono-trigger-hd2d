@@ -57,7 +57,8 @@ vec2 screenAt(vec3 p) {
     float forward=sqrt(1.-side*side), tilt=sqrt(1.-pitch*pitch);
     vec2 d=p.xy-eye;
     vec2 xy=vec2(dot(d,vec2(forward,side)),dot(d,vec2(-side,forward)));
-    float w=1.-(tilt*xy.y+pitch*p.z)/435.;
+    float lens=dataAt(ivec2(131,row)).b>0.?1450.:435.;
+    float w=1.-(tilt*xy.y+pitch*p.z)/lens;
     return centre+nshvc_input(4)*vec2(xy.x,pitch*xy.y-tilt*p.z)/w;
 }
 
@@ -82,7 +83,8 @@ vec4 shade(vec2 uv) {
     vec3 albedo=palette(n);
     vec3 surface=nshvc_image(at+ivec2(7,0)).rgb;
     float t=nshvc_input(2);
-    vec2 pix=screenAt(p);
+    float deck=dataAt(at+ivec2(7,0)).a;
+    vec2 pix=screenAt(p+vec3(0.,deck,0.));
     vec2 offset=pix/vec2(nshvc_input(5),nshvc_input(6))-.5;
     float nearEdge=smoothstep(.255,.49,offset.y);
     float blur=max(nearEdge,smoothstep(.29,.55,-offset.y)*.8);
@@ -99,7 +101,7 @@ vec4 shade(vec2 uv) {
     if(kind==4) albedo*=vec3(.69,.66,.68);
     if(kind==5) albedo*=.63;
     if(kind==2) albedo*=.78;
-    float contacts=nshvc_image_between(vec2(512.,0.)+p.xy).b*(1.-smoothstep(.2,5.,p.z));
+    float contacts=nshvc_image_between(vec2(512.,0.)+p.xy).b*(1.-smoothstep(.2,5.,p.z-deck));
     float shadow=1.-.83*contacts;
     for(int i=1;i<=4;i++) {
         float reach=3.5*float(i);
@@ -108,7 +110,7 @@ vec4 shade(vec2 uv) {
     }
     float gate=nshvc_input(3);
     vec3 colour=albedo*mix(vec3(.50,.60,.91),vec3(.97,.947,1.),gate)*(.37+.74*surface.r)*shadow;
-    if(kind==3) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.23,1.16,.94),gate)+vec3(.08,.063,.03)*gate;
+    if(kind==3) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.06,1.02,.92),gate)+vec3(.03,.022,.01)*gate;
     for(int i=0;i<int(nshvc_input(1));i++) {
         ivec2 record=ivec2(3*i,int(nshvc_input(7))+1);
         vec3 info=dataAt(record+ivec2(1,0)).rgb;
@@ -126,20 +128,22 @@ vec4 shade(vec2 uv) {
             continue;
         }
         float pool=gate*source(p-centre-vec3(0,6,16),vec3(47,54,43));
-        float direct=gate*sunshine(p,centre,size);
-        colour+=vec3(1.,.75,.43)*pool*(.032+albedo*.26);
+        // Keep the weave visible on linen and the bars on bright panes.
+        float reflectance=dot(albedo,vec3(.21,.72,.07));
+        float direct=kind==3?0.:gate*sunshine(p,centre,size)*(1.-.75*smoothstep(.35,.85,reflectance));
+        colour+=vec3(1.,.75,.43)*pool*(.025+albedo*.19);
         colour+=(albedo*vec3(1.93,1.46,.88)+vec3(.102,.068,.025))*direct*(.06+1.43*surface.g)*mix(.53,1.,smoothstep(20.,65.,p.y-centre.y));
         float radius=.4*size.x+max(0.,delta.y)*.106;
         float direction=(delta.x+.42*delta.y)/max(1.,radius);
         // Beyond three radii the shaft is below one palette step.
         // Leave the room's surface lighting untouched in the wings.
         float glow=halo(delta/vec2(28,28));
-        colour+=vec3(1.,.77,.435)*gate*.23*glow;
+        colour+=vec3(1.,.77,.435)*gate*.15*glow;
         if(abs(direction)<3. && delta.y > -15.) {
             float shaft=halo(vec2(direction,delta.y/106.))*smoothstep(-15.,12.,delta.y);
             float gaps=.54+.46*smoothstep(.08,.78,abs(sin(direction*6.2)));
             float motes=dust(delta,t);
-            colour+=vec3(1.,.77,.435)*gate*(.25*shaft*gaps+motes*(.24*glow+.92*shaft));
+            colour+=vec3(1.,.77,.435)*gate*(.20*shaft*gaps+motes*(.24*glow+.92*shaft));
         }
     }
     colour+=vec3(.014,.017,.041)*(.56+.44*surface.r);

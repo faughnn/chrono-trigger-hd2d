@@ -188,3 +188,53 @@ python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 4 \
 ```
 
 Both builds and the standalone checks passed. Through the first Gate, the 28,200-update English replay matched story timing and stereo mixes exactly. All 15 optional branches above passed. The two Truce homes and Porre residence also passed a second run with minimum fixture counts and exact window and lamp counts enabled. The three-view comparison uses matching English inputs and updates. Only the sampled views were inspected. The 13-page phone report, source captures and game data stay outside Git.
+
+### Connected floors and window clearance
+
+This pass supersedes the Truce Inn exception above. The comparison uses `12a690f` as the previous build. All 20 residential field IDs reached in the earlier sample now select generated geometry. Field 3 has two observed scroll rectangles. Keep the distinction between visiting a location, recognising a room and approving its appearance. The optional routes cover samples of ordinary play before the first Gate. They do not prove every approach, return, scripted event or save state.
+
+#### Evidence and rejection cases
+
+- **Connected stairs.** The search of residential tilesets 2 and 38 found one right-hand return of this form, in layout 60. At the inn, the long rail ends at local x 208 with its lip at y 240. A second rail turns at the joint. On the backing, two successive diagonal tiles use 319. The ground survey sees level 2 on the diagonal, a connection to either level at each end and level 1 on the landing. The leader can also stand on level 1 downstairs. Level numbers alone cannot measure the rise.
+- **Support.** Columns 7, 8 and 9 beneath the rail agree on six 8-dot cells of wall, including the lamp over the skirting. The joints span four 16-dot tiles horizontally. That gives a rise of 48 over a run of 64. The upper floor sits 48 dots above the dining room, with a separate surveyed wall height of 64 (12 of 28 columns) and a highest cap of 112. Steps, rails, furniture, contact shadows, lighting and actors follow the same division. Eight treads, the camera angle and the cutaway are modelling decisions. Keep the native walk and collision shapes unchanged.
+- **Confidence.** One observed map is insufficient to generalise to every staircase. The same geometry test moves the assembly twice. Removing a walkable half, end connection, return joint or adjacent skirting breaks the inference. Two isolated matching columns do not qualify. A lamp between matching columns can confirm the continuous skirt. Unsupported long halls keep the measured renderer.
+- **Passage.** The door at the inn has a stationary 484/486 arch on the backing. The two rows on the front change from 488/490 and 492/494 to 489/491 and 493/495 at update 7,170. The first mesh hid Crono too soon. Extending the jambs into the opening then put the tops of the posts in the guest room. Keep full-height jambs at the wall face and recess just the interior. Test the original high pixels of the arch and divider against the pose before projection. Require a coherent leaf on both rows. An empty or low-priority pixel must leave the pose visible.
+- **Windows.** The original changes the top-left tile of the wide bedroom window from 61 to 58. A complete unoccupied window box identifies the open bay. Keep the opening and lintel fixed in both states. If a valid bed overlaps the bottom row, recess the glass by one cell so that the headboard clears it. An incomplete bed receives no clearance adjustment. The shared print occurs across layouts 60, 61, 83 and 84 in this route. Similar placements outside the route remain unverified. Keep rejecting the false curtain on the workshop floor in tileset 38.
+- **Materials and light.** Sample stair posts and rails separately from the revealed floor. Require both the corner trim and three courses of wall for a side lamp. The inn has three side lamps and three straight wall lamps. Reduce direct glare according to the brightness of the material. In the east residence at 6,540, the region from (531,246) up to but excluding (708,475) contained 332 pixels with all three channels above 235 before this change and zero afterwards. This is a highlight check on the 800 by 600 CRT captures. The headboard also had to be visible by inspection.
+
+#### Matched views
+
+Use identical English inputs in original mode, the previous default and the new default. The separate hand-built house remains available with `CT_TRUCE_REFERENCE=1`. The 15-page phone comparison, original prints and game data stay outside Git. Review the shots at 800 by 600 and reduced size. The inn run includes entry at 6,550, the approach at 6,850, steps at 6,920 and 6,940, the turn at 7,010, the landing at 7,100, the closed door at 7,140, the crossing at 7,180, 7,200, 7,210, 7,220 and 7,230, and the bedroom at 7,250 and 7,450. On the way out check the door at 7,550, the rail at 7,760 and the street threshold at 8,070. The field changed to 496 at zero brightness at 8,087 in both modes. The enhanced overworld was active from brightness one.
+
+| Field and update | Layout | Art | Structure | Objects | Light | Framing | Play | Total | Observed differences |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 12 at 6,550 to 8,070 | 25 | 25 | 10 | 2.5 | 5 | 10 | 7.5 | 85 | The lower rail is dark. Some counter details and dishes are still printed. The rail crosses the climbing pose, the sofa clears the steps and the door conceals the transition in both directions. |
+| 2 at 3,570, 4,270 and 4,850 | 25 | 25 | 10 | 5 | 5 | 10 | 7.5 | 87.5 | The header and sill stay aligned. Light on the desk and at the edge of the opening still differs from the hand-built reference. |
+| 1 at 5,030 and 5,880 | 25 | 25 | 5 | 5 | 5 | 10 | 7.5 | 82.5 | More of the railing is visible. The cabinet line remains uneven and the far side of the recess looks dark. |
+| 15 at 6,540 and 52 at 7,400, each | 25 | 25 | 10 | 2.5 | 10 | 5 | 7.5 | 85 | The headboard clears the window. Table details remain on the surface. The left chair is close to the crop. |
+| 16 at 6,600 | 25 | 25 | 5 | 5 | 10 | 10 | 7.5 | 87.5 | More detail survives on the sunlit table. The two footboards still meet the near cutaway tightly. |
+| 3 at 7,130 | 25 | 25 | 10 | 2.5 | 5 | 10 | 7.5 | 85 | Both flights have matching rails. The baskets are still painted and the recess is dark. |
+
+The inn recording includes the return trip. Play scores remain partial pending the remaining approaches, optional interactions and save restoration where available. None of these locations has final visual approval.
+
+#### Regression runs
+
+Use the Linux and null builds and the English data from [the route guide](../../TRUCE.md#build-on-linux). Run the standalone renderer checks in that guide and the following commands.
+
+```sh
+ninja -C build/linux ct
+ninja -C build/null ct
+cc -std=c11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Werror \
+    -Inative/ct/src native/ct/tests/interior.c native/ct/src/video/interior.c -lm -o build/check-interior-san
+build/check-interior-san
+export PORT_RESDIR="$PWD/build/null"
+python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 3 \
+    --branch truce-inn --branch truce-east --branch truce-west --branch truce-market \
+    --branch lab-east --branch lab-west --branch porre-residence \
+    --branch truce-manor --branch ferry --branch lab-rear --branch porre-inn \
+    --branch porre-market --branch snail-stop --branch porre-manor --branch porre-ticket
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --branch truce-inn
+```
+
+The two builds, standalone model, measurement, layer and interior checks, and sanitized interior test passed. The English opening matched story timing and both stereo mixes over 28,200 updates. The 15 optional branches passed with minimum placements and exact lamp and window counts. After extending the inn branch, the separate round trip passed with 587 visible overworld frames and all 15 brightness levels. All 19 original inn captures and all 15 hand-built house reference captures matched the saved pre-change pixels exactly. The visual comparisons use Linux Vulkan. Other graphics backends remain unchecked.

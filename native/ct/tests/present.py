@@ -32,7 +32,10 @@ def world(path, fields, detour=''):
 BRANCHES = {
     'truce-west': world('u8 l16 u8 l48', [16]),
     'truce-east': world('u8 l16 u8', [15]),
-    'truce-inn': world('d16 l32 d8', [12], 'u32 r135 u164 r120 u127 l50 u128 w260'),
+    # Cross the guest door, return down the same flight and leave
+    # through the street entrance. Both directions exercise the rail.
+    'truce-inn': world('d16 l32 d8', [12, 496], 'u32 r135 u164 r120 u127 l50 u128 w183 '
+                       'd100 r70 d80 l118 d152 l48 d65 w320'),
     'truce-market': world('d8 l80', [17]),
     'truce-manor': world(SOUTH + 'l8', [13, 14], 'l75 u64 l140 d97 r60 u24 r80 w220'),
     'ferry': world('d16 l32 d24 r32 d8 r64 u8', [18, 496, 56], 'l32 u50 t800 w1600'),
@@ -99,20 +102,40 @@ def roads(log):
 
 
 # Minimum evidence from the English recording. Counts can increase as new
-# families are recognised. Keep the two rooms in the house independent
-# of the two test residences and the second use of the east layout.
+# families are recognised. Require the generator in every residential
+# field, including the second use of the east layout and both ports.
 RESIDENCES = {
     # field: (minimum placements, windows, lamps)
     1: (14, 1, 1),
     2: (6, 1, 1),
+    3: (4, 0, 0),  # The rear scroll rectangle uses a different set below.
+    4: (9, 0, 3),
+    9: (5, 1, 0),
+    10: (7, 1, 2),
+    12: (26, 2, 6),
+    13: (10, 3, 0),
+    14: (5, 1, 2),
     15: (9, 2, 0),
     16: (10, 2, 0),
+    17: (4, 0, 1),
+    18: (11, 2, 1),
+    50: (14, 3, 1),
+    51: (3, 1, 1),
     52: (9, 2, 0),
+    53: (8, 0, 2),
+    54: (6, 1, 1),
+    55: (14, 2, 3),
+    56: (10, 2, 1),
 }
 
 
 def check_interiors(branch, expected, log):
     missing = set(expected) & RESIDENCES.keys()
+    # Check the measured run again after the guest door changes.
+    if 12 in missing:
+        landings = [line for line in log.splitlines() if line.startswith('gallery: field 12 ')]
+        if len(landings) < 2 or any(not line.endswith(' rise 48 run 64') for line in landings):
+            raise ValueError(f'{branch} check the two-storey landing before and after the door opens')
     for line in log.splitlines():
         if not line.startswith('interior: field '):
             continue
@@ -122,6 +145,8 @@ def check_interiors(branch, expected, log):
             raise ValueError(f'{branch} empty interior in {line}')
         if field in RESIDENCES:
             minimum, panes, lights = RESIDENCES[field]
+            if field == 3 and int(windows) == 2:
+                minimum, panes = 8, 2
             if int(pieces) < minimum or int(windows) != panes or int(lamps) != lights:
                 raise ValueError(f'{branch} check the fittings and light sources in {line}')
             missing.discard(field)

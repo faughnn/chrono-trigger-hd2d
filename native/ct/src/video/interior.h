@@ -11,6 +11,8 @@ enum { BAYS = 32, DOTS = BAYS*16, PROPS = 128, ROOM_LIGHTS = 16,
        LINES = PAINT+2 };
 typedef struct RoomTiles {
     uint16_t front[BAYS][BAYS], back[BAYS][BAYS];
+    /* Union of connected levels at the four 8-dot cell centres. */
+    uint8_t levels[BAYS][BAYS];
     int width, height, span, tile_set;
 } RoomTiles;
 
@@ -18,13 +20,17 @@ typedef enum RoomKind {
     QUILTED_BED, CHAIR, SIDE_CHAIR, STOOL, DINING_TABLE, SOFA_SET,
     COUNTER, ICEBOX, DRAWER, PLANT_POT, BOWL, WRITING_DESK, SHELF,
     WINDOW_PANE, LANTERN_WALL, STAIRS_UP, STAIRS_DOWN, RAILING, DOOR_MAT,
-    CLOCK_PANEL, ARCH_DOOR, SHOP_COUNTER, KINDS
+    CLOCK_PANEL, ARCH_DOOR, SHOP_COUNTER, GALLERY_STAIRS, KINDS
 } RoomKind;
 typedef struct Placement {
     RoomKind kind;
     int x,y,w,h;
 } Placement;
+typedef struct Gallery {
+    int joint, lip, rise, run;
+} Gallery;
 typedef struct RoomPlan {
+    Gallery gallery;
     Placement props[PROPS];
     int count, panes, lamps, thresholds, ceiling;
     int kinds[KINDS];
@@ -46,5 +52,7 @@ typedef struct RoomMesh {
 bool room_plan(const RoomTiles *map, RoomPlan *plan);
 bool room_build(RoomMesh *mesh, const RoomTiles *map);
 void room_reveal(RoomMesh *mesh);
+bool room_overhead(const RoomMesh *mesh, int x, int y);
+float room_level(const RoomPlan *plan, int x, int y);
 float room_support(const RoomPlan *plan, int x, int y);
 #endif

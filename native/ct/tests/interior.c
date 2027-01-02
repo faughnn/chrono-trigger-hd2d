@@ -87,6 +87,35 @@ static void bedroom(void)
     assert(!mesh.mask[120][88]);
 }
 
+static void casement(void)
+{
+    RoomTiles m=tiles();
+    for (int closed=1;closed>=0;closed--) {
+        for (int j=0;j<4;j++) for (int i=0;i<3;i++)
+            m.back[2+j][4+i]=58+3*closed+16*j+i;
+        assert(room_build(&mesh,&m));
+        assert(mesh.plan.panes==1 && mesh.plan.ceiling==66);
+        assert((mesh.sheet[PAINT+1][0]>>24)==73);
+    }
+    /* Some of the print overlaps a bed. The window needs a cell
+       of setback only when the full headboard can be lifted. */
+    for (int j=0;j<4;j++) for (int i=0;i<3;i++)
+        m.front[5+j][4+i]=365+16*j+i;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.panes==1 && mesh.plan.ceiling==59);
+    assert(mesh.plan.kinds[QUILTED_BED]==1);
+    assert((mesh.sheet[PAINT+1][0]>>24)==89);
+    m.front[7][6]=0;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[QUILTED_BED]);
+    assert((mesh.sheet[PAINT+1][0]>>24)==97);
+    m.front[1][12]=234;
+    for (int k=0;k<3;k++) m.back[1+k][12]=100+16*k;
+    assert(room_build(&mesh,&m) && mesh.plan.lamps==1);
+    m.back[3][12]=0;
+    assert(room_build(&mesh,&m) && !mesh.plan.lamps);
+}
+
 static void landing(void)
 {
     RoomTiles m=tiles();
@@ -110,6 +139,87 @@ static void landing(void)
     assert(!mesh.plan.kinds[STAIRS_DOWN] && mesh.plan.kinds[RAILING]==1);
     m.height=31;
     assert(!room_build(&mesh,&m));
+}
+
+static void gallery(int end,int j)
+{
+    RoomTiles m=tiles();
+    m.height=31;
+    for (int i=end-7;i<end;i++) {
+        int joint=i==end-7 ? 0 : i==end-1 ? 2 : 1;
+        m.front[j-2][i]=320+joint;
+        m.front[j-1][i]=264+joint;
+        m.levels[j-2][i]=1<<1;
+    }
+    for (int i=end-7;i<end-5;i++)
+        for (int k=0;k<3;k++) m.back[j+k][i]=50+16*k;
+    m.front[j][end-1]=262;
+    m.front[j+1][end-1]=258;
+    m.front[j+2][end-1]=274;
+    for (int i=0;i<2;i++) {
+        m.front[j+1][end+i]=321+i;
+        m.front[j+2][end+i]=337+i;
+        m.back[j+2+i][end-2-i]=319;
+        m.levels[j+2+i][end-2-i]=1<<2;
+    }
+    m.levels[j][end]=1<<3;
+    m.front[j+4][end-4]=288;
+    m.front[j+5][end-4]=304;
+    m.levels[j+4][end-5]=1<<3;
+    RoomPlan *p=&mesh.plan;
+    assert(room_build(&mesh,&m));
+    assert(p->kinds[GALLERY_STAIRS]==1 && p->kinds[RAILING]==2);
+    assert(p->gallery.rise==48 && p->gallery.run==64);
+    int x=end*16,y=j*16;
+    assert(room_support(p,x-96,y-1)==48);
+    assert(room_support(p,x-96,y)==0);
+    for (int u=0;u<=64;u+=4) assert(room_support(p,x-64+u,y+40)==u*3/4);
+    assert(room_support(p,x+8,y+47)==48);
+    assert(room_support(p,x+8,y+48)==0);
+    assert(room_support(p,x-8,y+88)==0);
+    m.levels[j+3][end-3]=1<<1;
+    assert(!room_build(&mesh,&m));
+    assert(!p->gallery.rise);
+    m.levels[j+3][end-3]=1<<2;
+    m.front[j+2][end]=0;
+    assert(!room_build(&mesh,&m));
+    m.front[j+2][end]=337;
+    m.levels[j][end]=1<<1;
+    assert(!room_build(&mesh,&m));
+    m.levels[j][end]=1<<3;
+    m.back[j+2][end-7]=0;
+    assert(!room_build(&mesh,&m));
+    for (int k=0;k<3;k++) m.back[j+k][end-4]=50+16*k;
+    assert(!room_build(&mesh,&m)); /* Two isolated columns. */
+    m.back[j][end-5]=16;
+    m.back[j+1][end-5]=32;
+    m.back[j+2][end-5]=37;
+    assert(room_build(&mesh,&m)); /* Continuous skirting under a lamp. */
+}
+
+static void door(void)
+{
+    RoomTiles m=tiles();
+    for (int i=0;i<2;i++) m.back[2][4+i]=484+2*i;
+    for (int open=0;open<=1;open++) {
+        for (int j=0;j<2;j++) for (int i=0;i<2;i++)
+            m.front[3+j][4+i]=488+open+4*j+2*i;
+        assert(room_build(&mesh,&m));
+        assert(mesh.plan.kinds[ARCH_DOOR]==1);
+        mesh.sheet[32][66]=0xff090600;
+        mesh.sheet[32][67]=0x40090600;
+        mesh.sheet[32][68]=0xff000000;
+        mesh.sheet[31][66]=0xff030100;
+        room_reveal(&mesh);
+        assert(room_overhead(&mesh,66,32)==open);
+        assert(room_overhead(&mesh,66,31)==open);
+        assert(!room_overhead(&mesh,67,32));
+        assert(!room_overhead(&mesh,68,32));
+        assert(!room_overhead(&mesh,-1,32));
+    }
+    m.front[4][5]--;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[ARCH_DOOR]);
 }
 
 static void shop(void)
@@ -139,7 +249,11 @@ int main(void)
     kitchen(1,2,false);
     kitchen(18,6,true);
     bedroom();
+    casement();
     landing();
+    gallery(9,8);
+    gallery(18,19);
+    door();
     shop();
     RoomTiles m=tiles();
     m.width=BAYS+1;

@@ -45,6 +45,7 @@ typedef struct Stage {
     u32 frames[ACTOR_SHEET * ACTOR_SHEET];
     nshvc_image atlas;
     Survey room;
+    uint8_t levels[GRID_SIDE/2][GRID_SIDE/2];
     bool wall[H/2+2][W/2+2];
     bool softened[FIELD_OBJECTS];
     u32 pixels[GUARDIA_WIDTH * (GUARDIA_HEIGHT+1)];
@@ -132,6 +133,7 @@ static void survey(void)
     s->top = room_top/8;
     s->right = room_right/8;
     s->bottom = room_bottom/8;
+    if (town) memset(stage->levels,0,sizeof stage->levels);
     for (int j = s->top; j < s->bottom; j++) {
         for (int i = s->left; i < s->right; i++) {
             int k = j*FIELD_MAP_CELLS+i;
@@ -139,6 +141,7 @@ static void survey(void)
             unsigned back = field_map.tiles[LAYER_2][j/2][i/2];
             GroundLevel ground = MapGroundAtSpot((TileSpot){i/2,j/2},
                 (Place){(i*8+4)*STEP_DOT,(j*8+4)*STEP_DOT}).level;
+            if (town && !ground.apart) stage->levels[j/2][i/2]|=1<<ground.height;
             unsigned flags = 0;
             if (field_map.ground[j/2][i/2].door || field_map.exits[j/2][i/2] != NO_EXIT) flags |= OPENING;
             if (divider(a) && !(flags & OPENING)) flags |= FILL;
@@ -543,9 +546,18 @@ static nshvc_vertex project(float x, float y, float z)
        silhouette and its depth use the narrow edge seen by the camera.
        High black pixels on the original floor would cut across the
        raised rear wall if their depth were left uncut. */
-    if (cut) dz*=.04f;
+    bool gallery=generated && stage->residence->plan.gallery.rise;
+    if (cut) {
+        dz*=.04f;
+        if (gallery) {
+            float base=room_level(&stage->residence->plan,x-room_left,y-room_top);
+            dy+=forward*base;
+            dx+=side*base;
+            dz+=base;
+        }
+    }
     float depth = tilt * dy + pitch * dz;
-    float w = 1 - (cut ? tilt*dy : depth) / lens;
+    float w = 1 - (cut ? tilt*dy : depth) / (gallery ? 1450 : lens);
     /* Use the distance to the floor line for the painted rise. */
     if (parts || (measured && !medieval && !generated)) {
         float rise = parts ? .8f : .69f;
@@ -805,11 +817,15 @@ static bool build_room(void)
         int x=room_left/16+i,y=room_top/16+j;
         map.front[j][i]=field_map.tiles[LAYER_1][y][x];
         map.back[j][i]=field_map.tiles[LAYER_2][y][x];
+        map.levels[j][i]=stage->levels[y][x];
     }
     RoomMesh *r=stage->residence;
     if (memcmp(&map,&r->map,sizeof map)) {
         stage->built=room_build(r,&map);
         if (getenv("CT_TRUCE_TRACE") && stage->built) {
+            Gallery g=r->plan.gallery;
+            if (g.rise) fprintf(stderr,"gallery: field %d joint %d lip %d rise %d run %d\n",
+                               field_id,g.joint,g.lip,g.rise,g.run);
             for (int i=0;i<r->plan.count;i++) {
                 Placement f=r->plan.props[i];
                 fprintf(stderr,"fixture: %d kind %d at %d %d size %d %d\n",field_id,f.kind,f.x,f.y,f.w,f.h);
@@ -849,11 +865,12 @@ static float room_paint(RoomMesh *r,int left)
     r->sheet[PAINT][128]=screen_point(eye_x-room_left,eye_y-room_top);
     r->sheet[PAINT][129]=screen_point(side*4096,pitch*4096);
     r->sheet[PAINT][130]=screen_point(half_w,SCREEN_LINES/2+picture_rows_above());
+    r->sheet[PAINT][131]=r->plan.gallery.rise;
     for (int i=0;i<r->plan.panes+r->plan.lamps+r->plan.thresholds;i++) {
         u32 *record=r->sheet[PAINT+1]+3*i;
         int x=(record[0]>>8)&65535,y=((record[0]&255)<<8)|(record[0]>>24);
         int z=((record[1]>>16)&255)+(record[1]&255)/2;
-        nshvc_vertex p=project(x+room_left,y+room_top,z);
+        nshvc_vertex p=project(x+room_left,y+room_top+(record[1]>>24),z);
         record[2]=screen_point(p.x,p.y);
     }
     for (int i=0;i<r->plan.count;i++) {
@@ -882,10 +899,11 @@ static void draw_room(int left,int width,int height,float t)
         unsigned n=0;
         for (unsigned i=0;i<r->panels;i++) {
             if (band==LAYER_1 && (r->sheet[RECORDS+i/128][(i%128)*8+5]&255)!=1) continue;
+            int deck=r->sheet[RECORDS+i/128][(i%128)*8+7]>>24;
             nshvc_vertex corner[4];
             for (int j=0;j<4;j++) {
                 Point3 p=r->corners[i][j];
-                corner[j]=project(room_left+p.x,room_top+p.y,p.z);
+                corner[j]=project(room_left+p.x,room_top+p.y+deck,p.z);
                 corner[j].u=(i%128)*128+1+64*(j&1);
                 corner[j].v=(i/128)*128+1+64*(j/2);
             }
@@ -939,6 +957,7 @@ static void draw(void)
     pitch = indoor ? .682f : market ? .725f : .90f;
     if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
     if (parts) pitch = .768f;
+    if (generated && stage->residence->plan.gallery.rise) pitch=.74f;
     if (!generated && measured && !medieval) pitch = outdoors ? .81f : .765f;
     tilt = sqrtf(1 - pitch * pitch);
     zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
@@ -1084,7 +1103,7 @@ void fair_prepare(bool allow, bool trace)
         parts=NULL;
         part_count=0;
         measured=true;
-        cap_height=p->ceiling;
+        cap_height=p->ceiling+p->gallery.rise;
         windows=p->panes;
         if (trace && last!=field_id)
             fprintf(stderr,"interior: field %d fixtures %d faces %u windows %d lamps %d\n",
@@ -1221,7 +1240,11 @@ static nshvc_vertex footing(int x, int y)
 {
     int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
     float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
-    if (generated) z=room_support(&stage->residence->plan,wx-room_left,wy-room_top);
+    if (generated) {
+        const RoomPlan *plan=&stage->residence->plan;
+        z=room_support(plan,wx-room_left,wy-room_top);
+        return project(wx,wy+room_level(plan,wx-room_left,wy-room_top),z);
+    }
     if (!generated && place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
     return project(wx, wy, z);
 }
@@ -1271,8 +1294,14 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
             continue;
         }
         const FieldObject *o = field_objects+n;
-        nshvc_vertex foot = footing(o->screen_x+field_slide_x-field_screen.shake_x,
-                                    o->screen_y+field_slide_y-field_screen.shake_y);
+        int sx=o->screen_x+field_slide_x-field_screen.shake_x;
+        int sy=o->screen_y+field_slide_y-field_screen.shake_y;
+        nshvc_vertex foot = footing(sx,sy);
+        /* Undo the foot translation for a pose crossing a doorway.
+           Use the original priority at each dot of the arch. */
+        const RoomMesh *room=generated && s->priority==2 ? stage->residence : NULL;
+        int local_x=centre_x+sx-SCREEN_WIDTH/2-room_left+s->x-(int)floorf(foot.x);
+        int local_y=centre_y+sy-SCREEN_LINES/2-room_top+s->y-(int)floorf(foot.y);
         const u16 *palette = picture.more_colours+16*n;
         int u = (used%ACROSS)*16, v = (used/ACROSS)*16;
         for (int j = 0; j < 16; j++) {
@@ -1280,6 +1309,8 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
                 int x = s->hflip ? 15-k : k, y = s->vflip ? 15-j : j;
                 const Tile *t = field_sprite_tiles.tiles+s->tile+x/8+16*(y/8);
                 unsigned index = t->dots[y&7][x&7] & 15, c = palette[index];
+                if (room && room->plan.kinds[ARCH_DOOR] && room_overhead(room,local_x+k,local_y+j))
+                    index=0;
                 stage->frames[(v+j)*ACTOR_SHEET+u+k] = !index ? 0 : 0xff000000u |
                     ((c&31)*255/31 << 16) | (((c>>5)&31)*255/31 << 8) | ((c>>10)&31)*255/31;
             }

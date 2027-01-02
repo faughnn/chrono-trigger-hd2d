@@ -62,6 +62,12 @@ Keep both floors of the hand-built house available using `CT_TRUCE_REFERENCE=1`.
 | Light and framing | At the same update compare the closed curtains, open curtains, light on the floor, falloff behind furniture and actor contact shadows. Count visible light sources. Avoid double lamps and windows. Keep the same subject in focus in both neighbouring residences. |
 | Play | Inspect waking, getting out of bed, the landing change, dialogue and leaving home. Move past each type of raised object from both sides. A backing, shadow or hidden layer must never draw over the actor in an open passage. |
 
+For rooms that show more than one floor at a time, require all of the following.
+
+- Locate both ends of a stair run. Confirm the walkable halves and the connections to each landing. Measure the exposed wall between them on adjoining intact columns. Use the measured rise for the floor, rail ends, lights, shadows, actors and furniture. Keep the outer black cap above the upper floor. Reject a lone rail, a broken diagonal or a missing connection.
+- Replay the approach, climb, turn, doorway crossing and return when available. Compare the last closed and first open state. A pose passing through an opening should disappear behind the original high pixels and emerge once on the other side. Check the lintel from both rooms.
+- Compare matching window openings before and after script changes. A curtain change must leave the opening and beam height stable. When the bottom row shares pixels with a headboard, verify that the posts stand in front of the glass, the wall has no second painted bed and the light still reaches the floor. Check a second layout and a damaged pattern.
+
 Repeat the successful recognition in a different layout, including a mirrored kitchen or additional bed. Test a deliberately damaged signature and a script-driven change. A fallback keeps the previous view playable and must be listed separately in the review. Withhold approval until every existing sign-off requirement and these checks pass. Extend a shared rule when a comparison fails.
 
 ## Sign-off
