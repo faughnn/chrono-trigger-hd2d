@@ -24,6 +24,7 @@ static Room *room;
 static nshvc_mesh_vertex *vertices;
 static unsigned limit;
 static const HouseWindow *window;
+static float ceiling;
 
 const HouseWindow *house_window(int place)
 {
@@ -233,13 +234,13 @@ static void fascia(int left, int right, int y)
 static void return_wall(float x, float back, float end, float height)
 {
     float y = back + 24;
-    plane(PLASTER, pt(x, back, height), pt(x, y, height - 12), pt(x, back, 0), pt(x, y, 0));
+    plane(PLASTER, pt(x, back, height), pt(x, y, height), pt(x, back, 0), pt(x, y, 0));
     timber(WALNUT, x, back, -6, 4, 4, height + 8);
-    timber(WALNUT, x, y, -6, 3, 4, height - 4);
+    timber(WALNUT, x, y, -6, 3, 4, height + 8);
     for (int i = 0; i < 2; i++) {
         float a = x - 2 + i * 2;
-        plane(i ? OAK_WOOD : WALNUT, pt(a, back, height), pt(a + 2, back, height), pt(a, y, height - 12),
-              pt(a + 2, y, height - 12));
+        plane(i ? OAK_WOOD : WALNUT, pt(a, back, height), pt(a + 2, back, height), pt(a, y, height),
+              pt(a + 2, y, height));
     }
     timber(WALNUT, x, (back + end) / 2, -8, 3, end - back, 13);
     timber(OAK_WOOD, x, (back + end) / 2, 5, 3.4f, end - back, 1);
@@ -401,11 +402,11 @@ static void loft(void)
     fascia(48, 80, 208);
     fascia(128, 144, 144);
     fascia(144, 192, 160);
-    back_wall(48, 112, 75, 56);
-    back_wall(112, 160, 71, 66);
-    back_wall(160, 192, 75, 56);
-    return_wall(48, 75, 208, 56);
-    return_wall(192, 75, 160, 56);
+    back_wall(48, 112, 75, ceiling);
+    back_wall(112, 160, 71, ceiling);
+    back_wall(160, 192, 75, ceiling);
+    return_wall(48, 75, 208, ceiling);
+    return_wall(192, 75, 160, ceiling);
     casement();
     writing_desk();
     library();
@@ -500,7 +501,7 @@ static void staircase(void)
 {
     /* The top of the flight is detached from the kitchen. Keep the
        recess at x=128..144 open, even behind the clock wall. */
-    back_wall(144, 224, 77, 58);
+    back_wall(144, 224, 77, ceiling);
     inset(LANDING_WALL, 168, 77.3f, 0, 48, 58);
     inset(LANDING, 208, 77.3f, 0, 32, 58);
     casework(PORTRAIT, 184.5f, 79, 38, 11, 1.5f, 16);
@@ -566,10 +567,10 @@ static void downstairs(void)
     fascia(192, 208, 192);
     fascia(208, 224, 184);
     top(THRESHOLD, 176, 188, .4f, 32, 16);
-    back_wall(32, 64, 48, 56);
-    back_wall(64, 128, 48, 64);
-    return_wall(32, 48, 184, 56);
-    return_wall(224, 77, 184, 58);
+    back_wall(32, 64, 48, ceiling);
+    back_wall(64, 128, 48, ceiling);
+    return_wall(32, 48, 184, ceiling);
+    return_wall(224, 77, 184, ceiling);
     casement();
     scullery();
     dining();
@@ -577,13 +578,14 @@ static void downstairs(void)
     parlour();
 }
 
-unsigned house_build(int place, nshvc_mesh_vertex *out, unsigned capacity)
+unsigned house_build(int place, int height, nshvc_mesh_vertex *out, unsigned capacity)
 {
     room = place == BEDROOM ? &attic : &kitchen;
     room->count = 0;
     limit = capacity / 6 < MAX_FACES ? capacity / 6 : MAX_FACES;
     vertices = out;
     window = house_window(place);
+    ceiling = fmaxf(window->sill+window->height,height);
     for (int y = 0; y < MAP; y++)
         for (int x = 0; x < MAP; x++) room->light[y][x] = 0xffff0000u;
     if (place == BEDROOM)

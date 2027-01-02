@@ -14,7 +14,7 @@
 #include "world/world_map.h"
 #include "world/world_people.h"
 
-enum { LEFT = -112, TOP = -96, WIDTH = 1088, HEIGHT = 800, STEP = 4, SEA = 36, LAST_SEA = 47 };
+enum { LEFT = -112, TOP = -96, WIDTH = 1088, HEIGHT = 1264, STEP = 4, SEA = 36, LAST_SEA = 47 };
 enum { PIXELS = WIDTH * HEIGHT, GRID = WIDTH / STEP + 1 };
 typedef struct Surface {
     u32 texels[PIXELS + WIDTH];  /* index, light, water distance and priority, then one palette row */
@@ -40,11 +40,35 @@ static bool in_truce(void)
     bool on_foot = world_map.main_state == WORLD_WALKS && game.travel.guidance == LED_BY_PAD
         && game.travel.by == BY_FOOT;
     bool road = past && p.x >= 176 && p.x <= 488 && p.y >= 176 && p.y <= 352;
+    /* WORLD_WALKS starts after fade-in and ends before fade-out. The
+       same world layers stay visible throughout both fades and on the ferry. */
     bool truce = present && p.x >= 272 && p.x <= 544 && p.y >= 144 && p.y <= 384;
-    return world_shown == SHOWS_WORLD && ((present && game.story[STORY_PROGRESS] == 0) ||
+    return world_shown == SHOWS_WORLD && ((present && game.story[STORY_PROGRESS] < 12) ||
         (on_foot && (road || truce)))
         && picture.layer[0].map == &world_layer_maps[0] && picture.layer[1].map == &world_layer_maps[1]
         && picture.sprite_tiles == &world_sprite_tiles && picture.mode == 1;
+}
+
+/* A diagnostic snapshot for tests/present.py. Use the same four samples
+   as the walking code. A marked tile is only a candidate, since event
+   scripts can prevent the party from entering it. */
+static void trace_roads(void)
+{
+    Spot p = game.travel.walkers[0];
+    fprintf(stderr,"roads: %u %u\n",p.x/8,p.y/8);
+    for (int j = 0; j < WORLD_ROWS; j++) {
+        char row[WORLD_COLUMNS+1];
+        for (int i = 0; i < WORLD_COLUMNS; i++) {
+            WorldGround g = WorldGroundRound(i*8,j*8);
+            row[i] = WorldGroundBlocksWalking(g) ? '#' : WorldGroundIsMarked(g) ? 'x' : '.';
+        }
+        row[WORLD_COLUMNS] = 0;
+        fprintf(stderr,"road: %s\n",row);
+    }
+    for (unsigned i = 0; i < world_record()->exits; i++) {
+        const WorldExit *e = world_map.exits+i;
+        if (e->on) fprintf(stderr,"exit: %u %u %u\n",e->x,e->y%WORLD_BIG_ROWS,e->place);
+    }
 }
 
 void truce_input(const nshvc_input *input)
@@ -55,6 +79,13 @@ void truce_input(const nshvc_input *input)
         initialized = true;
     }
     if (trace) {
+        static bool walking;
+        bool on_foot = game.arrival.place == FIRST_WORLD && world_map.number == 0 &&
+            world_map.main_state == WORLD_WALKS && game.travel.by == BY_FOOT &&
+            game.travel.guidance == LED_BY_PAD && game.story[STORY_PROGRESS] > 0 &&
+            game.story[STORY_PROGRESS] < 12;
+        if (on_foot && !walking && getenv("CT_TRUCE_ROADS")) trace_roads();
+        walking = on_foot;
         static int location = -1, progress = -1;
         if (location != game.arrival.place || progress != game.story[STORY_PROGRESS]) {
             location = game.arrival.place;
@@ -262,7 +293,7 @@ static void sculpt(void)
             }
         }
     }
-    float row[WIDTH];
+    float row[HEIGHT > WIDTH ? HEIGHT : WIDTH];
     for (int axis = 0; axis < 2; axis++) {
         int step = axis ? WIDTH : 1, n = axis ? HEIGHT : WIDTH, lines = axis ? WIDTH : HEIGHT;
         for (int j = 0; j < lines; j++) {
@@ -406,6 +437,13 @@ void truce_prepare(bool allow)
 
 bool truce_layer(unsigned layer, nshvc_layer *to)
 {
+    if (trace && enabled && layer == LAYER_1 && !picture.off && picture.brightness &&
+        picture.layer[0].map == world_layer_maps && world_map.number == 0 &&
+        game.story[STORY_PROGRESS] > 0 && game.story[STORY_PROGRESS] < 12) {
+        /* Trace every visible world frame independently of in_truce().
+           A lost frame at either end of a fade is a regression. */
+        fprintf(stderr,"world: %llu %u %d\n",(unsigned long long)nshvc_updates(),picture.brightness,active);
+    }
     if (!active) return fair_layer(layer, to);
     if (layer > LAYER_2) return false;
     to->draw_list = layers[layer];

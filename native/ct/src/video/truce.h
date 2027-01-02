@@ -14,5 +14,6 @@ bool fair_place(void);
 void fair_prepare(bool allow, bool trace);
 bool fair_layer(unsigned layer, nshvc_layer *to);
 void fair_project_sprite(nshvc_sprite *sprite);
+unsigned fair_draw_actors(nshvc_sprite *list, unsigned count);
 
 #endif

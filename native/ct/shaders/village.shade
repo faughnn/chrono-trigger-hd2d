@@ -22,6 +22,13 @@ vec3 cloth(int k, vec2 p, float blur) {
     ivec2 origin=ivec2(int(addr.x*256.+addr.y),row+1);
     vec2 size=max(sizeMode.xy,vec2(1));
     vec2 q=sizeMode.z>0.?p*size/64.:mod(p,size);
+    // PINK_CLOTH through SIDE_CLOTH. The last shelf has one source
+    // print per stall. Negative input 2 encodes -(shelf x + 1).
+    if (k>=28 && k<=30 && nshvc_input(2)<0.) {
+        origin=ivec2(int(-nshvc_input(2)-1.),row+65);
+        size=vec2(32.);
+        q=p*.5;
+    }
     vec3 c=texel(origin,size,q);
     if (blur>.04) {
         vec2 d=vec2(1.75*blur,0.);

@@ -249,6 +249,7 @@ static void draw_sprites(void)
             list[count++] = sprite_send(&picture.side_sprites[i]);
         }
     }
+    count = fair_draw_actors(list, count);
     nshvc_sprites_set(list, count, 0);
 }
 

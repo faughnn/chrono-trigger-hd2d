@@ -10,9 +10,12 @@ typedef struct Village {
     int scene, x, y, width, height, stride;
     uint32_t *dots;
     float (*floor_z)(float y);
+    unsigned (*tile)(int column, int row);
+    int (*cloth)(int x, int y, unsigned slot);
 } Village;
 
 bool village_ready(void);
+bool village_ceiling(int place, int height);
 void village_place(const Village *v);
 void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material material);
 void village_forest(nshvc_draw_list list, const nshvc_view *view, nshvc_material m, const nshvc_instance *trees,

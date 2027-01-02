@@ -19,7 +19,26 @@ Apply these rules to every new tileset, room, overworld region and revision. A p
 | Chest, table, bed, switch, organ or other solid prop | Lift the winning live pixels from either background. Give a solid object a readable top, front, visible sides and contact shadow. Use a folded or curved lid where appropriate. Anchor it to the support surface and preserve the original footprint and interaction tile. | The object reads as a decal, blocks the wrong tile, leaves a copy or hole beneath it, or jumps when its state changes. |
 | Foliage, arches, overlapping actors and moving parts | Preserve alpha silhouettes, flips, palette animation and the priority of upper and lower sprite halves. Keep collision and scripts authoritative. | A moving character is cut in half incorrectly, a canopy blocks the path visually, or a switch and its visible mechanism disagree. |
 
-## 3. Prove the rules generalise
+## 3. Automate the measurement
+
+1. Inventory the current walk region and active exits. Re-scan on the other side of a field crossing. Verify candidates by normal play. An entrance can have several triggers, one location can contain several rooms and a script may turn the party back before an exit. Track these distinctions in the route tests.
+2. Read the loaded layout and tileset separately from the story location. Reuse geometry when both sources match. Read the current layers again after doors, cutscenes, palette changes or a load. An existing model is a reference to check against the cartridge.
+3. Use the current scroll rectangle. Split stacked rooms at uninterrupted bands of structural fill. For each column count 8-dot cells from the bottom of a solid cap down to the first reliable floor sample. Test the actual half tile against its ground shape. Skip openings and ambiguous levels. A complete skirting, window base or stair joint can establish the floor behind a blocked object.
+4. Require agreement from adjacent columns and report support for the chosen span. Record the measured distance, the elevation of the supporting storey and any minimum clearance for windows and objects separately. Keep the cap level on every side. Recheck outliers against the backing under furniture. A missing measurement stays open.
+5. Match repeated fittings by several neighbouring tiles and their layer relationships. Keep the texture on the original pixel grid, including flips, holes and animation. Look for art divided between the backgrounds. Preserve the floor behind the lifted pixels. Reject partial matches where two rooms touch.
+
+## 4. Camera, light and pixel art
+
+| Adopt as a rule | Check against the original |
+| --- | --- |
+| Keep pixel art lossless. Use nearest sampling on in-focus source texels, with filtering on light, shadows and deliberate defocus. | Compare a face, a sign and a repeated floor motif at full size. Keep native colours and texel density, including small details in large atlases. |
+| Choose a downward camera and a narrow perspective by matching landmarks. Move the lens and actors together. Keep speakers and the playable plane sharp, with gradual blur towards distant and near edges. | Measure projected steps, doors and sightlines at both scroll limits. Keep the original relative sizes of the world map, fields and people. Avoid a single camera angle, field of view or doorway scaling script for every scene. |
+| Anchor light to a visible source or to outdoor daylight. Use contact shadows, soft fill, restrained highlight glow and gentle corner shading. | Check a bright pane and a shaded face through a fade. Keep detail in shaded art and the solid divider dark. Reject floating beams, clipped colour, lighting over text or a new light without a source. |
+| Test complete occlusion before considering a cutaway. | A prop between the camera and the party should hide the right pixels. Preserve native concealment. If new geometry hides a required cue, cut only the obstructing portion and verify both directions of travel. |
+
+Trial sprite lighting, light shafts and shaped foliage on matched moving samples before enabling them across a tileset. Preserve the character palette, silhouette and contrast. Leave lens flares, blanket desaturation, arbitrary texture resizing and fixed engine-specific bloom values out of the default pass.
+
+## 5. Prove the rules generalise
 
 - Check geometry before applying lighting and focus. Show the isolated pieces and a height view for difficult joins. Sample the wall elevation on every side of a room and across its shared dividers, independent of screen position. Verify all other surfaces stay below the cap.
 - Exercise the same tile family in a second room where available. Test an open and closed chest, a scripted equivalent, a genuine opening beside solid fill and at least one dark surface that must remain low. Move through each join in both directions. Check both scroll limits and any independent camera pan.

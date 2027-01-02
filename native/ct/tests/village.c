@@ -147,10 +147,25 @@ static float level(float y)
     return 0;
 }
 
+static unsigned market_tile(int x, int y)
+{
+    /* A complete awning and an incomplete one at the same height. */
+    if (y < 34 || y > 35) return 0;
+    if (x == 28 || x == 30) return y == 34 ? 46 : 62;
+    if (x == 29) return y == 34 ? 47 : 63;
+    return 0;
+}
+
+static int market_cloth(int x, int y, unsigned slot)
+{
+    assert(x == 448 && y == 544 && slot == 0);
+    return 0;
+}
+
 static void scene(int place, int x, int y)
 {
     location = place;
-    const Village v = {place, x, y, 928, 464, 928, ground, level};
+    const Village v = {place, x, y, 928, 464, 928, ground, level, market_tile, market_cloth};
     memset(ground, 0, sizeof ground);
     instances = 0;
     check_art(place);
@@ -218,6 +233,8 @@ int main(void)
     printf("House OK: %u bedroom faces, %u downstairs faces\n", capacity[top] / 6, capacity[room_mesh[HOUSE]] / 6);
     scene(SOUTH, -80, 320);
     assert(DOT(384 + 80, 537 - 320));
+    assert(DOT(464 + 80, 558 - 320));
+    assert(!DOT(496 + 80, 558 - 320));
     scene(NORTH, -80, -64);
     assert(DOT(392 + 80, 173 + 64));
     scene(WEST, -336, -112);
@@ -230,6 +247,11 @@ int main(void)
     assert(DOT(336 + 88, 112 + 180) && DOT(336 + 168, 112 + 180));
     assert(!DOT(336 + 128, 112 + 180));
     assert(village_ready() && created == models && writes == models);
+    /* Remeasurement reuses the meshes. Repeating an unchanged
+       measurement should not upload any more geometry. */
+    assert(village_ceiling(HOUSE,72) && village_ceiling(BEDROOM,64));
+    assert(village_ceiling(HOUSE,72) && village_ceiling(BEDROOM,64));
+    assert(writes == models + 2 && created == models);
     printf("Truce models OK: %u shared models, eight field maps\n", models);
     return 0;
 }

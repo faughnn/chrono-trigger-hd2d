@@ -38,8 +38,10 @@ typedef struct P {
 } P;
 typedef struct ModelData {
     nshvc_mesh mesh;
+    int ceiling;
     unsigned count;
     nshvc_instance placed[64];
+    int cloth[64];
 } ModelData;
 static ModelData models[MODELS];
 static nshvc_shader shader, interior;
@@ -457,7 +459,7 @@ static void build_model(int model)
         break;
     case UPSTAIRS:
     case KITCHEN:
-        used = house_build(model == UPSTAIRS ? BEDROOM : HOUSE, vertices, CAPACITY);
+        used = house_build(model == UPSTAIRS ? BEDROOM : HOUSE, 0, vertices, CAPACITY);
         break;
     case COPSE:
         copse();
@@ -486,6 +488,23 @@ bool village_ready(void)
     free(vertices);
     vertices = NULL;
     return ready;
+}
+
+/* Keep the hand-built room's openings and furniture. The measured cap
+   sets the beams and wall returns together. Their face count is fixed. */
+bool village_ceiling(int place, int height)
+{
+    ModelData *m = models+(place == BEDROOM ? UPSTAIRS : KITCHEN);
+    if (m->ceiling == height) return true;
+    nshvc_mesh_vertex *v = malloc(CAPACITY * sizeof *v);
+    if (!v) return false;
+    unsigned n = house_build(place,height,v,CAPACITY);
+    if (n) {
+        nshvc_mesh_write(m->mesh,v,n);
+        m->ceiling = height;
+    }
+    free(v);
+    return n != 0;
 }
 
 /* These reserved palette slots identify the floor under a removed
@@ -549,30 +568,68 @@ static void grove(const Village *v, int x, int y, int end, int distance)
 typedef struct Site {
     int type, x, y;
 } Site;
-static const Site south[] = {{PAVILION, 304, 482},   {PAVILION, 512, 482}, {ROSE_TENT, 240, 579}, {MARQUEE, 696, 449},
-                             {SWEETS, 112, 413},     {WARES, 144, 413},    {SWEETS, 352, 444},    {WARES, 416, 444},
-                             {SIDE_STALL, 336, 601}, {SWEETS, 464, 581},   {WARES, 496, 581},     {WARES, 432, 601}};
-static const Site north[] = {{ROSE_TENT, 320, 131},  {ROSE_TENT, 592, 147}, {WARES, 144, 134},  {SWEETS, 176, 150},
-                             {SIDE_STALL, 256, 134}, {SWEETS, 448, 86},     {WARES, 480, 102},  {SWEETS, 528, 102},
-                             {SWEETS, 640, 134},     {WARES, 672, 150},     {SWEETS, 128, 219}, {WARES, 128, 251},
-                             {SWEETS, 192, 235},     {WARES, 192, 267},     {WARES, 592, 235},  {SIDE_STALL, 592, 267}};
+static const Site south[] = {{PAVILION,304,482}, {PAVILION,512,482}, {ROSE_TENT,240,579}, {MARQUEE,696,449}};
+static const Site north[] = {{ROSE_TENT,320,131}, {ROSE_TENT,592,147}};
+
+/* The normal valance repeats the top two tiles one course lower.
+   Side-facing stalls can share the fold between two lengths of cloth.
+   Validate both columns so a script or a neighbouring tile cannot leave
+   half a 3D canopy floating over its painted counterpart. */
+static int awning(unsigned a, unsigned b, unsigned c, unsigned d)
+{
+    if ((a == 14 || a == 46) && (b == 15 || b == 47) && c == a+16 && d == b+16)
+        return b == 15 ? SWEETS : WARES;
+    if (b != a+1 || d != c+1) return -1;
+    if (a == 10 && c == 26) return SIDE_STALL;
+    if (a == 76 && c == 92) return WARES;
+    if ((a == 74 || a == 122) && c == 90) return WARES;
+    if (a == 124 && c == 92) return SIDE_STALL;
+    return -1;
+}
 
 static void market(const Village *v, const Site *sites, unsigned n)
 {
+    Site stalls[64];
+    int fabric[64];
+    unsigned count = 0;
     for (unsigned i = 0; i < n; i++) {
         Site s = sites[i];
         if (s.type == MARQUEE)
             patch(v, s.x, s.y - 35, 55, 67, PAVING);
-        else if (s.type <= ROSE_TENT)
-            patch(v, s.x, s.y - 17, 32, 42, PAVING);
         else
-            /* Allow for the taller painted side counters and include
-               their front plinths in the replacement footprint. */
-            patch(v, s.x, s.y - 9, 16, 41, PAVING);
+            patch(v, s.x, s.y - 17, 32, 42, PAVING);
+    }
+    if (v->tile) {
+        for (int j = 0; j < 63; j++) {
+            for (int i = 0; i < 63; i++) {
+                unsigned a = v->tile(i,j);
+                if (!a) continue;
+                int type = awning(a,v->tile(i+1,j),v->tile(i,j+1),v->tile(i+1,j+1));
+                if (type < 0 || count == sizeof stalls / sizeof *stalls) continue;
+                int x = (i+1)*16, y = j*16;
+                /* Four courses including the counter. The mesh's front
+                   edge lies 13 dots beyond its origin. Allow for a third
+                   course of fabric before the goods on a long stall. */
+                unsigned next = v->tile(i,j+2);
+                bool long_side = next == 42 || next == 106 || next == 108;
+                int height = long_side ? 80 : 64;
+                fabric[count] = v->cloth ? v->cloth(x-16,y,count) : -1;
+                patch(v,x,y+height/2,16,height/2,PAVING);
+                stalls[count++] = (Site){type,x,y+height-13};
+                i++;
+            }
+        }
     }
     for (unsigned i = 0; i < n; i++) {
         Site s = sites[i];
         put(v, s.type, s.x, s.y, s.type == MARQUEE ? 1.55f : 1);
+    }
+    for (unsigned i = 0; i < count; i++) {
+        Site s = stalls[i];
+        ModelData *m = models+s.type;
+        unsigned before = m->count;
+        put(v,s.type,s.x,s.y,1);
+        if (m->count > before) m->cloth[before] = fabric[i];
     }
 }
 
@@ -685,7 +742,15 @@ void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material m
     for (int i = 0; i < MODELS; i++) {
         const ModelData *m = models + i;
         material.shader = (i == UPSTAIRS || i == KITCHEN) ? interior : shader;
-        if (m->count) nshvc_draw_mesh(list, m->mesh, view, m->placed, m->count, &material);
+        if (i >= SWEETS && i <= SIDE_STALL) {
+            /* The shared stall mesh has no animated material. Its time
+               slot can hold the address of this instance's live print. */
+            nshvc_material stall = material;
+            for (unsigned j = 0; j < m->count; j++) {
+                stall.inputs[2] = -1-m->cloth[j];
+                nshvc_draw_mesh(list,m->mesh,view,m->placed+j,1,&stall);
+            }
+        } else if (m->count) nshvc_draw_mesh(list, m->mesh, view, m->placed, m->count, &material);
     }
 }
 

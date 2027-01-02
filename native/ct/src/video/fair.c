@@ -13,6 +13,7 @@
 #include "system/system.h"
 #include "video/guardia.h"
 #include "video/house.h"
+#include "video/present.h"
 #include "video/picture_lines.h"
 #include "video/truce.h"
 #include "video/village.h"
@@ -24,12 +25,21 @@ enum {
     STEP = 4,
     COLS = W / STEP + 1,
     ROWS = H / STEP + 1,
+    ACTOR_SHEET = 256,
+    AWNING = 32,
     BATCH = 8,
     MASK = FIELD_MAP_CELLS * 8 - 1
 };
 
+_Static_assert(GRID_SIDE == (int)FIELD_MAP_CELLS, "Survey dimensions must match the field");
+_Static_assert(6*(ACTOR_SHEET/16)*(ACTOR_SHEET/16) <= 6*COLS*BATCH, "Actor triangle capacity");
+_Static_assert(PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
+
 typedef struct Stage {
+    nshvc_image actors;
+    u32 frames[ACTOR_SHEET * ACTOR_SHEET];
     nshvc_image atlas;
+    Survey room;
     bool wall[H/2+2][W/2+2];
     bool softened[FIELD_OBJECTS];
     u32 pixels[GUARDIA_WIDTH * (GUARDIA_HEIGHT+1)];
@@ -39,7 +49,7 @@ typedef struct Stage {
     nshvc_map letters;
     nshvc_shader shader;
     nshvc_draw_list bands[2];
-    u32 ink[W * (H + 1 + ART_HEIGHT)];
+    u32 ink[W * (H + 1 + ART_HEIGHT + AWNING)];
     float z[ROWS][COLS];
     /* Fixed knots in field coordinates, with a final row at the map edge. */
     float relief[MASK / STEP + 2][MASK / STEP + 2];
@@ -51,7 +61,8 @@ static Stage *stage;
 static const GuardiaPart *parts;
 static unsigned part_count;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
-static bool showing, medieval, outdoors;
+static bool showing, medieval, outdoors, town, measured;
+static int field_id, cap_height, windows;
 static float floor_focus;
 static int room_left, room_top, room_right, room_bottom;
 static float pitch, tilt, zoom, eye_x, eye_y, side, forward;
@@ -66,7 +77,8 @@ bool fair_place(void)
     case WEST: case EAST: case TELEPOD:
         return true;
     default:
-        return guardia_place(game.arrival.place);
+        return guardia_place(game.arrival.place) ||
+            (game.story[STORY_PROGRESS] < 12 && present_place(game.arrival.place));
     }
 }
 
@@ -95,9 +107,95 @@ static float floor_z(float y)
     return 0;
 }
 
+/* Only solid enclosure cells from a known tileset seed a divider. Read
+   the palette index from the cell itself. Palette changes during a fade
+   must never change the silhouette or the measured span. */
+static bool divider(const Cell *c)
+{
+    switch (place_record->tile_set) {
+    case 2: case 38: return c->tile == 737;
+    case 4: return c->tile == 689;
+    default: return false;
+    }
+}
+
+static void survey(void)
+{
+    Survey *s = &stage->room;
+    s->left = room_left/8;
+    s->top = room_top/8;
+    s->right = room_right/8;
+    s->bottom = room_bottom/8;
+    for (int j = s->top; j < s->bottom; j++) {
+        for (int i = s->left; i < s->right; i++) {
+            int k = j*FIELD_MAP_CELLS+i;
+            const Cell *a = field_maps[0].cells+k;
+            unsigned back = field_map.tiles[LAYER_2][j/2][i/2];
+            GroundLevel ground = MapGroundAtSpot((TileSpot){i/2,j/2},
+                (Place){(i*8+4)*STEP_DOT,(j*8+4)*STEP_DOT}).level;
+            unsigned flags = 0;
+            if (field_map.ground[j/2][i/2].door || field_map.exits[j/2][i/2] != NO_EXIT) flags |= OPENING;
+            if (divider(a) && !(flags & OPENING)) flags |= FILL;
+            if (!ground.apart && ground.height > HEIGHT_CLOSED && ground.height < HEIGHT_ANY) flags |= WALK;
+            /* The matching left and right stair joints terminate the
+               same wainscot as the straight bottom row. */
+            if (town && j/2 > room_top/16 &&
+                present_trim(back,field_map.tiles[LAYER_2][j/2-1][i/2])) {
+                /* A diagonal walkable half reaches into this metatile.
+                   The trim underneath ends at its full lower edge. */
+                flags &= ~WALK;
+                if (j&1) flags |= SKIRT;
+            }
+            if (a->priority && a->tile != 256) flags |= CROWN;
+            s->flags[j][i] = flags;
+        }
+    }
+    if (town) survey_room(s,centre_y/8);
+    measure_walls(s);
+}
+
+/* Repeated upper art on a closed footprint stands above its backing.
+   Keep the walk plane independent. A canopy may also cover an open path. */
+static float surface(int x, int y)
+{
+    if (medieval) return guardia_surface(place,x,y);
+    if (place == 32) {
+        /* The bridge deck is the walkable strip. Drop the river away
+           from both rails, including where the banks widen. */
+        int i = x/8, j = y/8;
+        const Survey *s = &stage->room;
+        if (i < s->left || i >= s->right || j < s->top || j >= s->bottom) return 0;
+        if (s->flags[j][i] & WALK) return 0;
+        if (s->flags[j][i] & CROWN) return 9;
+        return -24;
+    }
+    if (place == 20) {
+        const Survey *s = &stage->room;
+        float z = 0;
+        for (int j = -2; j <= 2; j++) {
+            for (int i = -2; i <= 2; i++) {
+                int col = x/8+i, row = y/8+j;
+                if (col < s->left || col >= s->right || row < s->top || row >= s->bottom) continue;
+                int f = s->flags[row][col];
+                z += ((f & CROWN) ? 36 : (f & WALK) ? 0 : 14)*(3-abs(i))*(3-abs(j));
+            }
+        }
+        return z/81;
+    }
+    return fminf(measured_rise(&stage->room,x,y),fmaxf(0,cap_height-2));
+}
+
 static void build_stage(void)
 {
     int left = origin_x, top = origin_y;
+    if (measured && !medieval) {
+        for (int j = 0; j < ROWS; j++) {
+            for (int i = 0; i < COLS; i++) {
+                stage->z[j][i] = surface(left+i*STEP,top+j*STEP);
+            }
+        }
+        return;
+    }
     if (medieval) {
         if (stage->relief_place != place) {
             for (int j = 0; j*STEP <= MASK+1; j++)
@@ -161,7 +259,7 @@ static u32 dot_at(int x, int y)
         if (y < room_top) y = room_top + (room_top-1-y)%20;
         if (y >= room_bottom) y = room_bottom-1 - (y-room_bottom)%20;
     }
-    if (medieval && (x < room_left || x >= room_right || y < room_top || y >= room_bottom)) return 0;
+    if ((medieval || measured) && (x < room_left || x >= room_right || y < room_top || y >= room_bottom)) return 0;
     if (place == TENT && (y < 0 || y >= 224)) return 0;
 
     int at = ((y & MASK) >> 3) * FIELD_MAP_CELLS + ((x & MASK) >> 3);
@@ -206,7 +304,7 @@ static void paint(int left, int right)
         }
         stage->ink[W*H + 128] = 0xff000000u | (light / 140);
     }
-    village_art(place, stage->ink + W*H, dot_at);
+    if (!measured) village_art(place, stage->ink + W*H, dot_at);
     if (place == HOUSE || place == BEDROOM) return;
     for (int y = 0; y < H; y++) {
         int j = y / STEP;
@@ -218,7 +316,7 @@ static void paint(int left, int right)
             for (int d = 1; d <= 5 && i+d < COLS && j >= d; d++) {
                 shade = fmaxf(shade, (stage->z[j-d][i+d] - z - 2*d) / (4 + d));
             }
-            u32 light = parts ? (u32)(160 + 15 * unit(slope / 3) - 19 * unit(-slope / 3) - 25 * unit(shade))
+            u32 light = (parts || measured) ? (u32)(160 + 15 * unit(slope / 3) - 19 * unit(-slope / 3) - 25 * unit(shade))
                               : (u32)(160 + 32 * unit(slope / 3) - 36 * unit(-slope / 3) - 48 * unit(shade));
             for (int k = 0; k < STEP; k++) {
                 stage->ink[y * W + x + k] = dot_at(origin_x + x + k, origin_y + y) | (light << 8);
@@ -227,17 +325,44 @@ static void paint(int left, int right)
     }
 }
 
+/* Each recognised pane supplies a source for the light on both the
+   backing and the extracted objects. Coordinates are relative to the
+   field, so the shaft stays attached during a scroll. */
+static void furnishings(void)
+{
+    for (int y = room_top; y < room_bottom; y += 16) {
+        for (int x = room_left; x < room_right; x += 16) {
+            for (int layer = 0; layer < 2; layer++) {
+                Fixture f = present_fixture(&field_map.tiles[layer][y/16][x/16],MAP_SIDE,
+                    (room_right-x)/16,(room_bottom-y)/16);
+                if (f.kind == UNMATCHED) continue;
+                if (layer == LAYER_2 && f.kind == PANE && windows < 8) {
+                    int u = x+8*f.width, v = y+8*f.height;
+                    stage->ink[W*H+132+windows++] = 0xff000000u | ((u/4)<<16) | ((v/4)<<8) | f.width;
+                }
+                if (layer != LAYER_1 || f.kind == PANE || part_count >= GUARDIA_PARTS) continue;
+                int foot = y+16*f.height;
+                stage->fittings[part_count++] = (GuardiaPart){
+                    FITTING,x,y,x+16*f.width,foot,foot-(f.kind == SEAT ? 21 : 13)};
+            }
+        }
+    }
+    stage->ink[W*H+131] = 0xff000000u | windows;
+}
+
 /* The atlas is rebuilt from the two live tile maps. A small transparent
    gutter keeps a defocused sample out of its neighbour on the shelf. */
 static bool arrange_parts(void)
 {
-    if (!part_count) return true;
+    windows = 0;
     if (part_count > GUARDIA_PARTS) return false;
-    memcpy(stage->fittings,parts,part_count * sizeof *parts);
+    if (part_count) memcpy(stage->fittings,parts,part_count * sizeof *parts);
+    if (measured && town) furnishings();
+    if (!part_count) return true;
     parts = stage->fittings;
     /* Scan only the current field. Other rooms can occupy unused rows of
        the map buffer. Re-evaluate the live IDs on every event update. */
-    for (int y = room_top; y < room_bottom; y += 16) {
+    for (int y = room_top; !town && y < room_bottom; y += 16) {
         for (int x = room_left; x < room_right; x += 16) {
             unsigned tile = field_map.tiles[LAYER_1][y/16][x/16];
             GuardiaPart chest;
@@ -274,6 +399,7 @@ static void separate_parts(int left, int right)
     memset(stage->pixels,0,sizeof stage->pixels);
     u32 *palette = stage->pixels + GUARDIA_WIDTH*GUARDIA_HEIGHT;
     memcpy(palette,stage->ink+W*H,128*sizeof *palette);
+    if (town) memcpy(palette+131,stage->ink+W*H+131,(windows+1)*sizeof *palette);
     /* Keep the same focus and lighting in atlas and field coordinates. */
     palette[128] = 0xff000000u | ((centre_x >> 8) << 16) | ((centre_x & 255) << 8);
     palette[129] = 0xff000000u | ((centre_y >> 8) << 16) | ((centre_y & 255) << 8);
@@ -301,12 +427,23 @@ static void separate_parts(int left, int right)
                 u32 front = tile_dot(&field_maps[0].cells[at],x,y);
                 u32 back = tile_dot(&field_maps[1].cells[at],x,y);
                 enum GuardiaSource source = guardia_source(place,p,x,front >> 24,back >> 24,blocked);
+                /* Some rooms put the bedspread or the middle of the
+                   table on BG2, and the place settings on BG1. */
+                unsigned under = field_map.tiles[LAYER_2][y/16][x/16];
+                bool fabric = town && ((under >= 368 && under <= 370) ||
+                    (under >= 384 && under <= 386) || under == 382 || under == 398);
+                if (fabric && back && source == KEEP_IN_FIELD) source = TAKE_BACK;
                 if (source == KEEP_IN_FIELD) continue;
                 u32 dot = source == TAKE_FRONT ? front : back;
                 int offset = (y-origin_y)*W + col;
                 u32 *ground = stage->ink + offset;
                 if (p->kind != VESSEL) {
                     u32 below = under_part(p,x,y,back);
+                    if (fabric) {
+                        int row = p->foot-1;
+                        int pos = (row/8)*FIELD_MAP_CELLS + x/8;
+                        below = tile_dot(&field_maps[1].cells[pos],x,row);
+                    }
                     /* A tile exposed under an object must not cover the
                        object or introduce a new foreground over an actor. */
                     if (below) below = (below & 0x00ff0000) | 0x40000000;
@@ -391,6 +528,7 @@ static nshvc_vertex project(float x, float y, float z)
     float dz = z - floor_focus;
     /* The source UV already includes the vertical faces. Bring the high
        vertices forward as the walls rise, keeping the original footprint. */
+    if (measured && !medieval) y += (parts ? .8f : .69f)*dz;
     if (medieval) y += (parts ? .8f : place == FOREST || place == CLEARING ? .48f : .72f) * dz;
     float dx = (x - eye_x) * forward + (y - eye_y) * side;
     float dy = (y - eye_y) * forward - (x - eye_x) * side;
@@ -399,9 +537,10 @@ static nshvc_vertex project(float x, float y, float z)
        perspective to the painted rise as well made the foreground
        walls lean down. Keep a slight upward and leftward parallax. */
     float w = 1 - depth / lens;
-    if (parts) {
-        w = 1 - tilt * (dy - .8f*dz*forward) / 850;
-        dx -= (.8f*side + .009f)*dz;
+    if (parts || (measured && !medieval)) {
+        float rise = parts ? .8f : .69f;
+        w = 1 - tilt * (dy - rise*dz*forward) / 850;
+        dx -= (rise*side + .009f)*dz;
         dy -= .010f*dz;
     }
     return (nshvc_vertex){.x = half_w + zoom * dx / w,
@@ -425,7 +564,8 @@ static void outline(int left)
             int x = origin_x+i;
             if (x < room_left || x >= room_right) continue;
             int at = (y/8)*FIELD_MAP_CELLS + x/8;
-            unsigned ink = guardia_wall_ink(place,field_maps[0].cells[at].tile,
+            unsigned ink = measured ? ((stage->room.flags[y/8][x/8] & FILL) ?
+                (tile_dot(&field_maps[0].cells[at],x,y)>>16)&127 : 0) : guardia_wall_ink(place,field_maps[0].cells[at].tile,
                 field_maps[1].cells[at].tile,field_map.tiles[LAYER_1][y/16][x/16],
                 field_map.tiles[LAYER_2][y/16][x/16],field_map.ground[y/16][x/16].door);
             if (!ink) continue;
@@ -484,8 +624,8 @@ static void walls(int left)
             while (end < (W-left)/2 && stage->wall[j][end+1]) end++;
             int right = origin_x+end*2;
             u32 cap = 0xff06070b;
-            wall_quad(&n,project(x,y,WALL_CAP),project(right,y,WALL_CAP),
-                         project(x,y+2,WALL_CAP),project(right,y+2,WALL_CAP),cap,cap);
+            wall_quad(&n,project(x,y,cap_height),project(right,y,cap_height),
+                         project(x,y+2,cap_height),project(right,y+2,cap_height),cap,cap);
             for (; i <= end; i++, x += 2) {
                 static const int dx[] = {0,1,0,-1}, dy[] = {-1,0,1,0};
                 static const int ends[] = {0,1,3,2,0};
@@ -494,12 +634,16 @@ static void walls(int left)
                     int next_x = x+2*dx[k], next_y = y+2*dy[k];
                     if (next_x < room_left || next_x >= room_right ||
                         next_y < room_top || next_y >= room_bottom) continue;
+                    /* An invisible exit trigger in the black margin
+                       has no exposed side. Do not frame it as a pit. */
+                    if (measured && (stage->room.flags[next_y/8][next_x/8] & OPENING) &&
+                        divider(field_maps[0].cells+(next_y/8)*FIELD_MAP_CELLS+next_x/8)) continue;
                     nshvc_vertex top[2], foot[2], edge[2];
                     for (int e = 0; e < 2; e++) {
                         int v = ends[k+e], u = x+(v&1)*2, w = y+(v/2)*2;
-                        foot[e] = project(u,w,guardia_surface(place,u,w));
-                        top[e] = project(u,w,WALL_CAP);
-                        edge[e] = project(u-2*dx[k],w-2*dy[k],WALL_CAP);
+                        foot[e] = project(u,w,surface(u,w));
+                        top[e] = project(u,w,cap_height);
+                        edge[e] = project(u-2*dx[k],w-2*dy[k],cap_height);
                         edge[e].z -= .0002f;
                         top[e].z -= .0002f;
                     }
@@ -576,39 +720,6 @@ static void draw_parts(nshvc_material m)
     }
 }
 
-/* A line between two posts. The cable sags in world space. Only the
-   free corner of each pennant follows the breeze. Keep it behind actors. */
-static void pennants(int x, int end, int y, float t)
-{
-    if (y < centre_y-half_h-8 || y > centre_y+half_h+50 ||
-        end < centre_x-half_w-16 || x > centre_x+half_w+16) return;
-    static const u32 fabric[] = { 0xffc42a46, 0xffffb536, 0xff216688, 0xfff6df9e, 0xff269982 };
-    enum { FLAGS = 11 };
-    nshvc_vertex cord[FLAGS*2+4], flags[FLAGS*3];
-    float base = floor_z(y), dx = (float)(end-x) / FLAGS;
-    for (int i = 0; i < FLAGS; i++) {
-        float a = (float)i / FLAGS, b = (float)(i+1) / FLAGS;
-        float z = base+54 - 44*a*(1-a), next = base+54 - 44*b*(1-b);
-        float at = x + i*dx, wind = sinf(t*2.7f + at*0.095f);
-        nshvc_vertex *v = flags + i*3;
-        cord[2*i] = project(at,y,z);
-        cord[2*i+1] = project(at+dx,y,next);
-        v[0] = project(at+1,y,z);
-        v[1] = project(at+dx-1,y,next);
-        v[2] = project(at+dx*0.5f-2+wind, y+2+1.5f*wind, (z+next)*0.5f-16);
-        v[0].colour = v[1].colour = fabric[i % COUNT(fabric)];
-        v[2].colour = fabric[i % COUNT(fabric)];
-    }
-    for (int k = 0; k < 2; k++) {
-        int post = k ? end : x;
-        cord[FLAGS*2+k*2] = project(post,y,base);
-        cord[FLAGS*2+k*2+1] = project(post,y,base+57);
-    }
-    for (unsigned i = 0; i < COUNT(cord); i++) cord[i].colour = 0xff75422a;
-    nshvc_draw_lines(stage->bands[LAYER_2],cord,COUNT(cord),NULL);
-    nshvc_draw_tris(stage->bands[LAYER_2],flags,COUNT(flags),NULL);
-}
-
 /* The window dimensions drive both the shadow projection and the
    visible shaft of light. The next slot holds the lamp's screen position. */
 static void house_lights(bool loft)
@@ -619,6 +730,31 @@ static void house_lights(bool loft)
     nshvc_vertex p = loft ? project(359, 93, 26) : project(200, 80, 36);
     int sx = (int)fmaxf(0, p.x * 4 + .5f), sy = (int)fmaxf(0, p.y * 4 + .5f);
     stage->ink[W * H + 131] = 0xff000000u | ((unsigned)sx << 12) | (unsigned)sy;
+}
+
+/* Copy from the actual four cells of each awning before replacing
+   the stall footprint. Mixed stripes and mirrored patterns stay local. */
+static int market_cloth(int x, int y, unsigned slot)
+{
+    if (slot >= W/AWNING) return -1;
+    int address = slot*AWNING;
+    u32 *palette = stage->ink+W*H;
+    for (int j = 0; j < AWNING; j++) {
+        u32 *row = palette+(1+ART_HEIGHT+j)*W+address;
+        for (int i = 0; i < AWNING; i++) {
+            u32 dot = dot_at(x+i,y+j);
+            row[i] = palette[(dot>>16)&127];
+        }
+    }
+    return address;
+}
+
+static unsigned market_tile(int x, int y)
+{
+    const ScrollLimits *r = &field_map.limits;
+    if (x < r->left || x > r->right || y < r->top || y > r->bottom ||
+        x >= MAP_SIDE || y >= MAP_SIDE) return 0;
+    return field_map.tiles[LAYER_1][y][x];
 }
 
 static void draw(void)
@@ -638,6 +774,10 @@ static void draw(void)
         eye_x += 2 * offset;
         yaw += .027f * offset;
     }
+    if (measured && !medieval) {
+        yaw = .022f;
+        eye_y -= 4;
+    }
     if (medieval) {
         yaw = place == QUEEN ? -.047f : place == KING ? .047f :
             place == CANYON ? -.033f : place == FOREST ? .036f : .012f;
@@ -653,9 +793,11 @@ static void draw(void)
     pitch = indoor ? .682f : market ? .725f : .90f;
     if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
     if (parts) pitch = .768f;
+    if (measured && !medieval) pitch = outdoors ? .81f : .765f;
     tilt = sqrtf(1 - pitch * pitch);
     zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
     if (medieval) zoom = place == CLEARING ? 1.16f : place == NAVE || place == SANCTUARY ? 1.04f : 1.095f;
+    if (measured && !medieval) zoom = 1.074f;
     if (parts) zoom = place == QUEEN ? 1.114f : 1.077f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
@@ -663,12 +805,10 @@ static void draw(void)
         .inputs = { 0, place, t, origin_x, origin_y, width, height, H } };
     if (!indoor) build_stage();
     paint(left, W-left);
-    Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z};
+    Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z, market_tile, market_cloth};
     village_place(&village);
-    if (parts) {
-        outline(left);
-        separate_parts(left,W-left);
-    }
+    if (cap_height) outline(left);
+    if (parts) separate_parts(left,W-left);
     shadows();
     if (parts) nshvc_image_write(stage->atlas,stage->pixels);
     if (indoor) house_lights(loft);
@@ -692,10 +832,8 @@ static void draw(void)
         }
         count = 0;
     }
-    if (parts) {
-        draw_parts(m);
-        walls(left);
-    }
+    if (parts) draw_parts(m);
+    if (cap_height) walls(left);
     /* The model eye matches project(), including the depth of the terrace. */
     nshvc_view camera = {
         .eye = {eye_x - side * tilt * lens, eye_y + forward * tilt * lens, floor_focus + pitch * lens},
@@ -716,19 +854,11 @@ static void draw(void)
         m.inputs[4] = w.y;
     }
     village_draw(stage->bands[LAYER_2], &camera, m);
-    if (place == SOUTH) {
-        pennants(312, 456, 680, t);
-        pennants(156, 268, 502, t);
-        pennants(548, 660, 502, t);
-    } else if (place == NORTH) {
-        pennants(144, 288, 246, t);
-        pennants(496, 624, 246, t);
-    }
 }
 
 void fair_prepare(bool allow, bool trace)
 {
-    int last = showing ? place : -1;
+    int last = showing ? field_id : -1;
     showing = false;
     const Layer *a = picture.layer, *b = a+1;
     /* The nave and the gallery draw their actors and floor on the sub
@@ -755,19 +885,28 @@ void fair_prepare(bool allow, bool trace)
             static const Cell blank[FIELD_MAP_CELLS * FIELD_WINDOW_ROWS];
             nshvc_map_write(stage->letters, 0, 0, FIELD_MAP_CELLS, FIELD_WINDOW_ROWS, blank);
         }
-        stage->sheet = nshvc_image_create(W, H+1+ART_HEIGHT, NSHVC_IMAGE_RGBA);
+        stage->sheet = nshvc_image_create(W, H+1+ART_HEIGHT+AWNING, NSHVC_IMAGE_RGBA);
         for (int i = 0; i < 2; i++) stage->bands[i] = nshvc_draw_list_create();
     }
     if (!stage->shader.id || !stage->sheet.id || !stage->bands[0].id || !stage->bands[1].id) return;
-    place = game.arrival.place;
+    field_id = game.arrival.place;
+    /* Different event scripts share the same underlying layout. Reuse
+       the established architecture without changing the loaded field. */
+    place = field_id;
+    if (present_place(field_id)) {
+        if (place_record->layout == place_records[FOREST].layout) place = FOREST;
+        if (place_record->layout == place_records[HALL].layout) place = HALL;
+    }
     centre_x = (a->scroll_x + SCREEN_WIDTH/2) & MASK;
     centre_y = (a->scroll_y + SCREEN_LINES/2 + 1) & MASK;
     /* Keep triangle edges fixed to the map while the camera scrolls. */
     origin_x = (centre_x - W/2) & ~(STEP-1);
     origin_y = (centre_y - H/2) & ~(STEP-1);
     medieval = guardia_place(place);
-    outdoors = place == CLEARING || place == FOREST || place == CANYON;
-    if (medieval) {
+    town = place_record->tile_set == 2 || place_record->tile_set == 38;
+    measured = present_place(field_id);
+    outdoors = place == CLEARING || place == FOREST || place == CANYON || place == 20 || place == 32;
+    if (medieval || measured || town) {
         /* Several floors occupy adjacent rectangles in the same tile map.
            Follow the game's changing scroll limits when the stairs turn. */
         const ScrollLimits *r = &field_map.limits;
@@ -784,10 +923,35 @@ void fair_prepare(bool allow, bool trace)
         }
     }
     parts = guardia_parts(place,&part_count);
+    if (measured || town) {
+        survey();
+        if (measured && town) {
+            room_top = (stage->room.top/2)*16;
+            room_bottom = ((stage->room.bottom+1)/2)*16;
+        }
+    }
     if (!arrange_parts()) return;
+    cap_height = parts ? WALL_CAP : 0;
+    if (measured || town) {
+        if (place == HOUSE || place == BEDROOM) {
+            if (!village_ceiling(place,stage->room.height)) return;
+        } else if (measured && !outdoors) {
+            cap_height = stage->room.height + (place == HALL ? 64 : 0);
+        }
+        if (trace && last != field_id) {
+            int cap = cap_height;
+            if (place == HOUSE || place == BEDROOM) {
+                const HouseWindow *w = house_window(place);
+                cap = (int)fmaxf(stage->room.height,w->sill+w->height);
+            }
+            fprintf(stderr, "survey: field %d layout %d span %d columns %d agreeing %d cap %d panes %d parts %u\n",
+                field_id,place_record->layout,stage->room.height,stage->room.columns,
+                stage->room.agreeing,cap,windows,part_count);
+        }
+    }
     draw();
     showing = true;
-    if (trace && last != place) fprintf(stderr, "truce: field %d\n", place);
+    if (trace && last != field_id) fprintf(stderr, "truce: field %d\n", field_id);
 }
 
 bool fair_layer(unsigned layer, nshvc_layer *to)
@@ -796,7 +960,7 @@ bool fair_layer(unsigned layer, nshvc_layer *to)
     /* Painted awning shadows and the Cathedral's shafts of light would
        move out of alignment with their projected sources. Keep only the
        reserved window rows on those maps. */
-    if (layer == LAYER_3 && (place == SOUTH || place == NORTH || place == NAVE || place == GALLERY ||
+    if (layer == LAYER_3 && ((measured && town) || place == SOUTH || place == NORTH || place == NAVE || place == GALLERY ||
                              place == PASSAGE || place == ORGAN || place == SANCTUARY) && stage->letters.id &&
         picture.layer[layer].map == field_maps + layer && picture.layer[layer].tiles == &field_over_tiles) {
         const Layer *from = picture.layer + layer;
@@ -892,6 +1056,14 @@ static void soften(nshvc_sprite *sprite, unsigned n, int y)
     sprite->palette = SPRITE_PALETTES+n;
 }
 
+static nshvc_vertex footing(int x, int y)
+{
+    int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
+    float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
+    if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
+    return project(wx, wy, z);
+}
+
 void fair_project_sprite(nshvc_sprite *s)
 {
     unsigned n = s->palette - FIELD_FIGURE_PALETTES;
@@ -899,13 +1071,75 @@ void fair_project_sprite(nshvc_sprite *s)
     const FieldObject *o = field_objects + n;
     int x = o->screen_x + field_slide_x - field_screen.shake_x;
     int y = o->screen_y + field_slide_y - field_screen.shake_y;
-    int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
-    float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
-    if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
     if (parts) soften(s,n,y);
-    nshvc_vertex p = project(wx, wy, z);
+    nshvc_vertex p = footing(x,y);
     s->x += (int)floorf(p.x) - x - view.margin;
     s->y += (int)floorf(p.y) - y - picture_rows_above();
     s->x_sub = (s16)((p.x - floorf(p.x))*256);
     s->y_sub = (s16)((p.y - floorf(p.y))*256);
+}
+
+/* Painted fields already have two background priorities and per-body-part
+   sprite priority. A built model, however, can be on either side of an
+   actor within the SAME band. Submit upright, cut-out figures to that
+   model's depth buffer. UI, effects and non-field sprites stay native. */
+unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
+{
+    enum { ACROSS = ACTOR_SHEET/16 };
+    if (!showing || medieval || !field_sprite_tiles.tiles ||
+        !(picture.main & SHOW_SPRITES) || count > ACROSS*ACROSS) return count;
+    switch (place) {
+    case HOUSE: case BEDROOM: case SOUTH: case NORTH: case TENT:
+    case WEST: case EAST: case TELEPOD: break;
+    default: return count;
+    }
+    if (!stage->actors.id)
+        stage->actors = nshvc_image_create(ACTOR_SHEET,ACTOR_SHEET,NSHVC_IMAGE_RGBA);
+    if (!stage->actors.id) return count;
+    unsigned left = 0, used = 0;
+    for (unsigned i = 0; i < count; i++) {
+        const nshvc_sprite *s = list+i;
+        unsigned n = s->palette - FIELD_FIGURE_PALETTES;
+        if (n >= FIELD_OBJECTS || field_objects[n].type > OBJECT_PERSON ||
+            s->tiles.id != field_sprite_tiles.handle.id || s->tile < FIELD_FIGURE_TILES ||
+            s->tile+17u >= field_sprite_tiles.count || s->width != 2 || s->height != 2) {
+            list[left++] = *s;
+            continue;
+        }
+        const FieldObject *o = field_objects+n;
+        nshvc_vertex foot = footing(o->screen_x+field_slide_x-field_screen.shake_x,
+                                    o->screen_y+field_slide_y-field_screen.shake_y);
+        const u16 *palette = picture.more_colours+16*n;
+        int u = (used%ACROSS)*16, v = (used/ACROSS)*16;
+        for (int j = 0; j < 16; j++) {
+            for (int k = 0; k < 16; k++) {
+                int x = s->hflip ? 15-k : k, y = s->vflip ? 15-j : j;
+                const Tile *t = field_sprite_tiles.tiles+s->tile+x/8+16*(y/8);
+                unsigned index = t->dots[y&7][x&7] & 15, c = palette[index];
+                stage->frames[(v+j)*ACTOR_SHEET+u+k] = !index ? 0 : 0xff000000u |
+                    ((c&31)*255/31 << 16) | (((c>>5)&31)*255/31 << 8) | ((c>>10)&31)*255/31;
+            }
+        }
+        /* Along a vertical at fixed ground coordinates each screen dot
+           up is pitch/(tilt*zoom) dots nearer. Use a single plane through
+           the feet for the whole pose, including jumps and tall hats. */
+        nshvc_vertex corners[4];
+        for (int j = 0; j < 4; j++) {
+            int dx = (j&1)*16, dy = (j/2)*16;
+            float y = s->y+s->y_sub/256.f+dy;
+            float depth = (foot.y-y)*pitch/(tilt*zoom);
+            corners[j] = (nshvc_vertex){.x=s->x+s->x_sub/256.f+dx, .y=y,
+                .z=foot.z-(depth+2)/900, .u=u+dx, .v=v+dy};
+        }
+        /* Earlier entries win ties in SpriteListBuild. */
+        static const int order[] = {0,1,2,2,1,3};
+        nshvc_vertex *dst = stage->faces+6*(count-1-used++);
+        for (int j = 0; j < 6; j++) dst[j] = corners[order[j]];
+    }
+    if (used) {
+        nshvc_image_write(stage->actors,stage->frames);
+        nshvc_material m = {.image=stage->actors};
+        nshvc_draw_tris(stage->bands[LAYER_2],stage->faces+6*left,6*used,&m);
+    }
+    return left;
 }

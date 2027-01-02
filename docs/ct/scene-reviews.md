@@ -89,3 +89,34 @@ The following readings use the English field data and the route above. Coordinat
 - The elevation of a solid wall top is 168 throughout these interiors, independent of the screen row. The centre staircase on map 131 rises 36 units. On map 132 the deck is at 0, and the masonry meets it at x = 88 and 168 through y = 664 before descending to -34. These are rendering choices based on the artwork. No such measurements appear in the flags.
 - [Chest tile changes](../../native/ct/src/field/map_tile_changes.c) select the cover at run time. Both purple chest profiles keep the front foot fixed. The closed lid peaks 14 units above its base and the open lid reaches 15. On map 198 the scripted left chest at (3, 9) changes from 510 to 511 between 153,930 and 169,000 with no ordinary chest entry. The right chest at (12, 9) remains 510. Map 122 also uses 510 but has different art on the two layers, so it retains a separate fitting.
 - The Linux Vulkan review redrew 79 saved updates. Map, progress and scroll matched the original and `71ba9c0` for all 79. The unaffected stair tower and four non-field frames matched the preceding build pixel for pixel. AddressSanitizer and UndefinedBehaviorSanitizer on the two changed renderer modules produced identical pictures with no reports. The fixed camera check raised 28 of 36 spike cells at 102,410 and zero at 130,880 and 132,360. A wall overlay checked the near edge, sides, shared partitions and gallery opening. This pass did not repeat the full audio route, normal save and reload, or Metal check. No whole-game sign-off is implied.
+
+## 1000 AD before the first Gate
+
+Review baseline `2747ddb`. The English new-game replays cover **30 distinct playable field IDs** plus overworld 496. The presentation-only intro and name entry stay native. The first arrival in 600 AD is outside this review. A field ID can contain multiple rooms.
+
+| Region | Fields | Controller evidence |
+| --- | --- | --- |
+| Crono’s home | 2, 1 | Wake up, cross the upstairs landing, speak to Mom and leave |
+| Truce | 15, 16, 12, 17, 13, 14, 18 | Both residences, the inn and its landing, market, both manor floors and ticket office |
+| Lucca’s house | 4, 3, 10, 9 | Workshop, hallway, both bedrooms and the rear room on field 3 |
+| Guardia | 19, 20, 21 | Walk through the forest to the east clearing or out the north exit. The guards in the castle send the party back before the other castle exits can be used. |
+| Zenan Bridge and Porre | 32, 55, 54, 53, 50, 51, 52, 56 | Both ends of the bridge, the inn, market, Snail Stop, both manor floors, residence and ticket office. The Truce ferry also reached 56. |
+| Millennial Fair | 5, 434, 439, 6, 7, 8 | Lower square, Tent of Horrors, bell, Gato, dance platform and Telepod. Revisit the lower square with Marle, then return to the exhibit. |
+
+The free-walking scan found 1,314 reachable 8-dot positions around Truce and Porre with 17 distinct destination fields. The separate pocket north of the forest had 22 positions and two destinations, the forest and castle. Several signs lead to the same field. Access comes from replaying inputs. The scan is a cross-check for overlooked routes. It cannot certify every story state, item or minigame.
+
+### Measurements to repeat
+
+| Cue | Evidence and result | Check |
+| --- | --- | --- |
+| Residential cap | Sets 2 and 38 use structural cell 737. On field 3, four half-tile columns ending at stair joints 317 and 318 over course 66 yield 56 dots. The rear room yields 72. | Updates 7,130 on the west bedroom branch and 7,500 on the rear branch. Splitting at a full row of fill keeps the second room out of the first measurement. |
+| Inn wall behind beds | At Porre inn the closed bed area extended a naive count to 112. The window apron follows the same courses, including 90 to 106, as the other residential windows. The supported distance is 56. | Update 7,300 on the Porre inn branch. Reject any measurement through the beds. |
+| House and castle | The house uses its existing meshes. The wall samples are 64 upstairs and 72 downstairs. The upstairs window and sill require at least 66. Castle layout 66 has a measured span of 104 above the existing 64-unit landing. | Compare the upstairs stair opening and kitchen sightline. Check all edges of the castle approach. The guard event limits how far this route can test. |
+| Fair stalls | The two squares contain two-column signatures. Verify the next row before replacing the painted footprint. Source cloth comes from the matching stall. At update 6,724 on the tent branch, Crono stands behind an awning. | Compare the feet and the visible head in motion. The previous renderer drew the whole figure over the fabric. The strings of flags across the entrance had no source art and were removed. |
+| Fades | On the opening walk, world control begins at 5,972 even though the world is already visible at 5,942. Control ends at 6,261 and the last visible frame is 6,276. | Inspect 5,960 and 6,266. The renderer must remain active on both. The ferry branch checks 2,095 visible world frames, including scripted travel. |
+
+### Limits of this pass
+
+The opening through update 28,200 matched story timing and stereo output in the two modes. All 22 optional branches were reached and checked for enhanced drawing on Linux. Vulkan screenshots compare the original and new renderings at the same input updates. The household, village, measurement and Guardia geometry tests also passed.
+
+The existing house, large tents, trees, fountain and bell arch retain hand-built components. The town pass lifts selected repeating fittings. Unrecognised items retain the two painted priority bands. Contact shading is approximate. This is a coverage and rendering review. Per-location scores, every NPC and minigame state, save restoration and Metal testing remain open.
