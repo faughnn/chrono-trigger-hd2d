@@ -63,12 +63,13 @@ def placements(sections, fields, block, rooms, parts):
                 if origin == 'room-plan' and (src['layout_id'], src['tileset']) != (int(row['layout']), int(row['tileset'])):
                     raise ValueError(f'Stale room survey for field {field}')
                 kind = row['candidate'].lower().replace('_', '-')
-                add(field, kind, *(int(row[k]) for k in ('x', 'y', 'width', 'height')), origin)
+                source = 'market-plan' if kind in ('market-stall', 'balloon-cart') else origin
+                add(field, kind, *(int(row[k]) for k in ('x', 'y', 'width', 'height')), source)
     for field in range(496):
         for x, y, *_ in struct.iter_unpack('<4B2H', block(sections, 'place_chests', field)):
             add(field, 'chest', x * 16, y * 16, 16, 16, 'chest-table')
     if not all(any(item['origin'] == source for group in found.values() for item in group)
-               for source in ('authored', 'room-plan')):
+               for source in ('authored', 'room-plan', 'market-plan')):
         raise ValueError('Missing fitting survey')
     return found
 

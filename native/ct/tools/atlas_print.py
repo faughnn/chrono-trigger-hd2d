@@ -11,9 +11,15 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 
-def write(folder, output):
+def write(folder, output, pre_gate=False):
     source = folder / 'media'
     frames = json.loads((source / 'phone.json').read_text(encoding='utf-8'))['frames']
+    if pre_gate:
+        from atlas_media import pre_gate_keys
+        keys = pre_gate_keys()
+        frames = [f for f in frames if f['key'] in keys]
+        if not frames:
+            raise ValueError('This atlas has no pre-Gate comparisons')
     frames.sort(key=lambda f: (f['route']=='guardia', f['route']!='opening', f['route'], f['tick']))
     book = Canvas(str(output), pagesize=(400,760), pageCompression=1)
     book.setTitle('Chrono Trigger | Atlas comparisons')
@@ -30,18 +36,25 @@ def write(folder, output):
             book.drawString(16,y,text)
 
     for i, f in enumerate(frames, 1):
+        panels = [('original', 'Original game')]
+        if f.get('mask'):
+            if f.get('previous'):
+                panels.append(('previous', 'Previous HD-2D'))
+            panels.append(('current', 'Updated HD-2D' if f.get('previous') else 'HD-2D'))
+        height = 760 + (316 if len(panels) == 3 else 0)
+        book.setPageSize((400, height))
         book.setFillColor(HexColor('#0c141c'))
-        book.rect(0,0,400,760,stroke=0,fill=1)
+        book.rect(0,0,400,height,stroke=0,fill=1)
         title = f['title']
         book.bookmarkPage(str(i))
         book.addOutlineEntry(title, str(i))
-        label('CHRONO TRIGGER   /   '+f['key'],735,gold,'Helvetica-Bold',11)
-        label(f'{i}   /   {len(frames)}',735,right=True)
-        label(title,702,'#edf4fa','Times-Roman',25)
-        for key, name, y in [('original','Original game',392),('current','HD-2D',76)]:
-            if key=='current' and not f.get('mask'):
-                label('Original only. The enhanced renderer was inactive.',340)
-                break
+        label('CHRONO TRIGGER   /   '+f['key'],height-25,gold,'Helvetica-Bold',11)
+        label(f'{i}   /   {len(frames)}',height-25,right=True)
+        label(title,height-58,'#edf4fa','Times-Roman',25)
+        if len(panels) == 1:
+            label('Original only. The enhanced renderer was inactive.',340)
+        for j, (key, name) in enumerate(panels):
+            y = height - 368 - 316*j
             label(name,y+284,mint if key=='current' else pale,'Helvetica-Bold',14)
             jpeg = subprocess.check_output(['magick',source/f[key],'-quality','85','jpeg:-'])
             book.drawImage(ImageReader(BytesIO(jpeg)),16,y,width=368,height=276)
@@ -55,5 +68,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path, help='atlas_build.py output directory')
     parser.add_argument('pdf', type=Path)
+    parser.add_argument('--pre-gate', action='store_true', help='include only the active 1000 AD review')
     args = parser.parse_args()
-    write(args.folder, args.pdf)
+    write(args.folder, args.pdf, args.pre_gate)

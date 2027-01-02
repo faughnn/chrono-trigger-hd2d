@@ -9,9 +9,11 @@ RULES = {
     'compatibility': ('Check native framing, transparency, text, controls and skip or return behaviour.',
         'menu movie overlay'),
     'depth-order': ('Keep each actor’s identity and piece priority. Compare opaque pixels and transparent gaps on both sides of the object.',
-        'arch bed bell bench bridge canopy chair column counter counter-return curtain fence furniture machinery organ pennant pew post priority-cells railing right-chair shop-counter side-chair split-priority stool table tent tree'),
+        'arch balloon-cart bed bell bench bridge canopy chair column counter counter-return curtain fence furniture machinery organ pennant pew post priority-cells railing right-chair shop-counter side-chair split-priority stool table tent tree'),
+    'live-print': ('Compare each display with its own artwork on both layers. Reject a missing counter rail or cart backing.',
+        'market-stall balloon-cart'),
     'roof-support': ('Require a complete roof pattern, lining and supported opaque columns. Reject partial seams and keep Telepods visible.',
-        'tent awning telepod'),
+        'tent awning market-stall telepod'),
     'scroll-height': ('Compare support at the same map points as the camera moves. Test the upper and lower paths separately.',
         'two-storeys gallery-stairs short-landing bridge'),
     'visible-layers': ('Check both directions at every visible fade level, including updates without control. Flag an original-view flash by update.',
@@ -48,7 +50,8 @@ FAMILIES = {
     'chair': 'side-chair right-chair', 'bed': 'quilted-bed', 'stairs': 'stairs-up stairs-down gallery-stairs',
     'table': 'dining-table', 'window': 'window-pane stained-glass', 'counter': 'shop-counter counter-return',
     'chest': 'chest-scripted', 'doorway': 'arch-door door', 'bookcase': 'low-shelf shelf',
-    'railing': 'short-landing gallery-stairs', 'canopy': 'tent awning',
+    'railing': 'short-landing gallery-stairs', 'canopy': 'tent awning market-stall',
+    'awning': 'market-stall', 'stock': 'market-stall balloon-cart', 'wheel': 'balloon-cart',
 }
 
 

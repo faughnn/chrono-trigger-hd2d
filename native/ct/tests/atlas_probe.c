@@ -1,6 +1,15 @@
 /* Only linked by tools/atlas_capture.py. Read the actual surface and live
    layers after draw, before another input changes the state. */
 #include "video/fair.c"
+#include "system/quick_save.h"
+
+/* This executable runs only in the capture harness's private save
+   directory. The regular game never links this hook. */
+void atlas_restore(void)
+{
+    if (!quick_save_make() || !quick_save_can_load() || !quick_save_load()) exit(74);
+    fprintf(stderr,"atlas restored\n");
+}
 
 extern bool atlas_world(int x, int y, float *height);
 

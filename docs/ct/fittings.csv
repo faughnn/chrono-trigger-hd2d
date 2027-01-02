@@ -8,6 +8,9 @@ arch-door,ct-fit-arch-door,aa287e758033,M003 M017 M338,7dbfc9b69e1f,L60-416-560-
 arch-door,ct-fit-arch-door,aa287e758033,M003 M017 M338,7dbfc9b69e1f,L23-32-32-32x48,M338,"Present Age Home Room (ending, The Dream Project)",ct-map338,23,2,2,32,32,32,48,room-plan,2,M017 M338
 arch-door,ct-fit-arch-door,aa287e758033,M003 M017 M338,fa23d00de2b1,L83-112-96-32x48,M003,Lab hall and rear room,ct-lab.3,83,2,2,112,96,32,48,room-plan,1,M003
 arch-door,ct-fit-arch-door,b5432ac5bd39,M012,582238b4defc,L60-928-160-32x48,M012,Truce Inn,ct-truce.12,60,2,2,928,160,32,48,room-plan,1,M012
+balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M005,Fair entrance and fountain,ct-fair.5,77,0,0,656,480,48,96,market-plan,1,M005 M080 M252
+balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,656,480,48,96,market-plan,1,M005 M080 M252
+balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,656,480,48,96,market-plan,1,M005 M080 M252
 bed,ct-fit-bed,cc4225b27b74,M122,75ab1bc6ad54,L67-664-656-32x64,M122,"Queen’s chamber, Marle’s room",ct-map122,67,4,5,664,656,32,64,authored,1,M122
 bowl,ct-fit-bowl,e4628adfec15,M001 M012 M015 M016 M024 M035 M036 M039 M050 M052 M053 M054 M058 M062 M399,088c97261d47,L60-512-384-16x16,M015,Truce east home,ct-home.15,60,2,2,512,384,16,16,room-plan,1,M015 M052
 bowl,ct-fit-bowl,e4628adfec15,M001 M012 M015 M016 M024 M035 M036 M039 M050 M052 M053 M054 M058 M062 M399,088c97261d47,L60-512-384-16x16,M052,Porre residence,ct-home.52,60,2,2,512,384,16,16,room-plan,1,M015 M052
@@ -472,6 +475,77 @@ lantern-wall,ct-fit-lantern-wall,190bc43417fb,M035,f3239e125306,L61-960-48-16x48
 low-shelf,ct-fit-low-shelf,,,53c03d5d35c2,L84-320-64-32x48,M010,Lab west bedroom,ct-lab.10,84,38,51,320,64,32,48,room-plan,1,M010
 low-shelf,ct-fit-low-shelf,d5dbff0947df,M004 M345,610e5059aa56,L84-64-144-32x48,M004,Lucca’s workshop,ct-lab.4,84,38,51,64,144,32,48,room-plan,1,M004 M345
 low-shelf,ct-fit-low-shelf,d5dbff0947df,M004 M345,610e5059aa56,L84-64-144-32x48,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,64,144,32,48,room-plan,1,M004 M345
+market-stall,ct-fit-market-stall,07158d15eb92,M081 M270 M398 M439,dcfe6bb24989,L78-576-224-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,576,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,07158d15eb92,M081 M270 M398 M439,dcfe6bb24989,L78-576-224-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,576,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,07158d15eb92,M081 M270 M398 M439,dcfe6bb24989,L78-576-224-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,576,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,07158d15eb92,M081 M270 M398 M439,dcfe6bb24989,L78-576-224-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,576,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,0c13e90323f7,M081 M270 M398 M439,584372e1727e,L78-160-112-32x64,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,160,112,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,0c13e90323f7,M081 M270 M398 M439,584372e1727e,L78-160-112-32x64,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,160,112,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,0c13e90323f7,M081 M270 M398 M439,584372e1727e,L78-160-112-32x64,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,160,112,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,0c13e90323f7,M081 M270 M398 M439,584372e1727e,L78-160-112-32x64,M439,Leene Square and bell,ct-fair.439,78,0,0,160,112,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,14b9c610726c,M005 M080 M252,57153d8d0666,L77-320-560-32x80,M005,Fair entrance and fountain,ct-fair.5,77,0,0,320,560,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,14b9c610726c,M005 M080 M252,57153d8d0666,L77-320-560-32x80,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,320,560,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,14b9c610726c,M005 M080 M252,57153d8d0666,L77-320-560-32x80,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,320,560,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,1dc7dc95908e,M005 M080 M252,fcf7f96eafcd,L77-480-544-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,480,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,1dc7dc95908e,M005 M080 M252,fcf7f96eafcd,L77-480-544-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,480,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,1dc7dc95908e,M005 M080 M252,fcf7f96eafcd,L77-480-544-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,480,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,269fac47fb07,M081 M270 M398 M439,502bf679de7c,L78-432-32-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,432,32,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,269fac47fb07,M081 M270 M398 M439,502bf679de7c,L78-432-32-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,432,32,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,269fac47fb07,M081 M270 M398 M439,502bf679de7c,L78-432-32-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,432,32,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,269fac47fb07,M081 M270 M398 M439,502bf679de7c,L78-432-32-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,432,32,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,2f900ad560ed,M081 M270 M398 M439,65de9ea7c83d,L78-512-64-32x64,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,512,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,2f900ad560ed,M081 M270 M398 M439,65de9ea7c83d,L78-512-64-32x64,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,512,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,2f900ad560ed,M081 M270 M398 M439,65de9ea7c83d,L78-512-64-32x64,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,512,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,2f900ad560ed,M081 M270 M398 M439,65de9ea7c83d,L78-512-64-32x64,M439,Leene Square and bell,ct-fair.439,78,0,0,512,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,397e0032f8c1,M081 M270 M398 M439,3866cbfe68b1,L78-240-96-32x64,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,240,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,397e0032f8c1,M081 M270 M398 M439,3866cbfe68b1,L78-240-96-32x64,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,240,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,397e0032f8c1,M081 M270 M398 M439,3866cbfe68b1,L78-240-96-32x64,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,240,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,397e0032f8c1,M081 M270 M398 M439,3866cbfe68b1,L78-240-96-32x64,M439,Leene Square and bell,ct-fair.439,78,0,0,240,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5285144e32ce,M081 M270 M398 M439,459c707e5c5d,L78-112-208-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,112,208,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5285144e32ce,M081 M270 M398 M439,459c707e5c5d,L78-112-208-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,112,208,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5285144e32ce,M081 M270 M398 M439,459c707e5c5d,L78-112-208-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,112,208,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5285144e32ce,M081 M270 M398 M439,459c707e5c5d,L78-112-208-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,112,208,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5a85892390d8,M081 M270 M398 M439,67f62f4cebc2,L78-464-64-32x64,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,464,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5a85892390d8,M081 M270 M398 M439,67f62f4cebc2,L78-464-64-32x64,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,464,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5a85892390d8,M081 M270 M398 M439,67f62f4cebc2,L78-464-64-32x64,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,464,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5a85892390d8,M081 M270 M398 M439,67f62f4cebc2,L78-464-64-32x64,M439,Leene Square and bell,ct-fair.439,78,0,0,464,64,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,5dd6408bf1a7,M005 M080 M252,28d577c71169,L77-64-400-32x80,M005,Fair entrance and fountain,ct-fair.5,77,0,0,64,400,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,5dd6408bf1a7,M005 M080 M252,28d577c71169,L77-64-400-32x80,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,64,400,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,5dd6408bf1a7,M005 M080 M252,28d577c71169,L77-64-400-32x80,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,64,400,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,6bc7df14e62d,M005 M080 M252,84ae3d5f2d0f,L77-96-384-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,96,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,6bc7df14e62d,M005 M080 M252,84ae3d5f2d0f,L77-96-384-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,96,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,6bc7df14e62d,M005 M080 M252,84ae3d5f2d0f,L77-96-384-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,96,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,6c6b5dd7d422,M081 M270 M398 M439,b2153dd1181b,L78-176-224-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,176,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,6c6b5dd7d422,M081 M270 M398 M439,b2153dd1181b,L78-176-224-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,176,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,6c6b5dd7d422,M081 M270 M398 M439,b2153dd1181b,L78-176-224-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,176,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,6c6b5dd7d422,M081 M270 M398 M439,b2153dd1181b,L78-176-224-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,176,224,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,87c4ad2a4587,M081 M270 M398 M439,1f7e2bd525d2,L78-128-96-32x64,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,128,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,87c4ad2a4587,M081 M270 M398 M439,1f7e2bd525d2,L78-128-96-32x64,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,128,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,87c4ad2a4587,M081 M270 M398 M439,1f7e2bd525d2,L78-128-96-32x64,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,128,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,87c4ad2a4587,M081 M270 M398 M439,1f7e2bd525d2,L78-128-96-32x64,M439,Leene Square and bell,ct-fair.439,78,0,0,128,96,32,64,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,88f3ee8a5d01,M081 M270 M398 M439,2828f67c63f3,L78-624-96-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,624,96,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,88f3ee8a5d01,M081 M270 M398 M439,2828f67c63f3,L78-624-96-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,624,96,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,88f3ee8a5d01,M081 M270 M398 M439,2828f67c63f3,L78-624-96-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,624,96,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,88f3ee8a5d01,M081 M270 M398 M439,2828f67c63f3,L78-624-96-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,624,96,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,8fa78fa0c096,M005 M080 M252,de9000268860,L77-448-544-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,448,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,8fa78fa0c096,M005 M080 M252,de9000268860,L77-448-544-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,448,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,8fa78fa0c096,M005 M080 M252,de9000268860,L77-448-544-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,448,544,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a4bca81e0036,M005 M080 M252,97bb45d32d45,L77-336-416-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,336,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a4bca81e0036,M005 M080 M252,97bb45d32d45,L77-336-416-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,336,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a4bca81e0036,M005 M080 M252,97bb45d32d45,L77-336-416-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,336,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a545d7031b54,M005 M080 M252,aa7990a180d5,L77-128-384-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,128,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a545d7031b54,M005 M080 M252,aa7990a180d5,L77-128-384-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,128,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,a545d7031b54,M005 M080 M252,aa7990a180d5,L77-128-384-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,128,384,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,ab16cb961622,M005 M080 M252,c7ce0a9aeb37,L77-400-416-32x64,M005,Fair entrance and fountain,ct-fair.5,77,0,0,400,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,ab16cb961622,M005 M080 M252,c7ce0a9aeb37,L77-400-416-32x64,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,400,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,ab16cb961622,M005 M080 M252,c7ce0a9aeb37,L77-400-416-32x64,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,400,416,32,64,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,c226f5903e50,M081 M270 M398 M439,24f730586a5b,L78-656-112-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,656,112,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,c226f5903e50,M081 M270 M398 M439,24f730586a5b,L78-656-112-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,656,112,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,c226f5903e50,M081 M270 M398 M439,24f730586a5b,L78-656-112-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,656,112,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,c226f5903e50,M081 M270 M398 M439,24f730586a5b,L78-656-112-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,656,112,32,80,market-plan,1,M081 M270 M398 M439
+market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M005,Fair entrance and fountain,ct-fair.5,77,0,0,416,560,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,416,560,32,80,market-plan,1,M005 M080 M252
+market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,416,560,32,80,market-plan,1,M005 M080 M252
 open-basket,ct-fit-open-basket,9a214e4d8ec8,M002 M003 M013 M024 M033 M035 M036 M039 M040 M050 M051 M054 M056 M058 M062,207008202942,L60-160-368-16x16,M013,"Truce manor, lower",ct-truce.13,60,2,2,160,368,16,16,room-plan,1,M013
 open-basket,ct-fit-open-basket,9a214e4d8ec8,M002 M003 M013 M024 M033 M035 M036 M039 M040 M050 M051 M054 M056 M058 M062,3ce8ce55ff5e,L61-848-96-16x16,M035,Medina Inn,ct-map035,61,2,2,848,96,16,16,room-plan,1,M035
 open-basket,ct-fit-open-basket,9a214e4d8ec8,M002 M003 M013 M024 M033 M035 M036 M039 M040 M050 M051 M054 M056 M058 M062,3fdeb6c6deda,L60-592-608-16x16,M039,Medina Market,ct-map039,60,2,2,592,608,16,16,room-plan,1,M039 M054

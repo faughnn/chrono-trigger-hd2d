@@ -20,10 +20,10 @@ def rebuild(args):
     game = build / 'game.dat'
     catalog = [sys.executable, Path(__file__).with_name('scene_catalog.py'), '--check']
     subprocess.run(catalog + ['--game', game], check=True)
-    plan = json.loads(args.plan.read_text())
-    frames = atlas_capture.capture(build, replay, plan, args.jobs, args.previous)
+    plan = atlas_media.capture_plan(args.plan, args.pre_gate)
+    frames = atlas_capture.capture(build, replay, plan, args.jobs, args.previous, args.restore)
     (replay / 'frames.json').write_text(json.dumps(frames, indent=1) + '\n')
-    atlas_media.library(images, game, replay, args.plan)
+    atlas_media.library(images, game, replay, plan)
     for name, options in [('index.html', ['--external']), ('offline.html', []), ('phone.html', ['--phone'])]:
         tmp = out / (name + '.partial')
         subprocess.run(catalog + ['--html', tmp, '--media', images] + options, check=True)
@@ -47,6 +47,8 @@ if __name__ == '__main__':
     parser.add_argument('--previous', type=Path, help='compatible baseline build for three-way review')
     parser.add_argument('--plan', type=Path, default=atlas_media.PLAN)
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--pre-gate', action='store_true', help='capture only the active 1000 AD review')
+    parser.add_argument('--restore', action='store_true', help='check a quick save and load before each shot')
     parser.add_argument('--watch', action='store_true', help='rebuild after local edits')
     opts = parser.parse_args()
     while True:

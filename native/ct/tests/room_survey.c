@@ -4,6 +4,7 @@
 #include "data/own_files.h"
 #include "field/field_map.h"
 #include "video/interior.h"
+#include "video/market.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -46,6 +47,26 @@ static unsigned levels(int x,int y)
     return mask;
 }
 
+static unsigned front(int i,int j) { return field_map.tiles[0][j][i]; }
+static unsigned back(int i,int j) { return field_map.tiles[1][j][i]; }
+
+static void market(int id,const PlaceRecord *r,const PlaceLayout *layout,ScrollLimits limits)
+{
+    memset(field_map.tiles,0,sizeof field_map.tiles);
+    for (int j=limits.top;j<=limits.bottom;j++) for (int i=limits.left;i<=limits.right;i++)
+        for (int l=0;l<2;l++) field_map.tiles[l][j][i]=
+            layout_tiles[layout->tiles[l]+j*layout->sizes[l].columns+i];
+    for (int j=limits.top;j<=limits.bottom;j++) for (int i=limits.left;i<=limits.right;i++) {
+        StallPrint print;
+        if (balloon_cart(front,back,i,j))
+            printf("%d,%d,0,balloon-cart,%d,%d,48,96\n",id,r->layout,i*16,j*16);
+        if (stall_print(front,i,j,&print)) {
+            printf("%d,%d,0,market-stall,%d,%d,32,%d\n",id,r->layout,i*16,j*16,print.height);
+            i++;
+        }
+    }
+}
+
 static bool scan(int id)
 {
     const PlaceRecord *r=place_records+id;
@@ -54,9 +75,15 @@ static bool scan(int id)
     int width=layout->sizes[0].columns,height=layout->sizes[0].rows;
     ScrollLimits limits=r->no_limits ? (ScrollLimits){0,width-1,0,height-1} : r->limits;
     int columns=limits.right-limits.left+1;
-    if (columns<1 || columns>BAYS || limits.top>limits.bottom || width>MAP_SIDE || height>MAP_SIDE ||
+    if (columns<1 || limits.top>limits.bottom || width>MAP_SIDE || height>MAP_SIDE ||
         limits.right>=width || limits.bottom>=height || width!=layout->sizes[1].columns ||
         height!=layout->sizes[1].rows || layout->own_2 || layout->half_speed_2) return false;
+
+    if (r->tile_set==0) {
+        market(id,r,layout,limits);
+        return true;
+    }
+    if (columns>BAYS) return false;
 
     /* Some scripts select several different rooms from one tall map.
        Overlap by half a window. Only emit starts in the owned rows. */
@@ -101,14 +128,14 @@ int main(int argc,char **argv)
     puts("field,layout,tileset,candidate,x,y,width,height");
     for (int id=0;id<PLACES;id++) {
         unsigned set=place_records[id].tile_set;
-        if (set!=2 && set!=38) continue;
+        if (set!=0 && set!=2 && set!=38) continue;
         eligible++;
         if (!scan(id)) {
             fprintf(stderr,"Check field %d manually. Unsupported bounds, scrolling or plan.\n",id);
             skipped++;
         }
     }
-    fprintf(stderr,"%d of %d places use residential sets, %d skipped. Static candidates only.\n",
+    fprintf(stderr,"%d of %d places use residential or fair sets, %d skipped. Static candidates only.\n",
             eligible,PLACES,skipped);
     return skipped!=0;
 }

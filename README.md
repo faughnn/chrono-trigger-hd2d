@@ -61,6 +61,8 @@ After the Linux setup, install NumPy and ImageMagick 7 with WebP support. Genera
 python3 native/ct/tools/atlas_build.py build/linux build/atlas
 ```
 
+For a focused review, add `--pre-gate` to capture the opening and all 23 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [review notes](docs/ct/scene-reviews.md#before-the-first-gate) cover the blanket, balloon cart and individual stall displays.
+
 Transfer `build/atlas/phone.html` to your phone and open it offline. Add `--watch` to the build command to refresh comparisons after renderer changes. You can also browse the [feature index](docs/ct/feature-index.csv) and [furniture catalogue](docs/ct/fittings.csv) directly on GitHub.
 
 ## Credits and ownership

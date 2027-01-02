@@ -14,9 +14,29 @@ import struct
 import subprocess
 
 import numpy as np
-from scene_catalog import tables, block, FITTINGS, ROOT
+from scene_catalog import tables, block, FITTINGS, ROOT, TABLE
 
 PLAN = ROOT / 'native/ct/tests/atlas_views.json'
+
+
+def pre_gate_keys():
+    with TABLE.open(encoding='utf-8', newline='') as stream:
+        return {row['scene'] for row in csv.DictReader(stream) if row['scope'] == 'Pre-Gate'}
+
+
+def capture_plan(path=PLAN, pre_gate=False):
+    plan = json.loads(path.read_text(encoding='utf-8'))
+    if not pre_gate:
+        return plan
+    keys = pre_gate_keys()
+    active = {}
+    for route, shots in plan.items():
+        subset = {t: shot for t, shot in shots.items() if shot['scene'] in keys}
+        if subset:
+            active[route] = subset
+    if not active:
+        raise ValueError('This plan has no pre-Gate comparisons')
+    return active
 
 
 def colour_table(data):
@@ -170,7 +190,7 @@ class Media:
         frame = f"{raw['index']:06}.ppm"
         arrays = {}
         for mode in ('original','current','previous'):
-            if mode == 'previous' and (not raw['previous'] or phone):
+            if mode == 'previous' and not raw['previous']:
                 continue
             pixels = (self.source / raw['route'] / mode / frame).read_bytes()
             if not pixels.startswith(b'P6\n800 600\n255\n') or len(pixels) != 1440015:
@@ -204,7 +224,7 @@ class Media:
 def library(directory, game, replay, plan=PLAN):
     media = Media(directory)
     content = media.maps(game)
-    shots = json.loads(plan.read_text())
+    shots = plan if isinstance(plan, dict) else capture_plan(plan)
     content['frames'] = media.captured(replay, shots)
     phone = dict(content, frames=media.captured(replay, shots, phone=True))
     (directory/'phone.json').write_text(json.dumps(phone, ensure_ascii=False), encoding='utf-8')

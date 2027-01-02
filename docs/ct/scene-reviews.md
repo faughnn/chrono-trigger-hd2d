@@ -331,3 +331,37 @@ The [visual atlas commands](scene-catalog.md#reproducing-comparisons) reproduce 
 ### Fair roof automation after `2bbcf01`
 
 The [renderer experiments](renderer-experiments.md) supersede the earlier manual tent placement note. The seven tent origins now come from the live map layers and support columns. The grove positions remain authored. The 54 matched frames held their previous appearance, including the unresolved cart overlap on M005. The geometry tests include displaced tents, a missing support, missing lining and clipped ends.
+
+## Before the first Gate
+
+Compared the English original, `7db76c4` and `a671d4f` at 52 matched updates across all 31 known pre-Gate locations. The opening and 23 detours include the castle refusal, both ends of Zenan Bridge, the ferry, Porre on foot and the Fair side events. The [capture plan](../../native/ct/tests/atlas_views.json) records each route and update. Five additions cover Crono getting up, three views of the balloon cart and the walk to the Porre ticket office. Later eras are outside this review.
+
+### What changed
+
+- **Blanket and actors.** For an eligible projected actor, test the earlier sprite pieces at the original pixel before testing background priority. An earlier opaque piece can hide a later piece even when the background covers that first piece. Reversing the projection preserves flipped art and holes. The independent count on M002 found 272 of 402 opaque dots hidden at updates 3,570 and 4,270, then 198 at 4,400, 55 at 4,430 and zero at 4,440. The last two were additional probes. The renderer uses no time or character test. Missing art, invalid sizes and disjoint pieces contribute no mask.
+- **Beds.** Keep the edging of the source quilt separate from the linen on complete three-by-four beds and three-by-three beds clipped by a divider. Check M002, M009, M010, M012, M014, M015, M016, M051, M052 and M055. A static match in a shared layout does not establish a visible bed in every window.
+- **Fair displays.** In tileset 0, match the two awning columns and the paired rail three or four rows down. Read the one or two merchandise rows between them from each display. Exclude the extra fold of fabric. Layout 77 has nine displays on M005 and layout 78 has eleven on M439. Missing rails and broken pairs retain their source painting.
+- **Balloon cart.** Require the balloon, pots, axle, wheels and backing boards across both layers. Split the silhouette into separate planes and keep holes transparent. Loose pots or a missing wheel or board fail the test. On M005 compare the approach on `tent` at 6,990, the retreat on `cart` at 7,030 and the foreground crossing at 7,230. The pots now cover Crono behind the cart and the wheels stay behind him in front. Perspective still shifts the projected edges slightly.
+
+The static survey checked 45 records with tilesets 0, 2 and 38. Reused Fair layouts added 71 stall references and three cart references to the inventory. M080, M252, M081, M270 and M398 are static matches only. Count each physical display once within a layout.
+
+### Verification and remaining work
+
+Use the [Linux setup](../../TRUCE.md) and a compatible build of `7db76c4` in `build/baseline`. The focused command below reproduces the separate capture and quick reload passes with the same plan.
+
+```sh
+ninja -C build/linux ct
+ninja -C build/null ct
+PORT_RESDIR="$PWD/build/null" python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+PORT_RESDIR="$PWD/build/null" python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 3
+python3 native/ct/tools/atlas_build.py build/linux build/atlas --pre-gate --previous build/baseline --restore
+python3 native/ct/tests/atlas_test.py
+python3 native/ct/tests/scene_catalog_test.py
+python3 native/ct/tests/atlas_browser.py build/atlas/phone.html
+```
+
+All 23 branches passed. The opening kept identical timing and stereo mixes through 28,200 updates with view switching. Linux Vulkan rendered 27 generated room frames, 22 other field frames and three world frames without fallback. Route traces, actors, footprints and diagnostic planes matched the prior build. Of 52 full 800 by 600 images, 22 were identical, six differed by just 1 to 89 pixels and 24 showed substantial changes across 12 fields. The small differences are excluded from the improvement count. Reviewed the three-way comparisons at phone size and inspected affected details at capture resolution.
+
+All 52 quick reloads matched uninterrupted play in the recorded state, geometry, image and inspection planes. The harness reloads immediately before each chosen update. Leave the broader 83-frame transition suite, paired checks past the next crossing and manual menu returns open under `ct-checks.2`.
+
+The 31 location scores remain provisional. Nineteen have 90 and twelve have 92.5. The 23 named views carry separate evidence. Check the extra gallery visible at Truce Inn, the upper wall at M004, painted fence ends and additional vendor approaches in motion before sign-off. The browser checks covered widths of 360, 390 and 1024 CSS pixels.

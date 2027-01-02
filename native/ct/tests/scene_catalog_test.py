@@ -79,6 +79,13 @@ class ReviewTests(unittest.TestCase):
         for item in items:
             self.assertEqual(by_scene[item['scene']]['bead'], item['bead'])
             self.assertIn(item['feature'], by_scene[item['scene']]['features'].split())
+        carts = [r for r in items if r['feature'] == 'balloon-cart']
+        self.assertEqual({r['scene'] for r in carts}, {'M005', 'M080', 'M252'})
+        self.assertEqual(len({r['site'] for r in carts}), 1)
+        for key, count in [('M005', 9), ('M439', 11)]:
+            locations = [r for r in items if r['scene'] == key and r['feature'] == 'market-stall']
+            self.assertEqual(len(locations), count)
+            self.assertTrue({'live-print', 'depth-order', 'roof-support'} <= set(by_scene[key]['techniques'].split()))
         for key in ('M001', 'M399', 'M003'):
             self.assertIn('chair', by_scene[key]['features'].split())
         chairs = [r for r in items if r['feature'] == 'chair' and r['scene'] == 'M001']

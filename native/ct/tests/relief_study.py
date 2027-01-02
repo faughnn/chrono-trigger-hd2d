@@ -16,11 +16,12 @@ import atlas_capture as atlas
 
 # Extend the existing pre-Gate plan with passes around both sides of the
 # fountain, crowds near the bell, the mask tent entrance and the Telepod.
-MARKET = ('opening', 'tent', 'gato', 'dance')
+MARKET = ('opening', 'tent', 'cart', 'gato', 'dance')
 EXTRA = {
-    'opening': [4800,5855,5900,6480,6575,6630,6700,6770,6800,6860,7220,7400,7600,8200,8410,9200,
+    'opening': [4430,4440,4800,5855,5900,6480,6575,6630,6700,6770,6800,6860,7220,7400,7600,8200,8410,9200,
                 9550,10200,11700,11800,11955,12600,12960,14400,14490,16700,18200,19830,21800,26000],
-    'tent': [6660,6750,6840,6910,6950,6990]
+    'tent': [6660,6750,6840,6910,6950,6980,7002],
+    'cart': [7010,7050,7180,7210,7250]
 }
 # The seven previous model origins serve only as regression expectations.
 SITES = {
@@ -108,6 +109,19 @@ def proximity(sprites):
     return groups
 
 
+def earlier_masks(sprites):
+    """Count the source pixels hidden by an earlier low-priority piece per figure."""
+    covered = set()
+    hidden = Counter()
+    for owner, _, _, priority, x, y in sprites:
+        dots = set(zip(x, y))
+        if priority < 2:
+            covered.update(dots)
+        elif overlap := dots & covered:
+            hidden[owner] += len(overlap)
+    return hidden
+
+
 def measurements(cells, sprites, origin, scroll):
     rank = cells['pixels']
     high = rank.max(axis=(2,3)) >= 3
@@ -125,6 +139,8 @@ def measurements(cells, sprites, origin, scroll):
     runs = np.logical_and.reduce([supported[i:len(high)-4+i] for i in range(5)])
     ends = runs[:-1] & ~high[5:]
     counts = Counter(tested=0, opaque=0, cell=0, walk=0, north=0, pair_ends=int((ends[:,1:] & ends[:,:-1]).sum()))
+    masks = earlier_masks(sprites)
+    counts.update(masked_figures=len(masks), masked_dots=sum(masks.values()))
     groups = proximity(sprites)
     counts.update(pieces=len(sprites), groups=len(groups), owners=len({s[0] for s in sprites}))
     counts['merged'] = sum(len({sprites[i][0] for i in group})>1 for group in groups)
@@ -193,6 +209,12 @@ def summarize(output, previous, detector):
                 span = frame['span']
                 walls[field] = dict(layout=layout,span=span,cap=frame['cap'],capped=min(span,48),
                                     lip=min((span+15)//16,3)*16-6)
+    # Check the ordered source overlap independently of the final image.
+    # Any change warrants a new visual inspection of the wake sequence.
+    for tick, expected in [(3570,272),(4270,272),(4400,198),(4430,55),(4440,0)]:
+        row = next(r for r in rows if r['route']=='opening' and r['tick']==tick)
+        if row['masked_dots'] != expected:
+            raise ValueError(f'Check the blanket mask at {tick}')
     for route,ticks in WINDOWS.items():
         folder = output/'world'/route/'current'
         frames,_ = trace(folder,ticks)

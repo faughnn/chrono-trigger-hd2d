@@ -107,6 +107,8 @@ build/check-view
 
 The game reads the active map from your local conversion. Each frame, [village_art.c](native/ct/src/video/village_art.c) samples the two field layers before the renderer covers any painted objects. It uses the current palette, tile flips and animation. The source tree stores only the sampling coordinates and mesh definitions. You can use an existing conversion without running the converter again.
 
+[The market recognizer](native/ct/src/video/market.h) checks both awning columns and the paired counter rail. Each stall gets the goods printed between those edges. The cart uses the wheel row and boards beneath both pots to distinguish it from loose stock. The same rules populate the [fitting inventory](docs/ct/fittings.csv).
+
 The signs and shop displays fit complete faces. The quilt curves around the mattress, and the open book spans two sloping pages. Tent panels share coordinates across their seams, so a star can span several triangles. Where the flat painting has no side or back, the model reuses a nearby section of the same material. The dining table keeps the painted dish. Boards continue under the raised plant, and the rug's weave continues under the table.
 
 The lighting adds warm highlights, cool shadows and soft focus near the edges. **H** switches to the original flat game view. For comparison, revision `f2a2747` used the same field artwork on the earlier house models.
@@ -121,11 +123,11 @@ The cache key includes the tileset, both tile grids, rectangle dimensions, measu
 
 Set `CT_TRUCE_TRACE=1` to see the `fixture` records in room-local dots and the `interior` summary on entry. The kind number is the index in [RoomKind](native/ct/src/video/interior.h). `survey` gives the supported span and the final cap. A field with only a survey can be on the previous renderer. For a connected staircase, `gallery` gives the joint, edge of the landing, measured rise and horizontal run. The Truce Inn recording checks that the same stair survives the door change. Unresolved multi-storey halls keep the measured renderer. See [the benchmark checks](FIDELITY.md#residential-benchmark) and [the review](docs/ct/scene-reviews.md#connected-floors-and-window-clearance).
 
-The current [room and fair review](docs/ct/scene-reviews.md#connected-furniture-and-fair-scenery) lists the evidence for each new rule. Watch for both counter ends, a shelf with a missing base row and a wall crossing a stair opening. Run the synthetic tests first, then replay all 22 branches with the English data. A field's fixture count is a regression check. Use matched frames to judge its placement and its lighting.
+The current [room and fair review](docs/ct/scene-reviews.md#connected-furniture-and-fair-scenery) lists the evidence for each new rule. Watch for both counter ends, a shelf with a missing base row and a wall crossing a stair opening. Run the synthetic tests first, then replay all 23 branches with the English data. A field's fixture count is a regression check. Use matched frames to judge its placement and its lighting.
 
 ### Find other uses of the same pattern
 
-On Linux with the converted file, run the static survey after changing the room rules. It calls the same recognizer and ground sampler as the renderer. Compare the candidate lists from both revisions, group by layout and position to see repeated uses, then verify the affected fields in play. The survey emits no graphics. It cannot verify current scroll limits or script changes.
+On Linux with the converted file, run the static survey after changing the room or market rules. It calls the same recognizer and ground sampler as the renderer. Compare the candidate lists from both revisions, group by layout and position to see repeated uses, then verify the affected fields in play. The survey emits no graphics. It cannot verify current scroll limits or script changes.
 
 ```bash
 cc -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \

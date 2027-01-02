@@ -21,6 +21,7 @@ import truce
 # dependency checkout, installed executable, shaders and normal loop intact.
 HOOK = """
 extern void atlas_log(int tick, const char *path);
+extern void atlas_restore(void);
 static int atlas_selected(uint64_t tick) {
     static const char *next;
     static uint64_t target;
@@ -68,7 +69,9 @@ def build(directory, probe=TESTS / "atlas_probe.c"):
         if name == 'loop':
             code = hook(source.read_text(), 'static void run_headless(void)', HOOK + 'static void run_headless(void)')
             code = hook(code, 'while (!ended() && wait_for_render()) {',
-                        'while (!ended()) {\n        if (atlas_selected(updates+1) && !wait_for_render()) break;')
+                        'while (!ended()) {\n        if (atlas_selected(updates+1)) {\n'
+                        '            if (!wait_for_render()) break;\n'
+                        '            if (getenv("ATLAS_RESTORE")) atlas_restore();\n        }')
             code = hook(code, '        one_draw(0);\n    }',
                         '        if (atlas_selected(updates)) { one_draw(0); atlas_log(updates,shots_dir); }\n    }')
             code = hook(code, '    return d;\n}', '    d.width=800; d.height=600; return d;\n}')
@@ -99,8 +102,10 @@ def replay(binary, destination, route, ticks, mode):
     with tempfile.TemporaryDirectory() as saves:
         env = dict(os.environ, PORT_SAVEDIR=saves, PORT_RESDIR=str(binary.parents[1]),
                    CT_TRUCE_TRACE='1', RR_SIZE='800x600', ATLAS_TICKS=','.join(map(str, ticks)), LP_NUM_THREADS='2')
-        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'RR_DRAWS'):
+        for key in ('CT_TRUCE_ORIGINAL', 'CT_TRUCE_REFERENCE', 'RR_DRAWS', 'ATLAS_RESTORE'):
             env.pop(key, None)
+        if mode == 'restored':
+            env['ATLAS_RESTORE'] = '1'
         if mode == 'original':
             env['CT_TRUCE_ORIGINAL'] = '1'
         log = folder / 'trace.log'
@@ -108,6 +113,8 @@ def replay(binary, destination, route, ticks, mode):
             subprocess.run([binary, '--headless', '--ahead', '0', '--input', recording, '--updates',
                             str(ticks[-1] + 1), '--shots', folder], env=env, stdout=stream, stderr=stream, check=True)
     lines = log.read_text().splitlines()
+    if mode == 'restored' and lines.count('atlas restored') != len(ticks):
+        raise ValueError(f'Incomplete restore test at {log}')
     entries = [json.loads(line[7:]) for line in lines if line.startswith('atlas: ')]
     if [r['tick'] for r in entries] != ticks:
         raise ValueError(f'Incomplete trace at {log}')
@@ -141,7 +148,20 @@ def verify_room(frame, path):
         raise ValueError(f'Empty or uneven wall cap at {path}')
 
 
-def capture(directory, dest, plan, jobs=2, previous=None):
+def verify_restored(folder, current, restored):
+    verify(current, restored)
+    if current[0] != restored[0]:
+        raise ValueError(f'Restored actor or geometry changed at {folder}')
+    for i, frame in enumerate(current[0]):
+        files = [f'{i:06}.ppm']
+        if frame['mode'] != 'original':
+            files.append(f"{frame['tick']}.ppm")
+        for name in files:
+            if not filecmp.cmp(folder/'current'/name, folder/'restored'/name, shallow=False):
+                raise ValueError(f'Restored pixels changed at {folder} update {frame["tick"]}')
+
+
+def capture(directory, dest, plan, jobs=2, previous=None, restore=False):
     binary = build(directory)
     prior = build(previous) if previous else None
     if prior and not filecmp.cmp(directory/'game.dat', previous/'game.dat', shallow=False):
@@ -154,6 +174,8 @@ def capture(directory, dest, plan, jobs=2, previous=None):
         a = replay(binary, dest, route, ticks, 'original')
         b = replay(binary, dest, route, ticks, 'current')
         verify(a, b)
+        if restore:
+            verify_restored(dest/route, b, replay(binary, dest, route, ticks, 'restored'))
         if prior:
             verify(a, replay(prior, dest, route, ticks, 'previous'))
         frames = []
@@ -177,6 +199,7 @@ if __name__ == '__main__':
     args.add_argument('--previous', type=Path)
     args.add_argument('--jobs', type=int, default=2)
     args.add_argument('--plan', type=Path, default=TESTS/'atlas_views.json')
+    args.add_argument('--restore', action='store_true', help='repeat with a quick save and load before each shot')
     opts = args.parse_args()
-    frames = capture(opts.directory, opts.output, json.loads(opts.plan.read_text()), opts.jobs, opts.previous)
+    frames = capture(opts.directory, opts.output, json.loads(opts.plan.read_text()), opts.jobs, opts.previous, opts.restore)
     (opts.output/'frames.json').write_text(json.dumps(frames, indent=1) + '\n')

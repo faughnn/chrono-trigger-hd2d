@@ -24,6 +24,7 @@ Start with the pre-Gate list and choose a technique in **Filters**. The [experim
 | Technique | First comparison | What to check elsewhere |
 | --- | --- | --- |
 | `depth-order` | Crono under the blanket (M002), then the Fair cart (M005) | Check pixel gaps, native priority and each actor’s identity. Compare opposite sides and movement. |
+| `live-print` | Stalls on both Fair squares and the balloon cart (V005.5) | Compare each display to the native goods under its own awning. Walk behind the pots and back in front of the wheels. |
 | `roof-support` | Fair squares M005 and M439, Gato M006 | Check roof seams, lining and supports. The Telepod machines must stay visible. |
 | `scroll-height` | Truce Inn stairs V012.2 | Compare the same map points as the camera scrolls. Check both levels of a crossing. |
 | `visible-layers` | Truce on foot V496.2 and ferry V496.3 | Include fades and scripted travel without walking control. Check return trips and the first Gate separately. |
@@ -43,12 +44,12 @@ This checks the Beads export and map metadata, rebuilds the executable and a sep
 
 | Output in `build/atlas/` | Use |
 | --- | --- |
-| `phone.html` | Transfer just this file. Open it in a browser with JavaScript and WebP support. All assets are embedded. Comparisons are 480 × 360. |
+| `phone.html` | Transfer just this file. Open it in a browser with JavaScript and WebP support. All assets are embedded. Comparisons are 480 × 360. Supplying a baseline also enables **Previous** here. |
 | `offline.html` | Full 800 × 600 frames, plus previous-build comparisons when supplied. |
 | `index.html` and `media/` | Serve together on a private HTTP origin. This version fetches thumbnails as they approach the screen and comparison images when the scene opens. Keep the replay directory private. |
 | `replay/` | Input text, route traces, lossless frame files, inspection planes and the verified frame list. Keep these out of Git. |
 
-If your attachment viewer blocks scripts, open the saved HTML in a browser. For an optional vertical PDF of the gameplay captures, install ReportLab and run `python3 native/ct/tools/atlas_print.py build/atlas build/atlas/comparisons.pdf`.
+If your attachment viewer blocks scripts, open the saved HTML in a browser. For an optional vertical PDF of the gameplay captures, install ReportLab and run `python3 native/ct/tools/atlas_print.py build/atlas build/atlas/comparisons.pdf`. Add `--pre-gate` to print only the 1000 AD review. Each page includes the previous build when available.
 
 **Using the atlas.** Open a location and select a moment. Drag the divider or use the arrow keys. Tap **Original** or **HD-2D** for a complete frame. **Previous** compares the baseline against the current build. **Filters** can limit the results to comparisons, base maps or missing images. The original review and feature filters still apply. The **Fittings** tab shows lossless crops. Use **Front** to follow a shared foreground across different backings and **Both layers** for a stricter match.
 
@@ -65,11 +66,15 @@ Diagnostics use the 256 × 224 original space, before the enhanced camera projec
 
 ### Reproducing comparisons
 
+Use `--pre-gate` on `atlas_build.py` to limit the recordings to the active Beads scope. The pre-Gate review covers 52 updates on 24 recordings, including the opening. The cart has three comparisons under V005.5. M056 covers arrival by ferry and on foot. The other 24 captures on the medieval route stay separate.
+
 The [capture plan](../../native/ct/tests/atlas_views.json) maps a controller route and update to the expected field, scene key and title. Extend it with a reachable update from [present.py](../../native/ct/tests/present.py) or [truce.py](../../native/ct/tests/truce.py). Use `--plan FILE` for a smaller set, or `--jobs 1` for a low-memory machine. To compare three builds, configure a second, compatible Linux Vulkan build with the same NativeSHVC and local game data at the baseline revision. For example, with `f857050` configured under `build/baseline`, run the following.
 
 ```sh
 python3 native/ct/tools/atlas_build.py build/linux build/atlas --previous build/baseline
 ```
+
+Add `--restore` to the build or capture command to replay each route with a quick save and load immediately before every selected update. The test uses private save directories and requires the same route trace, actor coordinates, geometry, full image and inspection plane as uninterrupted play. A single reload check does not exercise a later return through the in-game save menu.
 
 The test loop runs every game update and submits draws only at selected moments. It never writes to the original build's executable, dependency source or user saves. It compares the full route trace, frame count, update, field, story, scroll, dialogue step, brightness, layer enables and margins. A mismatch fails the build. Identical images are stored once. The image index reports changed pixel counts at capture resolution before compression. They measure difference, independent of quality. An original-only fallback has no comparison or inferred overlay. These sparse captures cannot qualify fades, input timing, continuous animation or restore behaviour on their own.
 
@@ -77,7 +82,7 @@ Run the contract tests with `python3 native/ct/tests/atlas_test.py`. With Playwr
 
 ## What counts as a scene
 
-The initial index has **600 review records**. This includes possible and non-playable records. Reachability needs a normal controller route. A location can contain multiple views and change during play. Add a child when a new room, scroll window, visit or event state needs separate proof.
+The index has **602 review records**. This includes possible and non-playable records. Reachability needs a normal controller route. A location can contain multiple views and change during play. Add a child when a new room, scroll window, visit or event state needs separate proof.
 
 | Key | Count | Interpretation |
 | --- | ---: | --- |
@@ -85,7 +90,7 @@ The initial index has **600 review records**. This includes possible and non-pla
 | M496 to M503 | 8 | World records. Their W layout IDs use a separate map table |
 | M504 to M510, M511 | 8 | Seven modulo-eight aliases and a reserved arrival value. World exits use 511 to start a script |
 | P00 to P15, T0 to T3 | 20 | Sixteen native scene programs and four tunnel forms |
-| V | 33 | Individually tracked views from prior review work. Initial split of 21 before the Gate and 12 on the medieval route |
+| V | 35 | Individually tracked views, with 23 before the Gate and 12 on the medieval route |
 | U, B, C | 35 | Thirteen interface groups, ten overlay or transition checks and twelve optional movie variants. These check compatibility |
 
 The native definitions are in [game.h](../../native/ct/src/system/game.h), [field dispatch](../../native/ct/src/field/main_loop.c), [world loading](../../native/ct/src/world/map_load.c), [scene.h](../../native/ct/src/scene/scene.h) and [tunnel dispatch](../../native/ct/src/field/event_special_scenes.c). Interface and overlay rows group related screens. The [movie variants](../../native/ct/src/movie/movie.h) belong to the port. No optional media is needed to use the tracker.
@@ -122,7 +127,7 @@ To split out a new view, use `bd create --parent PARENT_ID -t task` with a title
 - **Signals** come from [field data](../../native/ct/src/data/field_places_tables.h), world records, native dispatch or static English command traversal. Field windows use inclusive tile limits. Script destinations include direct moves DF, E0 and E1. Variable destinations, battle calls, layer copies and scene requests are separate. Program calls are hexadecimal and may contain flags. Exit counts include inactive records. Script counts describe possible instructions, never play frequency.
 - Ground signals count 16-dot cells in the starting window. Priority, known cap ink and tile animation count 8-dot cells. The scanner omits a background when its movement prevents direct alignment. Palette motion counts configured slots. Some signals are presence flags. A ladder or shape flag describes movement. A priority flag describes compositing. Cap ink suggests where to measure. None gives a physical wall height.
 - **Observed** features are cues from previous review notes and reference work. **Candidates** count static fitting records. Features include broader families, so a side chair also matches `chair`. Technique labels are test leads. Inspect both layers at the live update before inferring an object, its depth or the success of its conversion.
-- **Fittings** combines the residential recognizer on sets 2 and 38, declared castle and Cathedral parts and in-window chest table records. Count a site by layout and rectangle in source pixels. The same site can serve multiple field scripts. A field has its own palette, script and control state. A chest record locates its interaction tile. The script-controlled Chancellor chest needs an additional state check.
+- **Fittings** combines the residential recognizer on sets 2 and 38, the shared stall and cart recognizer on set 0, declared castle and Cathedral parts and in-window chest table records. Count a site by layout and rectangle in source pixels. The same site can serve multiple field scripts. A field has its own palette, script and control state. A chest record locates its interaction tile. The script-controlled Chancellor chest needs an additional state check.
 - **Front** groups matching foreground cells within a kind, size and tileset. A front with fewer than half its cells on nonzero map tiles stays ungrouped. **Pattern** also includes the backing. Both use tile references, palette slots, priority and flips. Actual palette colours may differ. Blanks mean insufficient alignment or evidence. Matching IDs suggest reuse. Different IDs can still share a rule, including flipped or partly covered variants. No source pixels or script bytes are exported.
 
 ## Reproduce the inventory

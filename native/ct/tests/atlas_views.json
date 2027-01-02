@@ -137,6 +137,11 @@
       "scene": "V002.2",
       "title": "Curtains open"
     },
+    "4400": {
+      "field": 2,
+      "scene": "V002.3",
+      "title": "Getting out of bed"
+    },
     "5030": {
       "field": 1,
       "scene": "M001",
@@ -379,7 +384,31 @@
       "title": "Porre residence"
     }
   },
+  "porre-ticket": {
+    "7430": {
+      "field": 56,
+      "scene": "M056",
+      "title": "Porre ticket office on foot"
+    }
+  },
+  "cart": {
+    "7030": {
+      "field": 5,
+      "scene": "V005.5",
+      "title": "Behind the cart on the return walk"
+    },
+    "7230": {
+      "field": 5,
+      "scene": "V005.5",
+      "title": "In front of the wheels"
+    }
+  },
   "tent": {
+    "6990": {
+      "field": 5,
+      "scene": "V005.5",
+      "title": "Passing the balloon cart"
+    },
     "7300": {
       "field": 434,
       "scene": "M434",
