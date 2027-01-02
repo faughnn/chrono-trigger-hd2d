@@ -57,7 +57,7 @@ if __name__ == '__main__':
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--pre-gate', action='store_true', help='capture only the active 1000 AD review')
     parser.add_argument('--restore', action='store_true', help='check a quick save and load before each shot')
-    parser.add_argument('--publish-progress', action='store_true', help='also update the public coverage image')
+    parser.add_argument('--publish-progress', action='store_true', help='refresh the opening chart, plus the full game chart for a complete run')
     parser.add_argument('--watch', action='store_true', help='rebuild after local edits')
     opts = parser.parse_args()
     while True:

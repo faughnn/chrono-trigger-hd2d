@@ -1,6 +1,7 @@
 /* Only linked by tools/atlas_capture.py. Read the actual surface and live
    layers after draw, before another input changes the state. */
 #include "video/fair.c"
+#include "atlas_part.h"
 #include "system/quick_save.h"
 
 /* This executable runs only in the capture harness's private save
@@ -87,6 +88,19 @@ void atlas_log(int tick, const char *path)
             GuardiaPart p=parts[i];
             fprintf(stderr,"%s[%d,%d,%d,%d,%d]",i?",":"",p.left-sx,p.top-sy,
                     p.right-p.left,p.foot-p.top,KINDS+p.kind);
+        }
+    }
+    fprintf(stderr,"],\"authored\":[");
+    if (showing && !plan && parts) {
+        bool first=true;
+        for (unsigned i=0;i<part_count;i++) {
+            const GuardiaPart *p=parts+i;
+            const char *name=atlas_part_name(game.arrival.place,p->kind);
+            /* draw_parts skips empty cuts, even for known rectangles. */
+            if (!name || !stage->cuts[i].visible) continue;
+            fprintf(stderr,"%s[\"%s\",%d,%d,%d,%d]",first?"":",",name,
+                    p->left-sx,p->top-sy,p->right-p->left,p->foot-p->top);
+            first=false;
         }
     }
     fprintf(stderr,"],\"market\":[");

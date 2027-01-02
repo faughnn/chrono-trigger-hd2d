@@ -57,9 +57,20 @@ def exercise(page, width):
     if page.locator('#wprogress').count():
         page.locator('#wprogress').click()
         assert page.locator('.wGauge').count() == 7
-        page.locator('#wAll').click()
+        assert page.locator('#wPre').inner_text() == 'Before the First Time Jump'
         page.locator('#wPre').click()
-        page.locator('#wtiles').click()
+        assert 'of 31 maps' in page.locator('#wSampled').inner_text()
+        page.locator('#wAll').click()
+        assert 'of 504 maps' in page.locator('#wSampled').inner_text()
+        assert page.evaluate('document.documentElement.scrollWidth') == width
+        page.locator('#wPre').click()
+        page.locator('#wGaps summary').click()
+        assert page.locator('#wGaps [data-action=family]').count()
+        assert page.evaluate('document.documentElement.scrollWidth') == width
+        page.locator('#wGaps [data-action=unknown]').click()
+        assert page.locator('#wFilter').input_value() == 'unmatched'
+        assert 'lead' in page.locator('#wList small').first.inner_text()
+        page.locator('#wFilter').select_option(value='')
         page.locator('#wQuery').fill('brown pot')
         page.locator('[data-tile]').click()
         assert page.locator('#wSheet .wSamples img').count() == 12

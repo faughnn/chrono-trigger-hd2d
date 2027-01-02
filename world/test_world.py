@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 import unittest
 
+import build
 import catalog
 import discovery
 import metrics
@@ -72,6 +73,44 @@ class WorldTest(unittest.TestCase):
         pos[mates[0]] = (peer,{'B'})
         self.assertFalse(discovery.partners(key, sites, pos, {peer:mates}))
 
+    def test_public_scopes(self):
+        plan = build.media.capture_plan()
+        opening = build.media.capture_plan(pre_gate=True)
+        def frames(shots):
+            return [dict(route=r,tick=int(t),field=s['field'],market=[],authored=[],brightness=15)
+                    for r, group in shots.items() for t, s in group.items()]
+        self.assertEqual(build.publication_scopes(plan, frames(opening)), ('Pre-Gate',))
+        all_frames = frames(plan)
+        self.assertEqual(build.publication_scopes(plan, all_frames), ('Pre-Gate','All'))
+        with self.assertRaisesRegex(ValueError, 'complete'):
+            build.publication_scopes(plan, frames(opening)[1:])
+        later = next(f for f in all_frames if str(f['tick']) not in opening.get(f['route'], {}))
+        del later['authored']
+        with self.assertRaisesRegex(ValueError, 'current probes'):
+            build.publication_scopes(plan, all_frames)
+
+    def test_authored_and_windows(self):
+        self.db.execute("UPDATE instances SET origin='authored'")
+        plan = {'r':{str(t):dict(title='view',scene='V001.1',field=1) for t in range(1,7)}}
+        part = ['jar',16,16,16,16]
+        frame = dict(route='r',field=1,brightness=15,mode='field',scroll=[16,0],authored=[part])
+        self.assertEqual(metrics.gaps(self.db,'All')['unseen'], {'jar':1})
+        rules.evidence(self.db, plan, [dict(frame,tick=1,scroll=[48,0],authored=[['jar',-16,16,16,16]]),
+                                      dict(frame,tick=2,brightness=0)], [], [])
+        self.assertEqual(metrics.gaps(self.db,'All')['outside'], {'jar':1})
+        # Continue on new routes so captures are independent.
+        for n, change in enumerate([{'authored':[]},{'scroll':[15,0]},
+                                    {'authored':[['cup',16,16,16,16]]},{}], start=3):
+            route = str(n)
+            rules.evidence(self.db, {route:{route:plan['r'][route]}},
+                           [dict(frame,route=route,tick=n,**change)], [], [])
+            if n<6:
+                self.assertEqual(metrics.gaps(self.db,'Pre-Gate')['inside'], {'jar':1})
+        self.assertEqual(self.db.execute('SELECT tick FROM model_evidence').fetchall(), [(6,)])
+        self.assertFalse(metrics.gaps(self.db,'All')['inside'])
+        self.assertEqual(metrics.gaps(self.db,'All')['support'], {'jar':1})
+        self.assertEqual(metrics.sampled_maps(self.db), {'Pre-Gate':1, 'All':1})
+
     def test_evidence_and_counting(self):
         for ts in ['F1', 'F2']:
             self.db.execute('INSERT INTO tiles VALUES (?,1,"",10,0,0,?,NULL,NULL)',
@@ -125,6 +164,11 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(values['Pre-Gate']['identified'][0],
                          db.execute("""SELECT count(*) FROM (SELECT DISTINCT site,family FROM objects
                          JOIN scenes ON objects.scene=scenes.id WHERE scope='Pre-Gate')""").fetchone()[0])
+        for scope in ('Pre-Gate','All'):
+            gaps = metrics.gaps(db, scope)
+            for key, names in [('support', ('support',)), ('models', ('unseen','inside','outside'))]:
+                n,d = values[scope][key]
+                self.assertEqual(sum(sum(gaps[k].values()) for k in names), d-n)
         if db.execute('SELECT count(*) FROM captures').fetchone()[0] >= 52:
             self.assertTrue(db.execute("""SELECT count(*) FROM objects WHERE
                 scene='M005' AND family='balloon-cart' AND modeled=1""").fetchone()[0])

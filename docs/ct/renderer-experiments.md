@@ -81,4 +81,4 @@ The standalone model, measurement and interior checks in [TRUCE.md](../../TRUCE.
 
 Tree groves and several texture sampling locations are still authored. The original and enhanced views differ around the vendor cart in front of the Tent of Horrors at update 6,990 on the tent recording. Check both directions around that cart under `ct-rules.2`. Keep `ct-rules.4` open for grove boundaries and `ct-checks.3` for broader transition coverage. No location received a new score or approval from these experiments.
 
-The [subsequent pre-Gate review](scene-reviews.md#before-the-first-gate) revisits the cart at 6,990, checks both sides of the crossing and records the live stall and sprite rules.
+The [subsequent pre-Gate review](scene-reviews.md#before-the-first-time-jump) revisits the cart at 6,990, checks both sides of the crossing and records the live stall and sprite rules.

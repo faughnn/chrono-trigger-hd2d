@@ -18,17 +18,20 @@ We're rebuilding the world of *Chrono Trigger* in 3D while keeping the original 
 
 The enhanced story route runs from waking up at Crono's house through **Marle's return in 600 AD** after the Cathedral rescue. The renderer falls back to the original view for unsupported scenes.
 
-Our current review covers every known place reachable in **1000 AD before Crono enters the first Gate**, including optional trips to Porre, the ferry, shops and homes. We're checking each view against a recording of normal play. A location needs at least 90/100, all mandatory checks and no unresolved blockers to pass the [fidelity rubric](FIDELITY.md). Scores remain provisional until review is complete.
+Our current review covers every known place reachable in **1000 AD before Crono's first time jump**, including optional trips to Porre, the ferry, shops and homes. We're checking each view against a recording of normal play. A location needs at least 90/100, all mandatory checks and no unresolved blockers to pass the [fidelity rubric](FIDELITY.md). Scores remain provisional until review is complete.
 
 ## Conversion progress
 
-The [world database](world/README.md) connects each object to its artwork, position, supporting surface and replay evidence. We measure the current 1000 AD review one checklist at a time. A model can appear in a replay while its depth, lighting or animation still needs work.
+**Before the First Time Jump** covers the opening and optional detours. **Full Game** includes all 504 indexed maps across every era, including maps we haven't reached in play. The two charts show how much evidence we have for each task. A replay match confirms a model's placement. It still needs a visual check.
 
 <p align="center">
-  <a href="docs/ct/conversion-progress.png"><img src="docs/ct/conversion-progress.png" width="590" alt="Pre-Gate progress with counts for foreground tile labels, object identification, support links, replay matches, rule checks, visual checks and location approvals"></a>
+  <a href="docs/ct/conversion-progress.png"><img src="docs/ct/conversion-progress.png" width="48%" alt="Before the First Time Jump. Open the full-size chart of artwork, objects, replay evidence and reviews."></a>
+  <a href="docs/ct/full-game-progress.png"><img src="docs/ct/full-game-progress.png" width="48%" alt="Full Game. Open the full-size chart of artwork, objects, replay evidence and reviews across all eras."></a>
 </p>
 
-[How we count](world/README.md#how-to-read-the-numbers) · [Raw counts](docs/ct/coverage.json) · [Share this image on Discord](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/conversion-progress.png)
+[How we count](world/README.md#how-to-read-the-numbers) · [Opening counts](docs/ct/coverage.json) · [Full game counts](docs/ct/full-game-coverage.json)
+
+Share on Discord · [Before the First Time Jump](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/conversion-progress.png) · [Full Game](https://raw.githubusercontent.com/faughnn/chrono-trigger-hd2d/main/docs/ct/full-game-progress.png)
 
 ## Try it locally
 
@@ -71,9 +74,9 @@ After the Linux setup, install NumPy and ImageMagick 7 with WebP support. Genera
 python3 native/ct/tools/atlas_build.py build/linux build/atlas
 ```
 
-For a focused review, add `--pre-gate` to capture the opening and all 23 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [review notes](docs/ct/scene-reviews.md#before-the-first-gate) cover the blanket, balloon cart and individual stall displays.
+For a focused review, add `--pre-gate` to capture the opening and all 23 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [review notes](docs/ct/scene-reviews.md#before-the-first-time-jump) cover the blanket, balloon cart and individual stall displays.
 
-Open **Progress** for the pre-Gate and full survey totals. In **Tiles**, search for `brown pot` and tap a crop. **World** shows what holds that pot up, including the one on the counter in Leene Square.
+Open **Progress** to switch between the two charts. Expand **What still needs work?** to see which objects need another camera angle or a closer look at their geometry. In **Tiles**, search for `brown pot` and tap a crop. **World** shows what holds that pot up, including the one on the counter in Leene Square.
 
 Transfer `build/atlas/phone.html` to your phone and open it offline. Add `--watch` to the build command to refresh comparisons after renderer changes. You can also browse the [feature index](docs/ct/feature-index.csv) and [furniture catalogue](docs/ct/fittings.csv) directly on GitHub.
 

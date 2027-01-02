@@ -332,7 +332,9 @@ The [visual atlas commands](scene-catalog.md#reproducing-comparisons) reproduce 
 
 The [renderer experiments](renderer-experiments.md) supersede the earlier manual tent placement note. The seven tent origins now come from the live map layers and support columns. The grove positions remain authored. The 54 matched frames held their previous appearance, including the unresolved cart overlap on M005. The geometry tests include displaced tents, a missing support, missing lining and clipped ends.
 
-## Before the first Gate
+<a id="before-the-first-gate"></a>
+
+## Before the First Time Jump
 
 Compared the English original, `7db76c4` and `a671d4f` at 52 matched updates across all 31 known pre-Gate locations. The opening and 23 detours include the castle refusal, both ends of Zenan Bridge, the ferry, Porre on foot and the Fair side events. The [capture plan](../../native/ct/tests/atlas_views.json) records each route and update. Five additions cover Crono getting up, three views of the balloon cart and the walk to the Porre ticket office. Later eras are outside this review.
 
@@ -376,4 +378,12 @@ The two main field layers referenced 18,000 distinct tileset and tile ID pairs a
 - Tiles 384 and 400 add eleven pre-Gate mugs including layout 80. Five are inside display rows and six have no established support. Preserve the existing appearance until an independent conversion rule is tested. The placement inventory now includes 76 additional references across scripts and 886 total records. Reused later scripts received no new play evidence.
 - The room probe matched 172 distinct geometry targets by family and source rectangle. The Fair probe matched eleven stall origins and one balloon cart in view. Offscreen models, unmatched sites, native fallback and duplicate updates earn no extra credit. The quilt and the cart have an explicit site-level visual check. The remaining object family reviews stay open.
 
-Replayed the focused capture and restore plan from the [previous section](#before-the-first-gate), then ran the [database and browser checks](../../world/README.md#verification). All 52 original and enhanced frames, inspection planes and previously logged state fields matched their earlier versions. The extra market list also survived each isolated quick reload. The phone tests at 360, 390 and 1024 CSS pixels followed the pot to its supporting counter and back to the tile list. No scores or location approvals changed.
+Replayed the focused capture and restore plan from the [previous section](#before-the-first-time-jump), then ran the [database and browser checks](../../world/README.md#verification). All 52 original and enhanced frames, inspection planes and previously logged state fields matched their earlier versions. The extra market list also survived each isolated quick reload. The phone tests at 360, 390 and 1024 CSS pixels followed the pot to its supporting counter and back to the tile list. No scores or location approvals changed.
+
+## Opening and full game coverage
+
+The [public charts](../../README.md#conversion-progress) share one [counting method](../../world/README.md#how-to-read-the-numbers). The opening has 52 matched updates across 31 maps. The full plan adds 24 moments on 13 more maps, through Marle's return. The 44 sampled maps include original-only captures. Both M112 at 32,950 and M108 at 57,500 remained original. These two frames provide no model evidence.
+
+The new replay probe checks the renderer's visible cuts for authored parts. It uses the same family lookup as the static survey, reverses scroll and requires exact bounds intersecting the native window. Empty cuts, offscreen parts, a mismatched family and a one-pixel shift earn no credit. The static inventory matched the previous export byte for byte. Replaying all 24 later frames with this probe preserved the existing state fields, enhanced images and available diagnostic planes. Across M120, M122, M129, M130, M131, M132 and M198, 63 matching observations represent 37 distinct targets. These counts describe existing geometry. No renderer, score or sign-off changed.
+
+The opening has 41 unlabelled repeat patterns at 264 sites. The six most common patterns cover 101 sites. Inspect complete objects, joined fragments and scenery separately. The 32 missing supports include bowls, mugs, chests and sections of stairs and railings. Of 52 unmatched 3D targets, 31 fall outside the sampled camera windows. The other 21 overlap a window, including eight pots, nine mugs and four chests. Check live visibility and placement before changing geometry. The Atlas recomputes these groups after each build.

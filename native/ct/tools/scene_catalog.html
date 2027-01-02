@@ -80,7 +80,7 @@ dialog .viewer{margin:0 auto}
 <h1>Conversion atlas</h1>
 <p class="hint" id="stats"></p>
 </header>
-<nav class="tabs" aria-label="Index"><button id="now">Pre-Gate</button><button id="all">All scenes</button><button id="items">Fittings</button></nav>
+<nav class="tabs" aria-label="Index"><button id="now" title="Before the First Time Jump">Opening</button><button id="all">All scenes</button><button id="items">Fittings</button></nav>
 <div id="browse">
 <section class="filters">
 <input id="search" aria-label="Search" type="search" placeholder="Map, feature or Bead">
@@ -333,7 +333,7 @@ function apply(){
    if(query.startsWith('tech-'))return words(r.techniques).includes(query.slice(5));
    return [r.scene,r.bead,r.name,r.task,r.features,r.route,r.findings,r.techniques].join(' ').toLowerCase().includes(query);
   });
-  $('help').textContent=k?data.rules[k][0]:media?'':mode==='now'?'Locations and separate views through the first Gate. Approval needs 90/100, all six checks and a closed Bead.':'Includes unverified records, separate views and compatibility checks. Select a feature to find every tagged scene.';
+  $('help').textContent=k?data.rules[k][0]:media?'':mode==='now'?'Locations and separate views before the first time jump. Approval needs 90/100, all six checks and a closed Bead.':'Includes unverified records, separate views and compatibility checks. Select a feature to find every tagged scene.';
  }
  limit=40;render();
 }

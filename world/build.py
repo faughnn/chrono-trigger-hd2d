@@ -1,4 +1,4 @@
-"""Build the private world database and an optional public aggregate snapshot."""
+"""Build the private world database and optional public aggregate snapshots."""
 import argparse
 from hashlib import sha256
 import json
@@ -50,15 +50,31 @@ def populate(db, game, plan, frames):
     return source, previews
 
 
+def publication_scopes(plan, frames):
+    def keys(shots):
+        return {(r, int(t), s['scene'], s['field']) for r, group in shots.items()
+                for t, s in group.items()}
+
+    opening = keys(media.capture_plan(pre_gate=True))
+    full = keys(media.capture_plan())
+    observed = set()
+    for f in frames:
+        route, tick = f['route'], f['tick']
+        key = route, tick, plan[route][str(tick)]['scene'], f['field']
+        if not f['brightness'] or 'market' not in f or (key not in opening and 'authored' not in f):
+            raise ValueError('Public coverage requires lit frames with current probes')
+        observed.add(key)
+    if observed == full:
+        return ('Pre-Gate', 'All')
+    if observed == opening:
+        return ('Pre-Gate',)
+    raise ValueError('Public coverage requires the complete opening or full replay plan')
+
+
 def build(game, out, frames, plan, publish=False):
     if publish:
         import progress
-        expected = {(r, int(t), s['scene']) for r, shots in media.capture_plan(pre_gate=True).items()
-                    for t, s in shots.items()}
-        observed = {(f['route'], f['tick'], plan[f['route']][str(f['tick'])]['scene']) for f in frames
-                    if 'market' in f}
-        if not expected.issubset(observed):
-            raise ValueError('Public coverage requires the complete pre-Gate plan with current probes')
+        scopes = publication_scopes(plan, frames)
     out.mkdir(parents=True, exist_ok=True)
     target = out/'world.sqlite'
     with tempfile.TemporaryDirectory(dir=out) as folder:
@@ -69,14 +85,18 @@ def build(game, out, frames, plan, publish=False):
             from export import store
             store(db, source, previews)
             totals = metrics.summary(db)
+            sampled = metrics.sampled_maps(db)
             db.commit()
-            print('Pre-Gate', totals['Pre-Gate'])
-            print('All maps', totals['All'])
+            print('Before the First Time Jump', totals['Pre-Gate'])
+            print('Full Game', totals['All'])
+            print('Sampled maps', sampled)
         finally:
             db.close()
         temp.replace(target)
     if publish:
-        progress.publish(totals['Pre-Gate'], PUBLIC)
+        for scope in scopes:
+            progress.publish(scope, totals[scope], sampled[scope], PUBLIC)
+            print('Published', progress.REPORTS[scope][0])
     print(target)
 
 
@@ -86,7 +106,7 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--frames', type=Path, help='verified Atlas replay/frames.json')
     parser.add_argument('--plan', type=Path, default=media.PLAN)
-    parser.add_argument('--publish', action='store_true', help='refresh the README and Discord image')
+    parser.add_argument('--publish', action='store_true', help='refresh the public charts for complete replay plans')
     args = parser.parse_args()
     frames = json.loads(args.frames.read_text()) if args.frames else []
     build(args.game, args.output, frames, media.capture_plan(args.plan), args.publish)

@@ -64,7 +64,7 @@ def tile_data(db):
 def read(path, expected):
     db = sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+        if db.execute('PRAGMA user_version').fetchone()[0] != 2:
             raise ValueError('Rebuild this version of the world database')
         if dict(db.execute('SELECT * FROM metadata'))['catalog'] != expected:
             raise ValueError('The world index is stale. Rebuild it before generating the Atlas.')
@@ -83,6 +83,8 @@ def read(path, expected):
             maps[row[0]]['objects'].append(dict(zip(
                 'site family category material light anchor parent relation basis model verified target confidence rule variant'.split(),
                 row[1:-1]), sample=evidence.get(row[-1])))
-        return dict(maps=maps, titles=metrics.TITLES, coverage=metrics.summary(db), tiles=tile_data(db))
+        return dict(maps=maps, titles=metrics.TITLES, coverage=metrics.summary(db), tiles=tile_data(db),
+                    sampled=metrics.sampled_maps(db),
+                    gaps={scope: metrics.gaps(db, scope) for scope in ('Pre-Gate','All')})
     finally:
         db.close()

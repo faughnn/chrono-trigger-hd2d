@@ -49,7 +49,8 @@ def evidence(db, plan, frames, reviews, names):
         if shot['field'] != frame['field']:
             raise ValueError(f'Wrong map for {route} at {tick}')
         scene, field = shot['scene'], f"M{frame['field']:03}"
-        db.execute('INSERT INTO captures VALUES (?,?,?,?)', (route, tick, scene, frame['mode']))
+        db.execute('INSERT INTO captures VALUES (?,?,?,?,?,?,?)',
+                   (route, tick, scene, frame['mode'], *frame['scroll'], frame['brightness']))
         if frame['mode'] not in ('room', 'field') or not frame['brightness']:
             continue
         if frame['mode'] == 'room':
@@ -64,6 +65,14 @@ def evidence(db, plan, frames, reviews, names):
                            (route, tick, field, names[k], x+sx, y+sy, w, h))
         if frame['mode'] == 'field':
             sx, sy = frame['scroll']
+            for family, x, y, w, h in frame.get('authored', []):
+                if not (x < 256 and y < 224 and x+w > 0 and y+h > 0):
+                    continue
+                db.execute("""INSERT INTO model_evidence
+                    SELECT id,?,?,'visible authored part and exact bounds',0 FROM objects
+                    WHERE scene=? AND origin='authored' AND model_target=1 AND family=?
+                    AND x=? AND y=? AND width=? AND height=?""",
+                           (route, tick, field, family, x+sx, y+sy, w, h))
             for family, px, py in frame.get('market', []):
                 # Invert the anchor from village.c. The source rectangle must
                 # intersect the matching native view, even on a wider camera.

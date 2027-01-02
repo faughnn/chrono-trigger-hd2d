@@ -1,5 +1,5 @@
 """Measure distinct artwork and positions. Keep unobserved scopes empty."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 
 TITLES = {
@@ -75,3 +75,37 @@ def summary(db):
     for scope, metric, num, den in db.execute('SELECT * FROM coverage ORDER BY scope,metric'):
         rows.setdefault(scope, {})[metric] = [num, den]
     return rows
+
+
+def sampled_maps(db):
+    # A view and its parent share one map, even across routes and revisits.
+    rows = list(db.execute("""SELECT DISTINCT m.scene,s.scope FROM captures c
+        JOIN scenes v ON c.scene=v.id JOIN maps m ON m.scene=coalesce(v.parent,v.id)
+        JOIN scenes s ON s.id=m.scene JOIN reviews r ON r.scene=m.scene
+        WHERE r.status!='Excluded' AND c.brightness>0"""))
+    return {'Pre-Gate': sum(scope=='Pre-Gate' for _,scope in rows), 'All': len(rows)}
+
+
+def gaps(db, scope):
+    """Prioritise work on distinct sites. A window overlap does not prove a model."""
+    groups = {key: Counter() for key in ('support','unseen','outside','inside')}
+    for family, linked, target, matched, sampled, overlaps in db.execute("""
+        WITH windows AS (
+            SELECT coalesce(s.parent,s.id) AS map,c.scroll_x AS x,c.scroll_y AS y
+            FROM captures c JOIN scenes s ON s.id=c.scene
+            WHERE brightness>0 AND mode IN ('field','room')
+        )
+        SELECT o.family,max(o.relation IS NOT NULL),o.model_target,max(o.modeled),
+               max(w.map IS NOT NULL),
+               max(o.x<w.x+256 AND o.x+o.width>w.x AND o.y<w.y+224 AND o.y+o.height>w.y)
+        FROM objects o JOIN object_variants v ON v.id=o.variant
+        JOIN scenes s ON o.scene=s.id JOIN reviews r ON r.scene=s.id
+        LEFT JOIN windows w ON w.map=o.scene
+        WHERE r.status!='Excluded' AND (?='All' OR s.scope=?)
+        GROUP BY v.tileset,o.site,o.family""", (scope, scope)):
+        if not linked:
+            groups['support'][family] += 1
+        if target and not matched:
+            key = 'inside' if overlaps else 'outside' if sampled else 'unseen'
+            groups[key][family] += 1
+    return groups

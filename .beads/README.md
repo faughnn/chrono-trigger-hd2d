@@ -23,7 +23,7 @@ bd list --all --flat --label tech-wall-span
 bd list --all --flat --label front-33dfa1d44c5b
 ```
 
-- `ct-gate` covers the current milestone. Its six regional groups cover the 31 pre-Gate locations. A field can have multiple view children.
+- `ct-gate` tracks **Before the First Time Jump**. Its six regional groups cover the 31 opening locations. A field can have multiple view children.
 - `ct-checks` tracks reproducible captures, restoration and fades. `ct-rules` tracks shared renderer changes.
 - `ct-survey` holds deferred records for other routes, special programs and compatibility. `ct-fittings` holds one validation task per recognized family. Include `--all` to see deferred reviews.
 - Find a task with `bd ready`. Claim it with `bd update ID --claim`. Add a prerequisite with `bd dep add BLOCKED_ID PREREQUISITE_ID`. Update scores and evidence on the scene Bead using [the catalogue guide](../docs/ct/scene-catalog.md).

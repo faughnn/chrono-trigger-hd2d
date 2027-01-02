@@ -15,17 +15,17 @@ mkdir -p build
 python3 native/ct/tools/scene_catalog.py --check --html build/atlas.html
 ```
 
-Open the file and select a scene to see its scorecard and links to matching records. **Pre-Gate** shows the current work. **All scenes** includes future work. **Fittings** groups by family. Select a front or both layers to follow a match. Search by map number, name, Bead, `layout-60`, `tileset-2` or `feat-chair`.
+Open the file and select a scene to see its scorecard and links to matching records. **Opening** shows the current milestone, **Before the First Time Jump**. **All scenes** includes future work. **Fittings** groups by family. Select a front or both layers to follow a match. Search by map number, name, Bead, `layout-60`, `tileset-2` or `feat-chair`.
 
 ## World database
 
 The [world index](../../world/README.md) combines the three tables with local tile data, object support links and matched replay evidence. The visual build adds **World**, **Tiles** and **Progress**. The lightweight text export above still works without a conversion.
 
-Use **Progress** to compare the active review and all recorded maps. Use **World** to inspect support links and travel references, or choose **Coverage and supports** on a scene. **Tiles** covers initial field foregrounds. **Repeat scan** shows candidates even when they have since received names. **Unnamed leads** filters the list to patterns still awaiting a label. Select **Single site** for unrepeated art. Tile coordinates in the crops are in 16-dot units. Fitting coordinates are in source pixels.
+Use **Progress** to switch between **Before the First Time Jump** and **Full Game**. Expand **What still needs work?** for groups of unnamed patterns, missing supports and unmatched 3D targets. Use **World** to inspect support links and travel references, or choose **Coverage and supports** on a scene. **Tiles** covers initial field foregrounds. **Repeat scan** shows candidates even when they have since received names. **Unnamed leads** lists the patterns awaiting a label, starting with those that explain the most uncovered sites. Select **Single site** for unrepeated art. Tile coordinates in the crops are in 16-dot units. Fitting coordinates are in source pixels.
 
 ## Review after a renderer change
 
-Start with the pre-Gate list and choose a technique in **Filters**. The [experiment results](renderer-experiments.md) explain the evidence. Each filter includes candidates for testing. Membership alone never establishes that an effect is visible or a location passes.
+Start with the **Opening** list and choose a technique in **Filters**. The [experiment results](renderer-experiments.md) explain the evidence. Each filter includes candidates for testing. Membership alone never establishes that an effect is visible or a location passes.
 
 | Technique | First comparison | What to check elsewhere |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Diagnostics use the 256 × 224 original space, before the enhanced camera projec
 
 ### Reproducing comparisons
 
-Use `--pre-gate` on `atlas_build.py` to limit the recordings to the active Beads scope. The pre-Gate review covers 52 updates on 24 recordings, including the opening. The cart has three comparisons under V005.5. M056 covers arrival by ferry and on foot. The other 24 captures on the medieval route stay separate.
+Use `--pre-gate` on `atlas_build.py` to limit the recordings to the active Beads scope. The opening review covers 52 updates on 24 recordings, including the opening. The cart has three comparisons under V005.5. M056 covers arrival by ferry and on foot. The other 24 captures on the medieval route stay separate.
 
 The [capture plan](../../native/ct/tests/atlas_views.json) maps a controller route and update to the expected field, scene key and title. Extend it with a reachable update from [present.py](../../native/ct/tests/present.py) or [truce.py](../../native/ct/tests/truce.py). Use `--plan FILE` for a smaller set, or `--jobs 1` for a low-memory machine. To compare three builds, configure a second, compatible Linux Vulkan build with the same NativeSHVC and local game data at the baseline revision. For example, with `f857050` configured under `build/baseline`, run the following.
 

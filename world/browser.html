@@ -5,6 +5,9 @@
 #wPanel .row{justify-content:flex-start}
 #wPanel .row>*{flex:1 1 36%}
 #wPanel .row>input{width:100%}
+#wPanel .row.scopes{align-items:stretch}
+#wPanel .scopes button{text-wrap:balance}
+@media(max-width:600px){#wPanel .row>#wScope{flex-basis:100%}}
 .wGauge{border:1px solid var(--line);border-radius:.7rem;padding:.68rem .85rem;margin:.5rem 0;background:var(--paper)}
 .wGauge header{display:flex;justify-content:space-between;align-items:center;border:0;padding:0;gap:12px;font-size:.95rem}
 .wGauge b{font:600 .94rem monospace;color:var(--gold)}
@@ -60,10 +63,25 @@
   return Object.keys(w.titles).map(k=>gauge(k,v[k])).join('')+
    '<p><b class="score">'+open.toLocaleString()+'</b> unnamed leads · <b class="score">'+blank.toLocaleString()+'</b> unlabelled foreground patterns</p>';
  }
+ function remaining(){
+  const titles={support:'Missing support',unseen:'No enhanced field or room capture',
+   outside:'Outside recorded views',inside:'In a recorded view without a 3D match'};
+  const patterns=w.tiles.filter(t=>t[scope]?.suggested&&!t.name).length;
+  return '<details id="wGaps"><summary>What still needs work?</summary><div class="inside">'+
+   '<p>Review repeated artwork together. A pattern can explain several unnamed sites.</p>'+
+   '<div class="pillbox">'+link('Inspect '+patterns+' unnamed patterns','unknown','')+'</div>'+
+   Object.entries(titles).map(([k,title])=>{
+    const groups=Object.entries(w.gaps[scope][k]).sort((a,b)=>b[1]-a[1]);
+    if(!groups.length)return '';
+    return '<h3>'+title+' · '+groups.reduce((sum,[,n])=>sum+n,0)+'</h3><div class="pillbox">'+
+     groups.map(([kind,n])=>link(kind.replaceAll('-',' ')+' · '+n,'family',kind)).join('')+'</div>';
+   }).join('')+'<p class="hint">A site can need both a support and a model. Recorded views use the original camera bounds. An object inside them may still be hidden. Tap a family to see all its uses.</p></div></details>';
+ }
  function progress(){
-  panel.innerHTML='<div class="row"><button id="wPre">Before the Gate</button><button id="wAll">All maps</button></div>'+
-   '<h2>Conversion coverage</h2><p class="hint">Each measure uses its own checklist. A high visual score alone cannot approve a location.</p>'+
-   scores(scope)+'<details><summary>What counts?</summary><div class="inside">The tile count covers nonblank foreground art in starting field windows. Each tileset and ID counts once.'+
+  panel.innerHTML='<div class="row scopes"><button id="wPre">Before the First Time Jump</button><button id="wAll">Full Game</button></div>'+
+   '<h2>Conversion coverage</h2><p id="wSampled" class="kicker">'+w.sampled[scope]+' of '+w.coverage[scope].approved[1]+' maps sampled in replays</p>'+
+   '<p class="hint">Each measure uses its own checklist. A replay alone cannot approve a location.</p>'+
+   scores(scope)+remaining()+'<details><summary>What counts?</summary><div class="inside">The tile count covers nonblank foreground art in starting field windows. Each tileset and ID counts once.'+
    '<p>Object leads combine named fittings and unmatched positions flagged by the scan. Some may be pieces of scenery. Shared sites count once. Supports include inferred links.</p>'+
    '<p>3D targets exclude flat mats and light-only placements. A live model match needs a recorded placement in view. Rule review also needs a specific checked example. Reloads and repeated visits never earn extra credit.</p>'+
    '<p>Visual checks cover named views in Beads. Only closed location reviews meeting the rubric count as approved. Some scripted states have no tracked view yet.</p></div></details>'+
@@ -103,7 +121,7 @@
    '<p>'+a.count+' sites · '+a.stops+' fully blocked · '+a.backs+' aligned backgrounds · '+a.hit+' overlap larger fittings</p>'+
    '<p class="hint">'+t.ink+' of 256 pixels opaque. '+clean(a.flags)+(a.suggested?' · Flagged by the repeat scan':'')+'</p>'+
    (a.pairs.length?'<p>Always paired with '+a.pairs.map(([tile,x,y])=>tile+' '+(x>0?'to the right':x<0?'to the left':y>0?'below':'above')).join(', ')+'.</p>':'')+
-   (t.samples.length?'<h2>Before the Gate</h2><p class="hint">The square marks this tile in the initial map. Tap a crop for supports.</p><div class="wSamples">'+
+   (t.samples.length?'<h2>Before the First Time Jump</h2><p class="hint">The square marks this tile in the initial map. Tap a crop for supports.</p><div class="wSamples">'+
      t.samples.map(([k,x,y,img])=>'<button data-action="map" data-spot="'+(16*x)+','+(16*y)+'" data-value="'+k+'"><span><img src="'+img+'" alt="Map context"></span><small>'+k+' · '+x+', '+y+'</small></button>').join('')+'</div>':'')+
    '<h2>Maps using this art</h2><div class="pillbox">'+maps.map(k=>link(mapName(k),'map',k)).join('')+'</div>';
   sheet.showModal();sheet.scrollTop=0;
@@ -120,20 +138,23 @@
    if(q&&!(String(t.id)===q||[t.name,t.category,t.set+'/'+t.id,a.flags,...t.maps].join(' ').toLowerCase().includes(q)))continue;
    hits.push(i);
   }
-  hits.sort((i,j)=>Number(!!w.tiles[j].name)-Number(!!w.tiles[i].name)||w.tiles[j][scope].backs-w.tiles[i][scope].backs);
+  const leads=i=>w.tiles[i][scope].count-w.tiles[i][scope].hit;
+  hits.sort((i,j)=>filter==='unmatched'?leads(j)-leads(i):
+   Number(!!w.tiles[j].name)-Number(!!w.tiles[i].name)||w.tiles[j][scope].backs-w.tiles[i][scope].backs);
   shown=0;$('wList').replaceChildren();more();
  }
  function more(){
   const part=hits.slice(shown,shown+60);shown+=part.length;
   $('wList').insertAdjacentHTML('beforeend',part.map(i=>{
-   const t=w.tiles[i];
-   return '<button data-tile="'+i+'"><img alt="" src="'+t.img+'"><code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(t.name||countOf(t[scope].count,'site'))+'</small></button>';
+   const t=w.tiles[i],a=t[scope];
+   const label=$('wFilter').value==='unmatched'?countOf(a.count-a.hit,'lead'):t.name||countOf(a.count,'site');
+   return '<button data-tile="'+i+'"><img alt="" src="'+t.img+'"><code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(label)+'</small></button>';
   }).join(''));
   $('wCount').textContent=shown+' of '+hits.length+' patterns';$('wMore').hidden=shown>=hits.length;
  }
  function tiles(unknown){
   panel.innerHTML='<h2>Foreground tiles</h2><p class="hint">Set / tile ID · Select a tile to see the evidence. Site counts refer to the selected scope.</p>'+
-    '<div class="row"><select aria-label="Tile scope" id="wScope"><option value="Pre-Gate">Before the Gate</option><option value="All">All fields</option></select>'+
+    '<div class="row"><select aria-label="Tile scope" id="wScope"><option value="Pre-Gate">Before the First Time Jump</option><option value="All">Full Game</option></select>'+
     '<select aria-label="Classification" id="wFilter"><option value="">All patterns</option><option value="suggested">Repeat scan</option><option value="unmatched">Unnamed leads</option><option value="unknown">All unlabelled</option><option value="known">Labelled</option><option value="single">Single site</option><option value="joined">Joined pieces</option></select>'+
     '<select aria-label="Map" id="wArea"></select><input id="wQuery" type="search" aria-label="Tile search" placeholder="Tile ID, pot, M005"></div>'+
     '<p class="hint" id="wCount" aria-live="polite"></p><div id="wList" class="wTiles"></div><button id="wMore">Show more</button>';

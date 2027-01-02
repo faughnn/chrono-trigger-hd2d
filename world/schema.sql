@@ -1,5 +1,5 @@
 PRAGMA foreign_keys=ON;
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 
 CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE eras(era TEXT PRIMARY KEY);
@@ -64,6 +64,7 @@ CREATE TABLE observations(
  property TEXT NOT NULL, value TEXT NOT NULL, basis TEXT NOT NULL, source TEXT NOT NULL
 );
 CREATE TABLE captures(route TEXT, tick INTEGER, scene TEXT REFERENCES scenes, mode TEXT,
+ scroll_x INTEGER, scroll_y INTEGER, brightness INTEGER,
  PRIMARY KEY(route,tick)) WITHOUT ROWID;
 CREATE TABLE model_evidence(instance TEXT REFERENCES instances, route TEXT, tick INTEGER,
  proof TEXT NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(route,tick) REFERENCES captures,

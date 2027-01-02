@@ -1,0 +1,35 @@
+{
+  "counts": {
+    "approved": [
+      0,
+      504
+    ],
+    "identified": [
+      704,
+      4095
+    ],
+    "models": [
+      221,
+      644
+    ],
+    "rules": [
+      2,
+      644
+    ],
+    "support": [
+      382,
+      704
+    ],
+    "tiles": [
+      10,
+      10873
+    ],
+    "views": [
+      4,
+      35
+    ]
+  },
+  "sampled_maps": 44,
+  "scope": "All",
+  "title": "Full Game"
+}
