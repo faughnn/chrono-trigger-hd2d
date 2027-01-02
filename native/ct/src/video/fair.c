@@ -13,6 +13,7 @@
 #include "system/system.h"
 #include "video/guardia.h"
 #include "video/house.h"
+#include "video/interior.h"
 #include "video/present.h"
 #include "video/picture_lines.h"
 #include "video/truce.h"
@@ -36,6 +37,10 @@ _Static_assert(6*(ACTOR_SHEET/16)*(ACTOR_SHEET/16) <= 6*COLS*BATCH, "Actor trian
 _Static_assert(PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
 
 typedef struct Stage {
+    RoomMesh *residence;
+    nshvc_image interior;
+    nshvc_shader sunlight;
+    bool built;
     nshvc_image actors;
     u32 frames[ACTOR_SHEET * ACTOR_SHEET];
     nshvc_image atlas;
@@ -61,6 +66,7 @@ static Stage *stage;
 static const GuardiaPart *parts;
 static unsigned part_count;
 static int place, centre_x, centre_y, origin_x, origin_y, half_w, half_h;
+static bool generated, projecting_cap;
 static bool showing, medieval, outdoors, town, measured;
 static int field_id, cap_height, windows;
 static float floor_focus;
@@ -294,7 +300,7 @@ static void paint(int left, int right)
     }
     /* Read the live curtain tiles. Morning light follows the opening
        animation rather than the number of frames since the game started. */
-    if (place == BEDROOM) {
+    if (place == BEDROOM && !generated) {
         unsigned light = 0;
         for (int y = 44; y < 72; y += 2) {
             for (int x = 382; x < 402; x += 2) {
@@ -305,7 +311,7 @@ static void paint(int left, int right)
         stage->ink[W*H + 128] = 0xff000000u | (light / 140);
     }
     if (!measured) village_art(place, stage->ink + W*H, dot_at);
-    if (place == HOUSE || place == BEDROOM) return;
+    if (!generated && (place == HOUSE || place == BEDROOM)) return;
     for (int y = 0; y < H; y++) {
         int j = y / STEP;
         for (int x = left; x < right; x += STEP) {
@@ -484,7 +490,7 @@ static void separate_parts(int left, int right)
 static void shadows(void)
 {
     bool seen[FIELD_OBJECTS] = {false};
-    bool inside = place == BEDROOM || place == HOUSE;
+    bool inside = generated || place == BEDROOM || place == HOUSE;
     for (unsigned i = 0; i < SPRITES; i++) {
         const Sprite *part = picture.sprites + i;
         unsigned n = part->palette - FIELD_FIGURE_PALETTES;
@@ -495,7 +501,7 @@ static void shadows(void)
         int cx = centre_x - origin_x - SCREEN_WIDTH / 2 + o->screen_x + field_slide_x - field_screen.shake_x;
         int cy = centre_y - origin_y - SCREEN_LINES / 2 + o->screen_y + field_slide_y - field_screen.shake_y;
         /* Actor shadows stay in the middle of the house sheet. */
-        if (inside && (cx < 210 || cx >= 656)) continue;
+        if (!generated && inside && (cx < 210 || cx >= 656)) continue;
         for (int y = -2; y <= (inside ? 17 : 5); y++) {
             if ((unsigned)(cy + y) >= H) continue;
             for (int x = -14; x <= 8; x++) {
@@ -528,16 +534,20 @@ static nshvc_vertex project(float x, float y, float z)
     float dz = z - floor_focus;
     /* The source UV already includes the vertical faces. Bring the high
        vertices forward as the walls rise, keeping the original footprint. */
-    if (measured && !medieval) y += (parts ? .8f : .69f)*dz;
+    bool cut=generated && projecting_cap;
+    if (measured && !medieval && !generated) y += (parts ? .8f : .69f)*dz;
     if (medieval) y += (parts ? .8f : place == FOREST || place == CLEARING ? .48f : .72f) * dz;
     float dx = (x - eye_x) * forward + (y - eye_y) * side;
     float dy = (y - eye_y) * forward - (x - eye_x) * side;
+    /* Preserve the full survey in world space. Only the cutaway
+       silhouette and its depth use the narrow edge seen by the camera.
+       High black pixels on the original floor would cut across the
+       raised rear wall if their depth were left uncut. */
+    if (cut) dz*=.04f;
     float depth = tilt * dy + pitch * dz;
-    /* Scale by distance along the map in layered interiors. Applying
-       perspective to the painted rise as well made the foreground
-       walls lean down. Keep a slight upward and leftward parallax. */
-    float w = 1 - depth / lens;
-    if (parts || (measured && !medieval)) {
+    float w = 1 - (cut ? tilt*dy : depth) / lens;
+    /* Use the distance to the floor line for the painted rise. */
+    if (parts || (measured && !medieval && !generated)) {
         float rise = parts ? .8f : .69f;
         w = 1 - tilt * (dy - rise*dz*forward) / 850;
         dx -= (rise*side + .009f)*dz;
@@ -626,7 +636,7 @@ static void wall_quad(unsigned *n, nshvc_vertex a, nshvc_vertex b, nshvc_vertex 
                       nshvc_vertex d)
 {
     if (*n + 6 > COUNT(stage->faces)) {
-        nshvc_draw_tris(stage->bands[LAYER_1],stage->faces,*n,NULL);
+        nshvc_draw_tris(stage->bands[generated ? LAYER_2 : LAYER_1],stage->faces,*n,NULL);
         *n = 0;
     }
     nshvc_vertex *v = stage->faces + *n;
@@ -676,7 +686,7 @@ static void walls(int left)
             i--;
         }
     }
-    if (n) nshvc_draw_tris(stage->bands[LAYER_1],stage->faces,n,NULL);
+    if (n) nshvc_draw_tris(stage->bands[generated ? LAYER_2 : LAYER_1],stage->faces,n,NULL);
 }
 
 static void draw_parts(nshvc_material m)
@@ -779,14 +789,128 @@ static unsigned market_tile(int x, int y)
     return field_map.tiles[LAYER_1][y][x];
 }
 
+static bool build_room(void)
+{
+    RoomTiles map = {.width=(room_right-room_left)/16,.height=(room_bottom-room_top)/16,
+                     .span=stage->room.height,.tile_set=place_record->tile_set};
+    if (map.width>BAYS || map.height>BAYS) return false;
+    if (!stage->residence) {
+        stage->residence=calloc(1,sizeof *stage->residence);
+        if (!stage->residence) return false;
+        stage->interior=nshvc_image_create(SHEET,LINES,NSHVC_IMAGE_RGBA);
+        stage->sunlight=nshvc_shader_load("interior");
+    }
+    if (!stage->interior.id || !stage->sunlight.id) return false;
+    for (int j=0;j<map.height;j++) for (int i=0;i<map.width;i++) {
+        int x=room_left/16+i,y=room_top/16+j;
+        map.front[j][i]=field_map.tiles[LAYER_1][y][x];
+        map.back[j][i]=field_map.tiles[LAYER_2][y][x];
+    }
+    RoomMesh *r=stage->residence;
+    if (memcmp(&map,&r->map,sizeof map)) {
+        stage->built=room_build(r,&map);
+        if (getenv("CT_TRUCE_TRACE") && stage->built) {
+            for (int i=0;i<r->plan.count;i++) {
+                Placement f=r->plan.props[i];
+                fprintf(stderr,"fixture: %d kind %d at %d %d size %d %d\n",field_id,f.kind,f.x,f.y,f.w,f.h);
+            }
+        }
+    }
+    return stage->built;
+}
+
+/* Signed screen coordinates use the same two 16-bit channels as a
+   source address. The offset also covers the margins outside the view. */
+static u32 screen_point(float x,float y)
+{
+    unsigned a=(unsigned)fmaxf(0,x+512), b=(unsigned)fmaxf(0,y+512);
+    return (a<<8)|((b&255)<<24)|(b>>8);
+}
+
+/* Source texels stay live even when the tile numbers do not change.
+   In particular the opening curtains are animated by the game. */
+static float room_paint(RoomMesh *r,int left)
+{
+    memset(stage->z,0,sizeof stage->z);
+    paint(left,W-left);
+    outline(left);
+    shadows();
+    memcpy(r->sheet[PAINT],stage->ink+W*H,128*sizeof(u32));
+    for (int j=0;j<r->map.height*16;j++) for (int i=0;i<r->map.width*16;i++) {
+        int x=room_left+i,y=room_top+j,s=x-origin_x,t=y-origin_y;
+        u32 dot=(s>=left && s<W-left && t>=0 && t<H) ? stage->ink[t*W+s] : dot_at(x,y);
+        u32 back=tile_dot(field_maps[1].cells+(y/8)*FIELD_MAP_CELLS+x/8,x,y);
+        r->sheet[j][i]=(dot&0xffff0000u)|((back>>8)&0xff00u);
+        r->sheet[j][DOTS+i]=(r->sheet[j][DOTS+i]&0xffff0000u)|(dot&255);
+    }
+    room_reveal(r);
+    /* Supply the same camera to the shader for clipped triangles
+       with no usable interpolated screen position. */
+    r->sheet[PAINT][128]=screen_point(eye_x-room_left,eye_y-room_top);
+    r->sheet[PAINT][129]=screen_point(side*4096,pitch*4096);
+    r->sheet[PAINT][130]=screen_point(half_w,SCREEN_LINES/2+picture_rows_above());
+    for (int i=0;i<r->plan.panes+r->plan.lamps+r->plan.thresholds;i++) {
+        u32 *record=r->sheet[PAINT+1]+3*i;
+        int x=(record[0]>>8)&65535,y=((record[0]&255)<<8)|(record[0]>>24);
+        int z=((record[1]>>16)&255)+(record[1]&255)/2;
+        nshvc_vertex p=project(x+room_left,y+room_top,z);
+        record[2]=screen_point(p.x,p.y);
+    }
+    for (int i=0;i<r->plan.count;i++) {
+        Placement f=r->plan.props[i];
+        if (f.kind!=WINDOW_PANE || r->map.back[f.y/16][f.x/16]!=61) continue;
+        unsigned light=0;
+        for (int y=f.y+12;y<f.y+40;y+=2) for (int x=f.x+14;x<f.x+34;x+=2) {
+            unsigned c=r->sheet[PAINT][(r->sheet[y][x]>>16)&127];
+            light+=(c>>8)&255;
+        }
+        float gate=unit((light/(140.f*255)-.48f)/.36f);
+        return gate*gate*(3-2*gate);
+    }
+    return 1;
+}
+
+static void draw_room(int left,int width,int height,float t)
+{
+    RoomMesh *r=stage->residence;
+    float gate=room_paint(r,left);
+    nshvc_image_write(stage->interior,r->sheet);
+    for (int band=0;band<2;band++) {
+        nshvc_material m={.image=stage->interior,.shader=stage->sunlight,
+            .inputs={band==LAYER_1,r->plan.panes+r->plan.lamps+r->plan.thresholds,t,gate,zoom,width,height,PAINT}};
+        nshvc_draw_list_clear(stage->bands[band],width,height);
+        unsigned n=0;
+        for (unsigned i=0;i<r->panels;i++) {
+            if (band==LAYER_1 && (r->sheet[RECORDS+i/128][(i%128)*8+5]&255)!=1) continue;
+            nshvc_vertex corner[4];
+            for (int j=0;j<4;j++) {
+                Point3 p=r->corners[i][j];
+                corner[j]=project(room_left+p.x,room_top+p.y,p.z);
+                corner[j].u=(i%128)*128+1+64*(j&1);
+                corner[j].v=(i/128)*128+1+64*(j/2);
+            }
+            static const int order[]={0,1,2,2,1,3};
+            for (int j=0;j<6;j++) stage->faces[n++]=corner[order[j]];
+            if (n==sizeof stage->faces/sizeof stage->faces[0]) {
+                nshvc_draw_tris(stage->bands[band],stage->faces,n,&m);
+                n=0;
+            }
+        }
+        if (n) nshvc_draw_tris(stage->bands[band],stage->faces,n,&m);
+    }
+    projecting_cap=true;
+    walls(left);
+    projecting_cap=false;
+}
+
 static void draw(void)
 {
     int width = half_w * 2, height = half_h * 2;
-    bool indoor = place == BEDROOM || place == HOUSE;
+    bool indoor = generated || place == BEDROOM || place == HOUSE;
     bool market = place == NORTH || place == SOUTH;
     /* The house has a slightly off-axis lens. Its target moves
        independently of the field origin. Actors share the same transform. */
-    bool loft = place == BEDROOM;
+    bool loft = generated ? stage->residence->plan.kinds[STAIRS_DOWN] != 0 : place == BEDROOM;
     float yaw = indoor ? (loft ? -.064f : .046f) : 0;
     eye_x = centre_x - (loft ? 6 : 0);
     eye_y = centre_y - (loft ? 14 : indoor ? 8 : 0);
@@ -796,7 +920,7 @@ static void draw(void)
         eye_x += 2 * offset;
         yaw += .027f * offset;
     }
-    if (measured && !medieval) {
+    if (!generated && measured && !medieval) {
         yaw = .022f;
         eye_y -= 4;
     }
@@ -815,14 +939,15 @@ static void draw(void)
     pitch = indoor ? .682f : market ? .725f : .90f;
     if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
     if (parts) pitch = .768f;
-    if (measured && !medieval) pitch = outdoors ? .81f : .765f;
+    if (!generated && measured && !medieval) pitch = outdoors ? .81f : .765f;
     tilt = sqrtf(1 - pitch * pitch);
     zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
     if (medieval) zoom = place == CLEARING ? 1.16f : place == NAVE || place == SANCTUARY ? 1.04f : 1.095f;
-    if (measured && !medieval) zoom = 1.074f;
+    if (!generated && measured && !medieval) zoom = 1.074f;
     if (parts) zoom = place == QUEEN ? 1.114f : 1.077f;
     int left = ((W / 2 - half_w * 13 / 10 - 8) / STEP) * STEP;
     float t = game.time.frames/60.0f + game.time.seconds + game.time.minute_ones*60;
+    if (generated) { draw_room(left,width,height,t); return; }
     nshvc_material m = { .image = stage->sheet, .shader = stage->shader,
         .inputs = { 0, place, t, origin_x, origin_y, width, height, H } };
     if (!indoor) build_stage();
@@ -882,6 +1007,7 @@ void fair_prepare(bool allow, bool trace)
 {
     int last = showing ? field_id : -1;
     showing = false;
+    generated = false;
     const Layer *a = picture.layer, *b = a+1;
     /* The nave and the gallery draw their actors and floor on the sub
        screen. The stained glass is composited over them by layer 3. */
@@ -952,17 +1078,30 @@ void fair_prepare(bool allow, bool trace)
             room_bottom = ((stage->room.bottom+1)/2)*16;
         }
     }
-    if (!arrange_parts()) return;
-    cap_height = parts ? WALL_CAP : 0;
+    generated = town && !getenv("CT_TRUCE_REFERENCE") && build_room();
+    if (generated) {
+        const RoomPlan *p=&stage->residence->plan;
+        parts=NULL;
+        part_count=0;
+        measured=true;
+        cap_height=p->ceiling;
+        windows=p->panes;
+        if (trace && last!=field_id)
+            fprintf(stderr,"interior: field %d fixtures %d faces %u windows %d lamps %d\n",
+                field_id,p->count,stage->residence->panels,p->panes,p->lamps);
+    } else {
+        if (!arrange_parts()) return;
+        cap_height = parts ? WALL_CAP : 0;
+    }
     if (measured || town) {
-        if (place == HOUSE || place == BEDROOM) {
+        if (!generated && (place == HOUSE || place == BEDROOM)) {
             if (!village_ceiling(place,stage->room.height)) return;
-        } else if (measured && !outdoors) {
+        } else if (!generated && measured && !outdoors) {
             cap_height = stage->room.height + (place == HALL ? 64 : 0);
         }
         if (trace && last != field_id) {
             int cap = cap_height;
-            if (place == HOUSE || place == BEDROOM) {
+            if (!generated && (place == HOUSE || place == BEDROOM)) {
                 const HouseWindow *w = house_window(place);
                 cap = (int)fmaxf(stage->room.height,w->sill+w->height);
             }
@@ -1082,7 +1221,8 @@ static nshvc_vertex footing(int x, int y)
 {
     int wx = centre_x + x - SCREEN_WIDTH/2, wy = centre_y + y - SCREEN_LINES/2;
     float z = medieval ? guardia_ground(place,wx,wy) : floor_z(wy);
-    if (place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
+    if (generated) z=room_support(&stage->residence->plan,wx-room_left,wy-room_top);
+    if (!generated && place == BEDROOM && wx > 401 && wx < 441 && wy >= 112 && wy < 158) z = 14 * unit((wx - 401) / 12.f);
     return project(wx, wy, z);
 }
 
@@ -1112,7 +1252,7 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
     enum { ACROSS = ACTOR_SHEET/16 };
     if (!showing || medieval || !field_sprite_tiles.tiles ||
         !(picture.main & SHOW_SPRITES) || count > ACROSS*ACROSS) return count;
-    switch (place) {
+    if (!generated) switch (place) {
     case HOUSE: case BEDROOM: case SOUTH: case NORTH: case TENT:
     case WEST: case EAST: break;
     default: return count;

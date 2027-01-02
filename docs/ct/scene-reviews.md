@@ -140,3 +140,51 @@ On Linux the [model and measurement tests](../../TRUCE.md#check-the-models-witho
 python3 native/ct/tests/truce.py "$PWD/build/null/ct"
 python3 native/ct/tests/present.py "$PWD/build/null/ct" --branch truce-east --branch truce-inn --branch lab-west --branch castle --branch tent --branch gato --branch dance --jobs 2
 ```
+
+### Residential conversion
+
+Compare against `adc83f0` on Linux, Vulkan, English data, 800 by 600, CRT enabled. [Run the three views](../../TRUCE.md#inside-cronos-house) with the same input recording. All 15 house frames in reference mode matched the saved pre-change pixels exactly. The live game remains the reference for contents and timing.
+
+The renderer reached 20 distinct fields using residential sets 2 and 38 through ordinary input recordings. Nineteen entered the generated path. Fields 1, 2, 13 to 18, 52 to 54 and 56 use layout 60. Fields 50, 51 and 55 use 61. Fields 3 and 9 use 83. Fields 4 and 10 use 84. Field 12 also uses 60 but remains on the earlier measured renderer. These numbers describe renderer selection. They do not imply approval of every camera angle, interaction or object.
+
+| Source evidence | Conversion and rejection check |
+| --- | --- |
+| The loaded map gives two 16-dot layers, scroll bounds, 8-dot cells and ground samples. | Measure a wall from adjacent supporting columns. Fold continuous courses at the floor line. Reject concealed corners and use the original print for unknown details. Clear the complete plan on a failed build. The cutaway compresses the black silhouette and its depth near the camera. The unprojected survey remains available. |
+| Two matching rows of three kitchen tiles in either direction. Three distinct bed rows plus a footboard or solid boundary. | The oven and sink exchange sides in fields 1 and 15. Field 16 has two beds with shortened prints. Field 52 repeats the east house. Removing a counter joint or bed edge must remove that classification. Shared woodworking dimensions and texture cuts are estimates for these tile families. |
+| The field 2 script changes a top joint from 270 to 320. The lower rail and recess persist. | Both states produce the same flight. A missing lower joint leaves an ordinary rail. The paired flights on field 3 rise in opposite directions from the door. Check 4,270 and 4,850 at home, then 7,130 on the lab route. |
+| Window sequences on the second layer, a lamp bracket, desk lamp or threshold. | Sample live curtain brightness, project beams through the opening and test for blocking surfaces. The little wall lamp already has a painted flame. Do not light the adjacent kitchen cupboard as another window. Set 38 uses curtain numbers as flooring. The field 4 workbench at 6,730 exposed this false match. |
+| Both counter ends and continuous middle tiles on two layers in seven sampled fields, including Truce Market. | The top supports the bell in field 17 at 6,640. The previous trial hid its lower half. Do not raise the aisle or the person behind the counter. Reject a gap in either row. |
+| The 31-row Truce Inn view at 7,100 includes beds above a second walkable gallery. | A single support plane covered part of the gallery and rail. Use the existing measured renderer for connected rectangles over 20 rows after splitting at full dividers. This conservative limit is based on the sampled rooms. Replace it with connected storey detection before accepting the inn. |
+| Fields 9 and 10 at 7,500, reached on separate lab branches. | Near clipped triangles returned invalid screen positions. Recover them from the face and camera. Check the open floor beside each flight for bright triangles and the lower corners for stray beams. |
+
+#### Provisional house review
+
+The scores use the [residential checks](../../FIDELITY.md#residential-benchmark) and full, half or zero credit. No location below has final approval. Play has partial credit throughout because these recordings do not establish every approach, optional conversation and save restoration.
+
+| Field and update | Layout | Art | Structure | Objects | Light | Framing | Play | Total | Observed differences |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 2 at 3,570, 4,270 and 4,850 | 25 | 25 | 5 | 5 | 5 | 10 | 7.5 | 82.5 | The window header sits lower than in the reference. The shaft across the boards is shorter. The rail persists through the script swap. |
+| 1 at 5,030 and 5,880 | 25 | 25 | 5 | 5 | 5 | 10 | 7.5 | 82.5 | The counter, plant, stair and clock are separate. The back wall is less continuous above the cabinet and the spindles are darker than the reference. Dialogue remains legible. |
+| 15 at 6,540 | 25 | 25 | 10 | 2.5 | 5 | 5 | 7.5 | 80 | The mirrored kitchen holds. The bright bed loses headboard detail, the left chair is close to the crop and several small items are still part of the tabletop print. |
+| 16 at 6,600 | 25 | 25 | 5 | 5 | 5 | 10 | 7.5 | 82.5 | Two shortened beds and a wider table use the same shapes. Check the footboard cut and the bright patches along the southern aisle. |
+
+The supported spans were 64 dots upstairs (4 of 13 columns), 72 downstairs (8 of 17), 56 in the east home (6 of 18) and 56 in the west home (13 of 21). Frames require clearance of 66, 72, 64 and 64 respectively. The frame dimensions are modelling decisions. The original ground and sprite priority data do not contain these dimensions.
+
+#### Reproduction
+
+Use the English build and environment from [the route guide](../../TRUCE.md#build-on-linux). Run its standalone model, measurement and interior tests. The interior test also ran with address and undefined behaviour sanitizers. The tests cover the shifted and reversed kitchen, repeated and truncated fittings, the moving stair joint, two windows, the workbench floor, an empty material sheet, support under the bell, source changes and the light limit.
+
+```sh
+ninja -C build/linux ct
+ninja -C build/null ct
+export PORT_RESDIR="$PWD/build/null"
+python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 3 \
+    --branch truce-east --branch truce-west --branch truce-inn --branch truce-market \
+    --branch lab-east --branch lab-west --branch porre-residence
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 4 \
+    --branch truce-manor --branch ferry --branch lab-rear --branch porre-inn \
+    --branch porre-market --branch snail-stop --branch porre-manor --branch porre-ticket
+```
+
+Both builds and the standalone checks passed. Through the first Gate, the 28,200-update English replay matched story timing and stereo mixes exactly. All 15 optional branches above passed. The two Truce homes and Porre residence also passed a second run with minimum fixture counts and exact window and lamp counts enabled. The three-view comparison uses matching English inputs and updates. Only the sampled views were inspected. The 13-page phone report, source captures and game data stay outside Git.

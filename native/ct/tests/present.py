@@ -98,6 +98,37 @@ def roads(log):
         yield len(seen), set(exits.values())
 
 
+# Minimum evidence from the English recording. Counts can increase as new
+# families are recognised. Keep the two rooms in the house independent
+# of the two test residences and the second use of the east layout.
+RESIDENCES = {
+    # field: (minimum placements, windows, lamps)
+    1: (14, 1, 1),
+    2: (6, 1, 1),
+    15: (9, 2, 0),
+    16: (10, 2, 0),
+    52: (9, 2, 0),
+}
+
+
+def check_interiors(branch, expected, log):
+    missing = set(expected) & RESIDENCES.keys()
+    for line in log.splitlines():
+        if not line.startswith('interior: field '):
+            continue
+        _, _, field, _, pieces, _, faces, _, windows, _, lamps = line.split()
+        field = int(field)
+        if int(pieces) <= 0 or int(faces) <= 0:
+            raise ValueError(f'{branch} empty interior in {line}')
+        if field in RESIDENCES:
+            minimum, panes, lights = RESIDENCES[field]
+            if int(pieces) < minimum or int(windows) != panes or int(lamps) != lights:
+                raise ValueError(f'{branch} check the fittings and light sources in {line}')
+            missing.discard(field)
+    if missing:
+        raise ValueError(f'{branch} missing tile-built interiors {missing}')
+
+
 def check_trace(branch, log):
     covered = {1, *(place for _, _, path in BRANCHES.values() for place in path)}
     for size, exits in roads(log):
@@ -126,6 +157,8 @@ def check_trace(branch, log):
     missing = set(expected) - fields - {496}
     if missing:
         raise ValueError(f'{branch} missing enhanced fields {missing}')
+    # A fallback also draws an enhanced field. Check the generator separately.
+    check_interiors(branch, expected, log)
     if set(visible) != set(range(1, 16)):
         raise ValueError(f'{branch} missing overworld fade levels')
     print(f'{branch} OK {expected}, {len(visible)} visible world frames', flush=True)
@@ -138,6 +171,7 @@ def check(exe, branch):
         replay.write_text(events)
         env = dict(os.environ, PORT_SAVEDIR=root, CT_TRUCE_TRACE='1', CT_TRUCE_ROADS='1')
         env.pop('CT_TRUCE_ORIGINAL', None)
+        env.pop('CT_TRUCE_REFERENCE', None)
         run = subprocess.run([exe, '--headless', '--ahead', '0', '--input', str(replay),
                               '--updates', str(duration)], env=env, stderr=subprocess.PIPE, text=True, timeout=1800)
         if run.returncode:

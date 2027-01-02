@@ -50,6 +50,20 @@ Trial sprite lighting, light shafts and shaped foliage on matched moving samples
 - Mark a comparison as inspected only after looking at both frames. Check for missing and extra objects on each side of the main landmark, then check the gaps between them. Record visible differences separately from replay results.
 - Treat a failed rejection condition, changed walkable route, misplaced interaction, substituted landmark texture, obscured prompt or event or game-state difference as a blocker. An untested check stays open. Do not approve the rest of a route by averaging scores.
 
+### Residential benchmark
+
+Keep both floors of the hand-built house available using `CT_TRUCE_REFERENCE=1`. The English game supplies the contents, layout, timing and colours. The reference shows the level of detail expected from automatic construction. Use the same input recording, update, viewport and filter for all three views. Never place a prop using the reference camera or a field number.
+
+| Existing score | Required evidence in the generated view |
+| --- | --- |
+| Layout and artwork | Check each bed, window, cabinet, chair, clock, dish, rug and opening against both live layers. Require the same count, facing and supporting surface. Preserve the gaps behind and between them. Check the original before copying any detail from the reference. |
+| Architecture | Compare both sides of each landing, the bed notch, cupboard line, stair recess and black perimeter. Check the surveyed span separately from lintel clearance. The cutaway must leave the playable floor visible without floating edges. |
+| Independent objects | Look under the table and through the balusters. Require distinct legs and supports, a raised seat and back, a shaped quilt, continuous stair rails and separate worktops where the source has them. A high face count alone earns no credit. |
+| Light and framing | At the same update compare the closed curtains, open curtains, light on the floor, falloff behind furniture and actor contact shadows. Count visible light sources. Avoid double lamps and windows. Keep the same subject in focus in both neighbouring residences. |
+| Play | Inspect waking, getting out of bed, the landing change, dialogue and leaving home. Move past each type of raised object from both sides. A backing, shadow or hidden layer must never draw over the actor in an open passage. |
+
+Repeat the successful recognition in a different layout, including a mirrored kitchen or additional bed. Test a deliberately damaged signature and a script-driven change. A fallback keeps the previous view playable and must be listed separately in the review. Withhold approval until every existing sign-off requirement and these checks pass. Extend a shared rule when a comparison fails.
+
 ## Sign-off
 
 Capture the same update with the enhanced view on and off, using the same game data, inputs, camera scroll and aspect ratio. Keep a wide frame, a close interaction and a frame with movement or dialogue. Check a phone-sized copy and inspect the original pixels at full size. Score each row at full, half or zero credit for complete, partial or failed work. Require **90/100 per location** and pass every mandatory check. Log the map, update, score, reason for any deduction and a comparison. Never average a weak room into a passing route.

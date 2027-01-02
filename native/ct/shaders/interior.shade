@@ -1,0 +1,152 @@
+/* The left half of the sheet carries source, backing, revealed floor
+   and priority. The right half carries blocking height and foot shadows.
+   Starting at row 512 each surface uses eight texels for the four local
+   corners, source position, extent and finish, UV range, and lighting.
+   The palette, camera and light records follow the last complete row. */
+float noiseAt(vec2 p) {
+    vec3 n=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
+    n+=dot(n,n.yzx+19.19);
+    return fract((n.x+n.y)*n.z);
+}
+float halo(vec2 p) { return exp(-min(dot(p,p),24.)); }
+float source(vec3 v,vec3 r) { return exp(-min(dot(v/r,v/r),24.)); }
+vec4 dataAt(ivec2 p) { return floor(nshvc_image(p)*255.+.5); }
+
+float dust(vec2 v,float t) {
+    vec2 p=(v+vec2(.84*t+.65*sin(t+.045*v.y),2.7*t))*.093;
+    float n=noiseAt(floor(p));
+    vec2 d=fract(p)-.5+.30*sin(vec2(7.5,35.)*n+vec2(1.02,.76)*t);
+    return smoothstep(.60,1.,n)*exp(-min(dot(d,d)*335.,24.))*(.64+.35*sin(t*2.+n*31.));
+}
+
+vec2 address(vec4 c) { return c.rb*256.+c.ga; }
+float heightAt(vec2 xy) {
+    return nshvc_image_between(vec2(512.,0.)+clamp(xy,vec2(.5),vec2(511.5))).r*255.;
+}
+
+float sunshine(vec3 pos,vec3 window,vec2 size) {
+    float run=pos.y-window.y;
+    vec2 pane=pos.xz+run*vec2(.36,.51)-window.xz;
+    float edge=(1.-smoothstep(size.x*.5-2.,size.x*.5+2.,abs(pane.x)))
+              *smoothstep(-2.,2.,pane.y)*smoothstep(-2.,2.,size.y-pane.y);
+    if(run<0. || edge<.001) return 0.;
+    float bar=min(abs(pane.y-size.y*.48),abs(pane.y-size.y*.88));
+    if(size.x>20.) bar=min(min(bar,abs(pane.x)),abs(pane.y-size.y*.71));
+    float transmission=1.;
+    for(int i=1;i<=16;i++) {
+        float stepY=run*float(i)/16.;
+        float blocker=heightAt(pos.xy+vec2(.36,-1.)*stepY);
+        transmission=min(transmission,smoothstep(-1.,1.,pos.z+.51*stepY+1.-blocker));
+    }
+    return edge*(.15+.85*smoothstep(.35,2.,bar))*transmission;
+}
+
+vec3 palette(float n) { return nshvc_image(ivec2(int(n),int(nshvc_input(7)))).rgb; }
+
+// A triangle clipped at the limit of a scrolling room can have a
+// non-finite pixel varying. Recover its screen position from the same
+// camera and the face point before computing focus and lamp halos.
+vec2 screenAt(vec3 p) {
+    vec2 pix=nshvc_pixel();
+    if(!any(isnan(pix)) && !any(isinf(pix))) return pix;
+    int row=int(nshvc_input(7));
+    vec2 eye=address(dataAt(ivec2(128,row)))-512.;
+    vec2 angles=(address(dataAt(ivec2(129,row)))-512.)/4096.;
+    vec2 centre=address(dataAt(ivec2(130,row)))-512.;
+    float side=angles.x, pitch=angles.y;
+    float forward=sqrt(1.-side*side), tilt=sqrt(1.-pitch*pitch);
+    vec2 d=p.xy-eye;
+    vec2 xy=vec2(dot(d,vec2(forward,side)),dot(d,vec2(-side,forward)));
+    float w=1.-(tilt*xy.y+pitch*p.z)/435.;
+    return centre+nshvc_input(4)*vec2(xy.x,pitch*xy.y-tilt*p.z)/w;
+}
+
+vec4 shade(vec2 uv) {
+    ivec2 at=ivec2(int(uv.x/128.)*8,512+int(uv.y/128.));
+    vec2 q=clamp((mod(uv,128.)-1.)/64.,0.,1.);
+    vec4 extent=dataAt(at+ivec2(5,0));
+    vec4 rangeUV=dataAt(at+ivec2(6,0));
+    vec2 st=mix(rangeUV.xy,rangeUV.zw,q)/64.;
+    vec2 start=address(dataAt(at+ivec2(4,0)));
+    vec2 point=start+clamp(st*extent.xy,vec2(.5),extent.xy-.5);
+    vec4 pixel=dataAt(ivec2(point));
+    int kind=int(extent.b);
+    if((kind==1 && pixel.a>128. && pixel.b!=255.) != (nshvc_input(0)>.5)) return vec4(0.);
+    float n=kind==1?pixel.b:pixel.r;
+    if(kind!=1 && n==255.) n=pixel.g;
+    if(n==0.) return vec4(0.);
+    if(n==255.) return vec4(0.,0.,0.,1.);
+    vec4 a=dataAt(at),b=dataAt(at+ivec2(1,0));
+    vec4 c=dataAt(at+ivec2(2,0)),d=dataAt(at+ivec2(3,0));
+    vec3 p=mix(mix(a.rgb,b.rgb,q.x),mix(c.rgb,d.rgb,q.x),q.y)*vec3(2.,2.,1.)-vec3(0,0,32);
+    vec3 albedo=palette(n);
+    vec3 surface=nshvc_image(at+ivec2(7,0)).rgb;
+    float t=nshvc_input(2);
+    vec2 pix=screenAt(p);
+    vec2 offset=pix/vec2(nshvc_input(5),nshvc_input(6))-.5;
+    float nearEdge=smoothstep(.255,.49,offset.y);
+    float blur=max(nearEdge,smoothstep(.29,.55,-offset.y)*.8);
+    if(blur>.01) {
+        vec3 soft=vec3(0.);
+        for(int i=0;i<4;i++) {
+            vec2 tap=vec2(i<2?1.:0.,i<2?0.:1.)*(i%2==0?blur:-blur);
+            vec4 tex=dataAt(ivec2(clamp(point+tap,start+.5,start+extent.xy-.5)));
+            float value=kind==1?tex.b:tex.r;
+            soft+=value==0. || value==255.?albedo:palette(value);
+        }
+        albedo=mix(albedo,soft*.25,blur*.86);
+    }
+    if(kind==4) albedo*=vec3(.69,.66,.68);
+    if(kind==5) albedo*=.63;
+    if(kind==2) albedo*=.78;
+    float contacts=nshvc_image_between(vec2(512.,0.)+p.xy).b*(1.-smoothstep(.2,5.,p.z));
+    float shadow=1.-.83*contacts;
+    for(int i=1;i<=4;i++) {
+        float reach=3.5*float(i);
+        float blocker=heightAt(p.xy+vec2(.36,-1.)*reach);
+        shadow*=1.-.12*smoothstep(.14,.98,(blocker-p.z)/reach);
+    }
+    float gate=nshvc_input(3);
+    vec3 colour=albedo*mix(vec3(.50,.60,.91),vec3(.97,.947,1.),gate)*(.37+.74*surface.r)*shadow;
+    if(kind==3) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.23,1.16,.94),gate)+vec3(.08,.063,.03)*gate;
+    for(int i=0;i<int(nshvc_input(1));i++) {
+        ivec2 record=ivec2(3*i,int(nshvc_input(7))+1);
+        vec3 info=dataAt(record+ivec2(1,0)).rgb;
+        vec3 centre=vec3(address(dataAt(record)),info.x);
+        vec2 delta=pix-(address(dataAt(record+ivec2(2,0)))-512.);
+        vec2 size=info.yz;
+        if(size.x==0.) {
+            if(size.y==1.) {
+                colour+=vec3(1.,.80,.51)*source(p-centre,vec3(23,39,19))*(.106+albedo*.84);
+                continue;
+            }
+            float flame=source(p-centre,vec3(24,22,28))*(.94+.045*sin(6.7*t)+.028*sin(11.*t));
+            colour+=(vec3(.83,.40,.10)*albedo+vec3(.138,.054,.013))*flame;
+            colour+=vec3(.68,.32,.073)*.49*halo(delta/vec2(9,11))*(.95+.05*sin(6.7*t));
+            continue;
+        }
+        float pool=gate*source(p-centre-vec3(0,6,16),vec3(47,54,43));
+        float direct=gate*sunshine(p,centre,size);
+        colour+=vec3(1.,.75,.43)*pool*(.032+albedo*.26);
+        colour+=(albedo*vec3(1.93,1.46,.88)+vec3(.102,.068,.025))*direct*(.06+1.43*surface.g)*mix(.53,1.,smoothstep(20.,65.,p.y-centre.y));
+        float radius=.4*size.x+max(0.,delta.y)*.106;
+        float direction=(delta.x+.42*delta.y)/max(1.,radius);
+        // Beyond three radii the shaft is below one palette step.
+        // Leave the room's surface lighting untouched in the wings.
+        float glow=halo(delta/vec2(28,28));
+        colour+=vec3(1.,.77,.435)*gate*.23*glow;
+        if(abs(direction)<3. && delta.y > -15.) {
+            float shaft=halo(vec2(direction,delta.y/106.))*smoothstep(-15.,12.,delta.y);
+            float gaps=.54+.46*smoothstep(.08,.78,abs(sin(direction*6.2)));
+            float motes=dust(delta,t);
+            colour+=vec3(1.,.77,.435)*gate*(.25*shaft*gaps+motes*(.24*glow+.92*shaft));
+        }
+    }
+    colour+=vec3(.014,.017,.041)*(.56+.44*surface.r);
+    float focus=1.-.50*nearEdge-.12*smoothstep(.28,.55,-offset.y);
+    colour=mix(colour,vec3(.038,.041,.087),nearEdge*.38);
+    colour*=focus*(.45+.55*smoothstep(-13.,1.,p.z))*(1.-.55*dot(offset,offset));
+    vec3 bright=max(colour-.65,vec3(0));
+    colour=min(colour,vec3(.65))+.35*(1.-exp(-bright/.35));
+    return vec4(clamp(colour,0.,1.),1.);
+}
