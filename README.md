@@ -1,5 +1,7 @@
 # Chrono Trigger HD-2D
 
+Forked from the [Chrono Trigger decompilation and native port](https://github.com/jeff-strutb/chronotrigger) by Jeffrey Wilbur of Strut B, LLC.
+
 We're rebuilding the world of *Chrono Trigger* in 3D while keeping the original pixel art, character sprites and gameplay. This fork adds a second renderer to the native port. **Press H while playing** to switch between the original game and the enhanced view at the same moment.
 
 [Play on Mac](TRUCE.md#play-on-mac) · [Build on Linux](TRUCE.md#build-on-linux) · [Explore the atlas](docs/ct/scene-catalog.md) · [View scene scores](docs/ct/scenes.csv)
