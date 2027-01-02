@@ -274,7 +274,7 @@ static void loft(void)
     casement();
     writing_desk();
     library();
-    bed_frame(168, 96);
+    bed_frame(168, 96, 0);
     for (int i = 0; i < 7; i++) {
         float z = -i * 2.5f;
         timber(WALNUT, 104, 178 + i * 4, z - 3, 48, 4, 3);

@@ -107,25 +107,25 @@ def roads(log):
 RESIDENCES = {
     # field: (minimum placements, windows, lamps)
     1: (14, 1, 1),
-    2: (6, 1, 1),
-    3: (4, 0, 0),  # The rear scroll rectangle uses a different set below.
-    4: (9, 0, 3),
-    9: (5, 1, 0),
-    10: (7, 1, 2),
-    12: (26, 2, 6),
-    13: (10, 3, 0),
-    14: (5, 1, 2),
+    2: (7, 1, 1),
+    3: (7, 0, 0),  # The rear scroll rectangle uses a different set below.
+    4: (12, 0, 3),
+    9: (8, 1, 0),
+    10: (9, 1, 2),
+    12: (27, 2, 6),
+    13: (13, 3, 0),
+    14: (6, 1, 2),
     15: (9, 2, 0),
-    16: (10, 2, 0),
-    17: (4, 0, 1),
-    18: (11, 2, 1),
-    50: (14, 3, 1),
-    51: (3, 1, 1),
+    16: (11, 2, 0),
+    17: (6, 0, 1),
+    18: (15, 2, 1),
+    50: (18, 3, 1),
+    51: (5, 1, 1),
     52: (9, 2, 0),
-    53: (8, 0, 2),
-    54: (6, 1, 1),
-    55: (14, 2, 3),
-    56: (10, 2, 1),
+    53: (11, 0, 2),
+    54: (12, 1, 1),
+    55: (15, 2, 3),
+    56: (13, 2, 1),
 }
 
 
@@ -146,7 +146,7 @@ def check_interiors(branch, expected, log):
         if field in RESIDENCES:
             minimum, panes, lights = RESIDENCES[field]
             if field == 3 and int(windows) == 2:
-                minimum, panes = 8, 2
+                minimum, panes = 11, 2
             if int(pieces) < minimum or int(windows) != panes or int(lamps) != lights:
                 raise ValueError(f'{branch} check the fittings and light sources in {line}')
             missing.discard(field)

@@ -77,6 +77,22 @@ static bool deep_sill(const RoomTiles *m,int x,int y)
            m->front[j+3][i+1]==0 && m->front[j+3][i+2]==0);
 }
 
+/* A counter can turn at either end. Require a matching corner and
+   post at the front and an unbroken run back to a cap or skirting. */
+static void returns(const RoomTiles *m,RoomPlan *p,Placement f)
+{
+    int j=f.y/16;
+    for (int side=0;side<2;side++) {
+        int i=(f.x+side*(f.w-16))/16;
+        if (m->back[j][i]!=350+side) continue;
+        int k=j;
+        while (k>0 && m->back[k-1][i]==346) k--;
+        if (k>0 && m->back[k-1][i]==330) k--;
+        else if (j-k<2 || k<2 || m->back[k-1][i]!=20 || m->back[k-2][i]!=4) continue;
+        place(p,COUNTER_RETURN,i,k,1,j-k);
+    }
+}
+
 bool room_plan(const RoomTiles *m, RoomPlan *p)
 {
     *p=(RoomPlan){.complete=true,.ceiling=m->span};
@@ -98,8 +114,16 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
             if (h>1 && (b[0]==350 || b[0]==331) && below[0]==347) {
                 int n=1;
                 while (n<w && b[n]==332 && lower[n]==348) n++;
-                if (n>1 && n<w && b[n]==(b[0]==350 ? 333 : 351) && below[n]==349)
+                if (n>1 && n<w && below[n]==349 &&
+                    (b[n]==351 || (b[0]==350 && b[n]==333)))
                     place(p,SHOP_COUNTER,i,j,n+1,2);
+            }
+            /* A narrow freestanding surface terminates in an end
+               grain instead of turning across the room. */
+            if (b[0]==330 && h>=3 && lower[0]==346) {
+                int n=2;
+                while (n<h && m->back[j+n][i]==346) n++;
+                if (n<h && m->back[j+n][i]==329) place(p,COUNTER_RETURN,i,j,1,n+1);
             }
             if (h>1 && b[0]==463 && lower[0]==479) place(p,ICEBOX,i,j,1,2);
             if (h>1 && b[0]==392 && lower[0]==408) place(p,DRAWER,i,j,1,2);
@@ -108,6 +132,13 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
             if (j>0 && h>=3 && w>=2 && b[0]==377 && b[1]==378 && lower[0]==393 && lower[1]==394 &&
                 m->back[j+2][i]==409 && m->back[j+2][i+1]==410)
                 place(p,SHELF,i,j,2,3);
+            /* The workshop omits the plinth. Require its two
+               upper courses as well as both bases, since 377/378
+               alone can also belong to a taller cupboard. */
+            if (m->tile_set==38 && h>=3 && w>=2 && sequence(b,361,2) &&
+                sequence(lower,377,2) && sequence(m->back[j+2]+i,393,2) &&
+                (h==3 || !sequence(m->back[j+3]+i,409,2)))
+                place(p,LOW_SHELF,i,j,2,3);
             if (h>1 && b[0]==16 && lower[0]==32) place(p,LANTERN_WALL,i,j,1,2);
             if (h>=3 && ((a[0]==233 && b[0]==101) || (a[0]==234 && b[0]==100)) &&
                 lower[0]==b[0]+16 && m->back[j+2][i]==b[0]+32)
@@ -127,6 +158,16 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
             }
             if (h>1 && a[0]==388 && below[0]==404) place(p,CHAIR,i,j,1,2);
             if (h>1 && a[0]==389 && below[0]==405) place(p,STOOL,i,j,1,2);
+            if (h>1 && a[0]==387 && below[0]==403) place(p,RIGHT_CHAIR,i,j,1,2);
+            if (m->tile_set==2 && (a[0]==471 || (a[0]==453 && w>1 && a[1]==471)))
+                place(p,OPEN_BASKET,i,j,1,1);
+            if (m->tile_set==2 && a[0]==454 && h>=2) {
+                int n=1;
+                while (n<h && m->front[j+n][i]==470) n++;
+                if (n<h && m->front[j+n][i]==469) place(p,CANE_JAR,i,j,1,n+1);
+                else if (n>1 && n<h && m->front[j+n][i]==123 && !m->back[j+n][i])
+                    place(p,CANE_JAR,i,j,1,n);
+            }
             if (h>1 && a[0]==355 && below[0]==371) place(p,SIDE_CHAIR,i,j,1,2);
             if (h>=4 && a[0]==352 && m->front[j+3][i]==400) {
                 for (int n=1;n<w && n<=6;n++) {
@@ -156,6 +197,12 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
                 m->back[j+2][i+1]==50 && m->front[j+3][i+1]==321 &&
                 (m->front[j+3][i]==320 || m->front[j+3][i]==360) &&
                 (m->front[j+3][i+2]==322 || m->front[j+3][i+2]==357);
+            /* A stair at the edge of a cropped floor has only the
+               lower rail and the joint at the back of the recess. */
+            if (w>=3 && h>=3 && sequence(below,320,3) && b[1]==50 &&
+                lower[1]==284 && (a[2]==262 || a[2]==268) &&
+                (lower[2]==278 || lower[2]==319) && m->front[j+2][i]==123)
+                place(p,SHORT_LANDING,i,j,3,2);
             if (well) place(p,STAIRS_DOWN,i,j,3,4);
             else if (h>1 && a[0]==320 && below[0]==264) {
                 int n=1;
@@ -175,8 +222,11 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
             }
         }
     }
-    for (int i=0,count=p->count;i<count;i++)
-        if (p->props[i].kind==RAILING) gallery(m,p,p->props[i]);
+    for (int i=0,count=p->count;i<count;i++) {
+        Placement f=p->props[i];
+        if (f.kind==RAILING) gallery(m,p,f);
+        if (f.kind==SHOP_COUNTER) returns(m,p,f);
+    }
     if (p->lamps+p->panes+p->thresholds>ROOM_LIGHTS) p->complete=false;
     return p->complete;
 }
@@ -186,7 +236,7 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
 /* A face addresses a rectangle on this instance's live print. Keeping
    the source address separate from the vertices lets a script repaint
    either layer without rebuilding the furniture. */
-enum { GROUND=FINISHES, MASONRY, LINING, FINISH_COUNT };
+enum { GROUND=FINISHES, MASONRY, LINING, SETTING, RIM, RAIL_WOOD, FINISH_COUNT };
 enum { AS_DRAWN, BACK, BOARDS, VOID, ARCH, DIVIDER };
 typedef struct Cut { int x,y,w,h; } Cut;
 typedef Point3 Vec;
@@ -272,9 +322,11 @@ static void panel(int k, Vec a, Vec b, Vec c, Vec d, float u, float v, float r, 
     for (int j=0;j<4;j++) data[j]=rgba(verts[j].x*.5f,verts[j].y*.5f,verts[j].z+32,255);
     data[4]=address(tex.x,tex.y);
     data[5]=rgba(tex.w,tex.h,k==GROUND ? 1 : k==MASONRY ? 2 : k==WINDOW ? 3 :
-        k==WALNUT ? 4 : k==LINING ? 5 : 0,255);
+        k==WALNUT ? 4 : k==LINING ? 5 : k==TABLE_TOP ? 6 :
+        k==SETTING ? 7 : k==RIM ? 8 : k==RAIL_WOOD ? 9 : 0,255);
     data[6]=rgba(u,v,r,s);
     data[7]=rgba(255*(.65f+.27f*nz+.12f*nx),255*(.36f*nx-ny+.51f*nz)*.85f,nz*127+128,deck);
+    if (k==SETTING || k==RIM) return;
     if (!casting || k==GROUND || k==WINDOW || k==MASONRY || k==LINING) return;
     cast(a,b,c); cast(c,b,d);
 }
@@ -348,7 +400,8 @@ static void glass(int x,int y,int w,int h)
 
 static void seat(int x,int y,RoomKind kind)
 {
-    bool turned=kind==SIDE_CHAIR;
+    bool turned=kind==SIDE_CHAIR || kind==RIGHT_CHAIR;
+    int side=kind==RIGHT_CHAIR ? 1 : -1;
     sample(SEAT_PAD,x+1,y+20,13,6);
     sample(RED_CHAIR,x+1,y+3,14,16);
     x+=8; y+=turned ? 26 : 24;
@@ -357,12 +410,64 @@ static void seat(int x,int y,RoomKind kind)
     ledge(x,y,8,14,13);
     top(SEAT_PAD,x,y,8.2f,13,12);
     if (turned) {
-        timber(WALNUT,x-6,y,8,2,13,19);
-        sample(RED_CHAIR,x-8,y-22,5,16);
-        inset(RED_CHAIR,x-5,y+7,8,5,19);
+        int edge=x+5*side;
+        timber(WALNUT,x+6*side,y,8,2,13,19);
+        sample(RED_CHAIR,x+(side<0 ? -8 : 3),y-22,5,16);
+        inset(RED_CHAIR,edge,y+7,8,5,19);
         sample(RED_CHAIR,x-7,y-23,14,16);
-        plane(RED_CHAIR,pt(x-5,y-7,27),pt(x-5,y+7,27),pt(x-5,y-7,8),pt(x-5,y+7,8));
+        plane(RED_CHAIR,pt(edge,y-7,27),pt(edge,y+7,27),pt(edge,y-7,8),pt(edge,y+7,8));
     } else if (kind==CHAIR) casework(RED_CHAIR,x,y-5,8,14,2,19);
+}
+
+/* A dish on a table is not part of the wood. Both layers must
+   agree before separating it. Keep the four corners, skirt and
+   any unsupported print on the original surface. */
+static bool supporting_print(unsigned b)
+{
+    return b==353 || (b>=368 && b<=370) || (b>=384 && b<=386) ||
+        (b>=329 && b<=333) || b==346 || b==350 || b==351;
+}
+
+static void settings(Placement f,float centre,float depth,float base)
+{
+    const RoomTiles *m=&out->map;
+    bool dining=f.kind==DINING_TABLE;
+    int rows=dining ? 3 : f.kind==SHOP_COUNTER ? 1 : f.h/16;
+    float pitch=depth/rows;
+    for (int j=0;j<rows;j++) for (int dx=0;dx<f.w;dx+=16) {
+        int x=f.x+dx,y=f.y+16*j,i=x/16,k=y/16;
+        int tile=m->front[k][i];
+        if (!supporting_print(m->back[k][i]) || out->setting[k][i]) continue;
+        float cy=centre-depth/2+pitch*(j+.5f);
+        /* Root the pair at its foot. The flowers may overhang
+           a floor cell or cross a joint between two worktops. */
+        if (tile==468 && m->tile_set==2 && k && m->front[k-1][i]==452) {
+            out->setting[k][i]=out->setting[k-1][i]=27;
+            if (!supporting_print(m->back[k-1][i])) cover(x,y-16,16,16,BACK);
+            sample(SETTING,x,y-16,16,32);
+            panel(SETTING,pt(x,cy-2,base+27),pt(x+16,cy-2,base+27),
+                  pt(x,cy+1,base),pt(x+16,cy+1,base),0,0,64,64);
+            continue;
+        }
+        if (tile==363 && m->tile_set==2) {
+            out->setting[k][i]=15;
+            sample(TABLE_PLANT,x+1,y,14,14);
+            sample(MOSS,x+2,y+2,10,10);
+            vase(LEATHER,x+8,cy,base,5,6);
+            rounded(TABLE_PLANT,x+8,cy+1,base,14,15,2);
+            foliage(x+8,cy+2,base+7,false);
+            continue;
+        }
+        if (tile<424 || tile>466 || tile==452) continue;
+        int rise=tile==464 || tile==466 || tile==437 ? 4 : 2;
+        out->setting[k][i]=rise;
+        sample(SETTING,x,y,16,16);
+        print[RIM]=print[SETTING];
+        /* Repeat the original alpha silhouette up to the lip. A
+           rectangular side or caster would fill transparent holes. */
+        for (int n=1;n<rise;n++) top(RIM,x+8,cy,base+n,16,16);
+        top(SETTING,x+8,cy,base+rise,16,16);
+    }
 }
 
 static void table(int x,int y,int w)
@@ -375,15 +480,6 @@ static void table(int x,int y,int w)
         timber(OAK_WOOD,cx,cy,14+.35f*i,w-2*abs(i-2),52+i*.6f,.37f);
     sample(TABLE_TOP,x+1,y+1,w-2,46);
     top(TABLE_TOP,cx,cy,15.9f,w-2,54);
-    for (int i=x;i<x+w;i+=16) {
-        unsigned tile=out->map.front[y/16+1][i/16];
-        if (tile!=363 && tile!=452) continue;
-        sample(TABLE_PLANT,i+1,y+16,14,14);
-        sample(MOSS,i+2,y+18,10,10);
-        vase(LEATHER,i+8,y+29,16,5,6);
-        rounded(TABLE_PLANT,i+8,y+30,16,14,15,2);
-        foliage(i+8,y+31,23,false);
-    }
 }
 
 static void counter(int x,int y)
@@ -431,12 +527,15 @@ static void couch(int x,int y)
     }
 }
 
-static void stairs(int x,int y,bool down)
+static void stairs(int x,int y,bool down,bool short_well)
 {
     bool reverse=!down && out->map.front[y/16][x/16+2]==258;
     if (down) {
-        sample(OAK_WOOD,x+10,y+6,24,3);
-        sample(WALNUT,x+10,y+8,24,3);
+        /* A short well has no upper balustrade to sample.
+           Take the post and tread from the surviving lower row. */
+        int rail_y=y+(short_well ? 48 : 0);
+        sample(OAK_WOOD,x+10,rail_y+6,24,3);
+        sample(WALNUT,x+10,rail_y+8,24,3);
         sample(STAIR_TREAD,x+41,y+38,7,5);
     } else {
         int post=x+(reverse ? 41 : 1);
@@ -444,6 +543,7 @@ static void stairs(int x,int y,bool down)
         sample(WALNUT,post,y+10,6,4);
         sample(STAIR_TREAD,x+(reverse ? 41 : 1),y-10,6,21);
     }
+    print[RAIL_WOOD]=print[OAK_WOOD];
     if (down) {
         cover(x,y+32,48,32,VOID);
         for (int i=0;i<7;i++) {
@@ -453,21 +553,24 @@ static void stairs(int x,int y,bool down)
         }
         timber(WALNUT,x+24,y+64,-20,48,3,20);
         ledge(x+24,y+64,1,48,4);
-        for (int i=0;i<7;i++) spindle(x+3+7*i,y+30,0,15);
-        timber(OAK_WOOD,x+24,y+30,15,46,4,3);
+        if (!short_well) {
+            for (int i=0;i<7;i++) spindle(x+3+7*i,y+30,0,15);
+            timber(RAIL_WOOD,x+24,y+30,15,46,4,3);
+        }
     } else {
         for (int i=0;i<8;i++) {
             int u=x+3+(reverse ? 7-i : i)*6,h=40-5*i;
             timber(WALNUT,u,y+44,0,6,29,h);
             top(STAIR_TREAD,u,y+44,h+.1f,6,29);
-            timber(OAK_WOOD,u+(reverse ? -2.7f : 2.7f),y+44,h-1,1.1f,29,1.2f);
+            timber(RAIL_WOOD,u+(reverse ? -2.7f : 2.7f),y+44,h-1,1.1f,29,1.2f);
             spindle(u,y+57,h,11);
         }
-        rail(OAK_WOOD,pt(x+3,y+57,reverse ? 16 : 51),pt(x+45,y+57,reverse ? 51 : 16),3,3.5f);
-        rail(OAK_WOOD,pt(x+3,y+57,reverse ? 5 : 40),pt(x+45,y+57,reverse ? 40 : 5),2,3.5f);
+        rail(RAIL_WOOD,pt(x+3,y+57,reverse ? 16 : 51),pt(x+45,y+57,reverse ? 51 : 16),3,3.5f);
+        rail(RAIL_WOOD,pt(x+3,y+57,reverse ? 5 : 40),pt(x+45,y+57,reverse ? 40 : 5),2,3.5f);
     }
     for (int i=0;i<2;i++) {
         int u=x+3+42*i,h=down ? 19 : 56-36*(reverse ? 1-i : i),v=y+(down ? 30 : 57);
+        if (short_well) { v=y+60; h=6; }
         timber(WALNUT,u,v,0,5,5,h);
         ledge(u,v,h,7,7);
     }
@@ -521,16 +624,31 @@ static void furnish(Placement f)
             int tile=out->map.back[y/16][u/16];
             if (tile>=106 && tile<=108) cover(u,y,16,16,BOARDS);
         }
-        bed_frame(c,y+(h==48 ? -16 : 0));
+        /* Allow the foot posts to clear the last solid floor dot. */
+        bed_frame(c,y+(h==48 ? -16 : 0),h==48 ? 6 : 0);
         break;
-    case SIDE_CHAIR: case CHAIR: case STOOL:
+    case RIGHT_CHAIR: case SIDE_CHAIR: case CHAIR: case STOOL:
         cover(x,y,w,h,BACK);
         seat(x,y,f.kind);
         break;
     case DINING_TABLE:
         cover(x,y,w,h,BACK);
         table(x,y,w);
+        settings(f,y+31,54,15.9f);
         break;
+    case COUNTER_RETURN: {
+        /* Extend to the lip only at a joint. Never carry the
+           freestanding end into the neighbouring exit. */
+        int depth=h+(out->map.back[(y+h)/16-1][x/16]==329 ? 0 : 10);
+        int centre=y+depth/2;
+        cover(x,y,w,h,BOARDS);
+        timber(WALNUT,c,centre,0,w-2,depth,14);
+        ledge(c,centre,15,w,depth);
+        sample(TABLE_TOP,x,y,w,h);
+        top(TABLE_TOP,c,centre,15.2f,w,depth);
+        settings(f,centre,depth,15.2f);
+        break;
+    }
     case SHOP_COUNTER:
         cover(x,y,w,h,BOARDS);
         sample(CABINET,x,y+16,w,16);
@@ -538,6 +656,7 @@ static void furnish(Placement f)
         casework(CABINET,c,y+31,0,w,22,14);
         ledge(c,y+20,15,w,23);
         top(TABLE_TOP,c,y+20,15.2f,w,23);
+        settings(f,y+20,23,15.2f);
         break;
     case COUNTER:
         cover(x,y,w,h,BOARDS);
@@ -570,6 +689,21 @@ static void furnish(Placement f)
         rounded(PLANT,c,y+39,8,14,39,3);
         foliage(c,y+41,11,true);
         break;
+    case OPEN_BASKET: case CANE_JAR: {
+        Cut leather=print[LEATHER];
+        int foot=y+h-6;
+        cover(x,y,w,h,BACK);
+        sample(LEATHER,x+2,y+h-10,12,8);
+        sample(BASKET,x+1,y+h-15,14,11);
+        vase(LEATHER,c,foot,0,6,10);
+        top(BASKET,c,foot,10,13,10);
+        if (f.kind==CANE_JAR) {
+            sample(BASKET,x,y,w,h-12);
+            inset(BASKET,c,foot,9,w,h-12);
+        }
+        print[LEATHER]=leather;
+        break;
+    }
     case BOWL:
         cover(x,y,w,h,BACK);
         sample(FRUIT,x+3,y,10,10);
@@ -597,6 +731,15 @@ static void furnish(Placement f)
         cover(x,y,w,h,BOARDS);
         desk(x,y);
         break;
+    case LOW_SHELF:
+        cover(x,y,w,h,BOARDS);
+        sample(BOOKCASE,x,y+32,32,16);
+        sample(SHELVES,x,y,32,32);
+        casework(BOOKCASE,c,y+47,0,32,18,16);
+        ledge(c,y+38,16,33,19);
+        casework(SHELVES,c,y+40,17,32,11,32);
+        ledge(c,y+35,50,33,13);
+        break;
     case SHELF:
         sample(BOOKCASE,x,y+35,32,13);
         sample(SHELVES,x,y-16,32,28);
@@ -621,9 +764,13 @@ static void furnish(Placement f)
            and bracket on the same upright course. */
         light(c,y+48,2*(out->plan.gallery.rise ? out->plan.gallery.rise : out->plan.ceiling)/3,0,0);
         break;
+    case SHORT_LANDING:
+        cover(x,y,w,h,VOID);
+        stairs(x,y-32,true,true);
+        break;
     case STAIRS_UP: case STAIRS_DOWN:
         cover(x,y,w,h,BOARDS);
-        stairs(x,y,f.kind==STAIRS_DOWN);
+        stairs(x,y,f.kind==STAIRS_DOWN,false);
         break;
     case GALLERY_STAIRS: {
         Gallery g=out->plan.gallery;
@@ -632,6 +779,7 @@ static void furnish(Placement f)
         sample(STAIR_TREAD,x+w-31,y+33,6,14);
         sample(OAK_WOOD,x+w+3,y+21,12,3);
         sample(WALNUT,x+w+3,y+24,12,3);
+        print[RAIL_WOOD]=print[OAK_WOOD];
         sample(LANDING_WALL,x+w-32,y+h-32,16,16);
         cover(x,rear,w,h-g.rise-16,BOARDS);
         cover(x,y+h-16,16,16,BOARDS);
@@ -642,11 +790,11 @@ static void furnish(Placement f)
             for (float a=0;a<z-1;a+=16)
                 inset(LANDING_WALL,u,front-5.8f,a,8,fminf(16,z-a));
             top(STAIR_TREAD,u,(rear+front)/2-3,z+.15f,8,g.rise-6);
-            timber(OAK_WOOD,u-3.5f,(rear+front)/2-3,z-1,1,g.rise-6,1.3f);
+            timber(RAIL_WOOD,u-3.5f,(rear+front)/2-3,z-1,1,g.rise-6,1.3f);
             spindle(u,front-5,z,15);
         }
-        rail(OAK_WOOD,pt(x,front-5,18),pt(x+w,front-5,18+g.rise),3,4);
-        rail(OAK_WOOD,pt(x,front-5,3),pt(x+w,front-5,3+g.rise),3,4);
+        rail(RAIL_WOOD,pt(x,front-5,18),pt(x+w,front-5,18+g.rise),3,4);
+        rail(RAIL_WOOD,pt(x,front-5,3),pt(x+w,front-5,3+g.rise),3,4);
         timber(WALNUT,x+3,front-5,0,5,5,23);
         ledge(x+3,front-5,23,7,7);
         break;
@@ -655,8 +803,9 @@ static void furnish(Placement f)
         cover(x,y,w,h,BACK);
         sample(OAK_WOOD,x+10,y+5,16,3);
         sample(WALNUT,x+10,y+9,16,3);
+        print[RAIL_WOOD]=print[OAK_WOOD];
         for (int u=x+4;u<x+w;u+=8) spindle(u,y+26,0,15);
-        timber(OAK_WOOD,c,y+26,15,w,4,3);
+        timber(RAIL_WOOD,c,y+26,15,w,4,3);
         for (int i=-1;i<=1;i+=2) {
             timber(WALNUT,c+i*(w/2-3),y+26,0,5,5,19);
             ledge(c+i*(w/2-3),y+26,20,7,7);
@@ -748,6 +897,7 @@ static void shell(const RoomTiles *m)
 {
     Gallery g=out->plan.gallery;
     int columns[BAYS][BAYS]={0};
+    int clipped[BAYS][BAYS]={0};
     for (int i=0;i<m->width;i++) {
         for (int j=0;j<m->height;j++) {
             if (!course(m,i,j)) continue;
@@ -762,7 +912,16 @@ static void shell(const RoomTiles *m)
         int i=f->x/16,j=f->y/16;
         /* A printed stairwell shows the back of a recess through
            the opening. It cannot be lifted as another rear wall. */
-        if (f->kind==STAIRS_DOWN || f->kind==CLOCK_PANEL) {
+        if (f->kind==SHORT_LANDING) {
+            /* The painted recess can be part of an uninterrupted
+               wall run beginning ABOVE the detected stair. Terminate
+               that run before it closes the well from the front. */
+            for (int a=i;a<i+3;a++) for (int b=j-1;b>=0 && j-b<5;b--) {
+                int depth=(j-b)*16;
+                if (columns[b][a]>depth) clipped[b][a]=columns[b][a]=depth;
+            }
+        }
+        if (f->kind==STAIRS_DOWN || f->kind==SHORT_LANDING || f->kind==CLOCK_PANEL) {
             for (int b=j;b<j+f->h/16;b++)
                 for (int a=i;a<i+3;a++) columns[b][a]=0;
         }
@@ -783,8 +942,22 @@ static void shell(const RoomTiles *m)
             for (int a=i;a<i+3;a++) columns[j][a]=56;
         }
         if (f->kind==WINDOW_PANE && f->w==16) {
-            for (int a=i;a>0 && columns[j][a-1]==48;a--) columns[j][a-1]=32;
-            for (int a=i;a+1<m->width && columns[j][a+1]==48;a++) columns[j][a+1]=32;
+            /* The short window can be at either end of a run of
+               overhead cupboards. Stop before a taller neighbouring
+               bay or an opening, even on the same rear wall. */
+            for (int dir=-1;dir<=1;dir+=2) {
+                for (int a=i+dir;a>=0 && a<m->width && columns[j][a];a+=dir) {
+                    int tile=m->back[j][a];
+                    if (columns[j][a]==48) columns[j][a]=32;
+                    if ((tile<428 || tile>431) && tile!=480 && tile!=481) break;
+                }
+            }
+        }
+        if (f->kind==LOW_SHELF) {
+            for (int a=i;a<i+2;a++) {
+                columns[j][a]=0;
+                if (j>0 && columns[j-1][a]) columns[j-1][a]=45;
+            }
         }
         if (f->kind==WRITING_DESK || f->kind==SHELF) {
             for (int a=i;a<i+2;a++) {
@@ -823,7 +996,7 @@ static void shell(const RoomTiles *m)
             height=g.rise;
             source=height/16;
         }
-        if (deck && base==g.lip) source=length/16;
+        if (clipped[j][i] || (deck && base==g.lip)) source=length/16;
         if (deck && j>0 && (m->front[j-1][i]==171 || m->front[j-1][i]==188))
             height=length;
         if (!source) continue;
@@ -845,13 +1018,9 @@ static void shell(const RoomTiles *m)
             if (length==45 && j+2<m->height) source=3;
             sample(MASONRY,x,y,16,16*source);
         }
-        /* An overhead cupboard covers the lower part of a wall. Keep
-           its original height and continue the timber behind its top. */
-        if (m->back[j][i]==431 && source==2) {
-            sample(MASONRY,x,y+12,16,20);
-            inset(MASONRY,x+8,base,0,16,height-9);
-            timber(WALNUT,x+8,base-1,height-9,16,2,9);
-        } else inset(MASONRY,x+8,base,0,16,height);
+        /* Cupboards and windows share the full height of their
+           course. Retain the upper moulding on the live print. */
+        inset(MASONRY,x+8,base,0,16,height);
         cover(x,y,16,length,VOID);
         if (length<16*source) cover(x,base,16,16*source-length,BOARDS);
         timber(WALNUT,x+8,base-1,height-2,16,4,2);
@@ -922,6 +1091,7 @@ bool room_build(RoomMesh *mesh,const RoomTiles *map)
     lights=0;
     memset(out->sheet,0,sizeof out->sheet);
     memset(out->mask,0,sizeof out->mask);
+    memset(out->setting,0,sizeof out->setting);
     for (int i=0;i<out->plan.count;i++) {
         Placement f=out->plan.props[i];
         if (f.kind!=WINDOW_PANE) continue;
@@ -955,7 +1125,7 @@ void room_reveal(RoomMesh *m)
         case VOID: value=0; break;
         case BACK: {
             unsigned tile=m->map.back[y/16][x/16];
-            bool cloth=(tile>=368 && tile<=370) || (tile>=384 && tile<=386) || tile==382 || tile==398;
+            bool cloth=tile==353 || (tile>=368 && tile<=370) || (tile>=384 && tile<=386) || tile==382 || tile==398;
             value=cloth ? 0 : (dot>>8)&255;
             priority=0x40000000;
             if (value) break;
@@ -991,6 +1161,7 @@ float room_support(const RoomPlan *plan, int x, int y)
         int u=x-f.x,v=y-f.y;
         if (f.kind==QUILTED_BED && u>1 && u<41 && v>=f.h-48 && v<f.h-2)
             return z+14*fminf(1,(u-1)/12.f);
+        if (f.kind==COUNTER_RETURN && u>=0 && u<f.w && v>=0 && v<f.h) return z+15.2f;
         if (f.kind==SHOP_COUNTER && u>=0 && u<f.w && v>=9 && v<20)
             return z+15.2f;
     }

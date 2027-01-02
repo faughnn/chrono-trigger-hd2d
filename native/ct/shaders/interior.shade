@@ -62,6 +62,16 @@ vec2 screenAt(vec3 p) {
     return centre+nshvc_input(4)*vec2(xy.x,pitch*xy.y-tilt*p.z)/w;
 }
 
+float pigment(ivec2 point,vec4 pixel,int kind) {
+    if(kind==1) return pixel.b;
+    if(kind>=6 && kind<=8) {
+        float figure=dataAt(point+ivec2(512,0)).g;
+        if(kind!=6) return figure;
+        if(figure>0.) return pixel.g;
+    }
+    return pixel.r==255.?pixel.g:pixel.r;
+}
+
 vec4 shade(vec2 uv) {
     ivec2 at=ivec2(int(uv.x/128.)*8,512+int(uv.y/128.));
     vec2 q=clamp((mod(uv,128.)-1.)/64.,0.,1.);
@@ -73,8 +83,7 @@ vec4 shade(vec2 uv) {
     vec4 pixel=dataAt(ivec2(point));
     int kind=int(extent.b);
     if((kind==1 && pixel.a>128. && pixel.b!=255.) != (nshvc_input(0)>.5)) return vec4(0.);
-    float n=kind==1?pixel.b:pixel.r;
-    if(kind!=1 && n==255.) n=pixel.g;
+    float n=pigment(ivec2(point),pixel,kind);
     if(n==0.) return vec4(0.);
     if(n==255.) return vec4(0.,0.,0.,1.);
     vec4 a=dataAt(at),b=dataAt(at+ivec2(1,0));
@@ -92,14 +101,16 @@ vec4 shade(vec2 uv) {
         vec3 soft=vec3(0.);
         for(int i=0;i<4;i++) {
             vec2 tap=vec2(i<2?1.:0.,i<2?0.:1.)*(i%2==0?blur:-blur);
-            vec4 tex=dataAt(ivec2(clamp(point+tap,start+.5,start+extent.xy-.5)));
-            float value=kind==1?tex.b:tex.r;
+            ivec2 atTap=ivec2(clamp(point+tap,start+.5,start+extent.xy-.5));
+            float value=pigment(atTap,dataAt(atTap),kind);
             soft+=value==0. || value==255.?albedo:palette(value);
         }
         albedo=mix(albedo,soft*.25,blur*.86);
     }
-    if(kind==4) albedo*=vec3(.69,.66,.68);
+    if(kind==4) albedo*=vec3(.78,.74,.72);
     if(kind==5) albedo*=.63;
+    if(kind==8) albedo*=.64;
+    if(kind==9) albedo*=vec3(1.54,1.39,1.23);
     if(kind==2) albedo*=.78;
     float contacts=nshvc_image_between(vec2(512.,0.)+p.xy).b*(1.-smoothstep(.2,5.,p.z-deck));
     float shadow=1.-.83*contacts;
@@ -108,8 +119,17 @@ vec4 shade(vec2 uv) {
         float blocker=heightAt(p.xy+vec2(.36,-1.)*reach);
         shadow*=1.-.12*smoothstep(.14,.98,(blocker-p.z)/reach);
     }
+    if(kind==6) {
+        vec2 stShadow=clamp(point+vec2(.8,-1.7),start+.5,start+extent.xy-.5);
+        float mask=nshvc_image_between(stShadow+vec2(512.,0.)).g;
+        shadow*=1.-.33*min(1.,mask*96.);
+    }
     float gate=nshvc_input(3);
-    vec3 colour=albedo*mix(vec3(.50,.60,.91),vec3(.97,.947,1.),gate)*(.37+.74*surface.r)*shadow;
+    vec3 colour=albedo*mix(vec3(.50,.60,.91),vec3(1.,.969,1.),gate)*(.40+.72*surface.r)*shadow;
+    // Reflected floor light on timber below a landing. Preserve the
+    // shadow under the sill and the pattern on each vertical post.
+    if(kind==9 || kind==4)
+        colour+=vec3(.106,.066,.032)*albedo*(1.-surface.g)*gate;
     if(kind==3) colour=albedo*mix(vec3(.54,.65,1.),vec3(1.06,1.02,.92),gate)+vec3(.03,.022,.01)*gate;
     for(int i=0;i<int(nshvc_input(1));i++) {
         ivec2 record=ivec2(3*i,int(nshvc_input(7))+1);
@@ -122,7 +142,7 @@ vec4 shade(vec2 uv) {
                 colour+=vec3(1.,.80,.51)*source(p-centre,vec3(23,39,19))*(.106+albedo*.84);
                 continue;
             }
-            float flame=source(p-centre,vec3(24,22,28))*(.94+.045*sin(6.7*t)+.028*sin(11.*t));
+            float flame=source(p-centre,vec3(28,26,32))*(.94+.045*sin(6.7*t)+.028*sin(11.*t));
             colour+=(vec3(.83,.40,.10)*albedo+vec3(.138,.054,.013))*flame;
             colour+=vec3(.68,.32,.073)*.49*halo(delta/vec2(9,11))*(.95+.05*sin(6.7*t));
             continue;
@@ -138,7 +158,7 @@ vec4 shade(vec2 uv) {
         // Beyond three radii the shaft is below one palette step.
         // Leave the room's surface lighting untouched in the wings.
         float glow=halo(delta/vec2(28,28));
-        colour+=vec3(1.,.77,.435)*gate*.15*glow;
+        colour+=vec3(1.,.77,.435)*gate*.19*glow;
         if(abs(direction)<3. && delta.y > -15.) {
             float shaft=halo(vec2(direction,delta.y/106.))*smoothstep(-15.,12.,delta.y);
             float gaps=.54+.46*smoothstep(.08,.78,abs(sin(direction*6.2)));
@@ -147,9 +167,9 @@ vec4 shade(vec2 uv) {
         }
     }
     colour+=vec3(.014,.017,.041)*(.56+.44*surface.r);
-    float focus=1.-.50*nearEdge-.12*smoothstep(.28,.55,-offset.y);
+    float focus=1.-.36*nearEdge-.12*smoothstep(.28,.55,-offset.y);
     colour=mix(colour,vec3(.038,.041,.087),nearEdge*.38);
-    colour*=focus*(.45+.55*smoothstep(-13.,1.,p.z))*(1.-.55*dot(offset,offset));
+    colour*=focus*(.72+.28*smoothstep(-16.,1.,p.z))*(1.-.39*dot(offset,offset));
     vec3 bright=max(colour-.65,vec3(0));
     colour=min(colour,vec3(.65))+.35*(1.-exp(-bright/.35));
     return vec4(clamp(colour,0.,1.),1.);

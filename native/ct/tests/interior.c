@@ -222,6 +222,127 @@ static void door(void)
     assert(!mesh.plan.kinds[ARCH_DOOR]);
 }
 
+static void shop_turn(int x,int y,bool right)
+{
+    RoomTiles m=tiles();
+    m.tile_set=2;
+    int corner=x+(right ? 3 : 0);
+    m.back[y][x]=right ? 331 : 350;
+    m.back[y][x+3]=right ? 351 : 333;
+    m.front[y+1][x]=347;
+    m.front[y+1][x+3]=349;
+    for (int i=1;i<=2;i++) {
+        m.back[y][x+i]=332;
+        m.back[y+1][x+i]=348;
+    }
+    m.back[y-1][corner]=m.back[y-2][corner]=346;
+    if (right) {
+        m.back[y-3][corner]=20;
+        m.back[y-4][corner]=4;
+    } else m.back[y-3][corner]=330;
+    m.front[y-1][corner]=452;
+    m.front[y][corner]=468;
+    m.front[y][x+1]=464;
+    m.front[y][x+2]=72;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[COUNTER_RETURN]==1);
+    assert(room_support(&mesh.plan,corner*16+8,y*16-4)>15);
+    assert(mesh.setting[y-1][corner]==27 && mesh.setting[y][corner]==27);
+    assert(mesh.setting[y][x+1]==4 && !mesh.setting[y][x+2]);
+    /* Damage the joint and then the print. Neither the old support
+       height nor either half of the bouquet may survive a rebuild. */
+    m.back[y-2][corner]=0;
+    m.front[y-1][corner]=0;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[SHOP_COUNTER]==1 && !mesh.plan.kinds[COUNTER_RETURN]);
+    assert(!mesh.setting[y-1][corner] && !mesh.setting[y][corner]);
+    assert(!room_support(&mesh.plan,corner*16+8,y*16-4));
+}
+
+static void counter_ends(void)
+{
+    RoomTiles m=tiles();
+    m.tile_set=2;
+    for (int i=3;i<=7;i+=4) {
+        m.back[2][i]=330;
+        m.back[3][i]=346;
+        m.back[4][i]=i==3 ? 350 : 351;
+        m.front[5][i]=i==3 ? 347 : 349;
+    }
+    for (int i=4;i<7;i++) {
+        m.back[4][i]=332;
+        m.back[5][i]=348;
+    }
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[SHOP_COUNTER]==1 && mesh.plan.kinds[COUNTER_RETURN]==2);
+    m.back[4][3]=329;
+    m.front[3][3]=452;
+    m.front[4][3]=468;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[SHOP_COUNTER] && mesh.plan.kinds[COUNTER_RETURN]==1);
+    assert(mesh.setting[4][3]==27 && !room_support(&mesh.plan,56,80));
+    m.back[3][3]=0;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[COUNTER_RETURN] && !mesh.setting[4][3]);
+}
+
+static void cut_landing(void)
+{
+    RoomTiles m=tiles();
+    m.tile_set=2;
+    int x=4,y=6;
+    for (int i=x;i<x+3;i++) {
+        m.back[y-2][i]=m.back[y-1][i]=m.back[y][i]=50;
+        m.front[y+1][i]=320+i-x;
+        m.front[y+2][i]=123;
+        m.back[y+2][i]=0;
+    }
+    m.front[y][x+2]=262;
+    m.back[y+1][x+1]=284;
+    m.back[y+1][x+2]=278;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[SHORT_LANDING]==1);
+    /* No column can project a full-height wall through the well. */
+    for (unsigned n=0;n<mesh.panels;n++) for (int i=0;i<4;i++) {
+        Point3 p=mesh.corners[n][i];
+        if (p.x>x*16+3 && p.x<(x+3)*16-3 && p.y>y*16+1 && p.y<(y+2)*16) assert(p.z<30);
+    }
+    m.front[y+2][x]=0;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[SHORT_LANDING]);
+}
+
+static void loose_fittings(void)
+{
+    RoomTiles m=tiles();
+    m.tile_set=2;
+    m.front[4][3]=454;
+    m.front[5][3]=470;
+    m.front[6][3]=469;
+    m.front[5][5]=453;
+    m.front[5][6]=471;
+    m.front[3][11]=387;
+    m.front[4][11]=403;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[RIGHT_CHAIR]==1 && mesh.plan.kinds[OPEN_BASKET]==2);
+    assert(mesh.plan.kinds[CANE_JAR]==1);
+    m.front[6][3]=123;
+    m.back[6][3]=0;
+    m.front[4][11]=0;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[CANE_JAR]==1 && !mesh.plan.kinds[RIGHT_CHAIR]);
+    m.tile_set=38;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[CANE_JAR] && !mesh.plan.kinds[OPEN_BASKET]);
+    for (int k=0;k<3;k++) for (int i=0;i<2;i++) m.back[3+k][12+i]=361+16*k+i;
+    assert(room_build(&mesh,&m));
+    assert(mesh.plan.kinds[LOW_SHELF]==1 && !mesh.plan.kinds[SHELF]);
+    m.back[6][12]=409;
+    m.back[6][13]=410;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[LOW_SHELF] && mesh.plan.kinds[SHELF]==1);
+}
+
 static void shop(void)
 {
     RoomTiles m=tiles();
@@ -255,6 +376,11 @@ int main(void)
     gallery(18,19);
     door();
     shop();
+    shop_turn(1,5,false);
+    shop_turn(16,10,true);
+    counter_ends();
+    cut_landing();
+    loose_fittings();
     RoomTiles m=tiles();
     m.width=BAYS+1;
     assert(!room_build(&mesh,&m));

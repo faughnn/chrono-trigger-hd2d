@@ -106,6 +106,21 @@ The cache key includes the tileset, both tile grids, rectangle dimensions, measu
 
 Set `CT_TRUCE_TRACE=1` to see the `fixture` records in room-local dots and the `interior` summary on entry. The kind number is the index in [RoomKind](native/ct/src/video/interior.h). `survey` gives the supported span and the final cap. A field with only a survey can be on the previous renderer. For a connected staircase, `gallery` gives the joint, edge of the landing, measured rise and horizontal run. The Truce Inn recording checks that the same stair survives the door change. Unresolved multi-storey halls keep the measured renderer. See [the benchmark checks](FIDELITY.md#residential-benchmark) and [the review](docs/ct/scene-reviews.md#connected-floors-and-window-clearance).
 
+The current [room and fair review](docs/ct/scene-reviews.md#connected-furniture-and-fair-scenery) lists the evidence for each new rule. Watch for both counter ends, a shelf with a missing base row and a wall crossing a stair opening. Run the synthetic tests first, then replay all 22 branches with the English data. A field's fixture count is a regression check. Use matched frames to judge its placement and its lighting.
+
+### Find other uses of the same pattern
+
+On Linux with the converted file, run the static survey after changing the room rules. It calls the same recognizer and ground sampler as the renderer. Compare the candidate lists from both revisions, group by layout and position to see repeated uses, then verify the affected fields in play. The survey emits no graphics. It cannot verify current scroll limits or script changes.
+
+```bash
+cc -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
+    -Inative/ct/src -Ibuild/nativeshvc/include native/ct/tests/room_survey.c \
+    native/ct/src/video/interior.c native/ct/src/field/walk_ground.c \
+    native/ct/src/data/{data,field_places_tables,field_numbers_tables,sound_tables}.c \
+    -Wl,--gc-sections -lm -o build/room-survey
+build/room-survey build/linux/game.dat >build/room-survey.csv
+```
+
 ## From the Gate to the Queen’s room
 
 Follow [the scene rubric](FIDELITY.md) when extending this route. The revised downstairs is the visual reference. Preserve the walking space, doorways, tile art, lighting cues and sprite priority of each new place.
@@ -131,7 +146,7 @@ When adding a piece, check both backgrounds in the open and closed states. Run t
 ## Rendering
 
 - The camera projects the world grid and the party's feet through the same lens. The engine draws a shared cottage mesh with two roof colours at 15 sites. The cottage walls, both roof colours and the small trees near Truce sample the live world map. The live world tiles supply the coastline, moving palette and relief elsewhere.
-- The fair has striped tents, stalls, a tiered fountain, stone railings and trees. The bell hangs in a modelled arch with its original animation. The flowers beside it come from the live lawn. The wooden fence posts remain painted on the field. The two squares draw their own shadows and reserve the third layer's window rows for text.
+- The fair uses live runs for the striped stalls, wooden benches, fence posts, fountain, bell arch and dance tables. Complete posts get a trunk and cap. Partial runs stay on the original layer. Each table keeps its own dishes. The bell remains a game actor and its two supports expose the original lawn. The two squares reserve the third layer's window rows for text.
 - Both Telepod domes and the foliage behind them use the original background priorities. The game places the Gate sprites behind those backgrounds and reveals them through a circular window. Effects at sprite priorities 0 and 1 retain their screen coordinates so they stay aligned with the window.
 - Actors retain their original pixel art. In generated rooms and at the fair, eligible figures share the depth buffer with the models. On painted fields, the game still decides which parts of each figure appear behind the upper layer. The camera follows the game and has no free rotation. For placement and material definitions see [village.c](native/ct/src/video/village.c) and [village.shade](native/ct/shaders/village.shade).
 - The fair side areas include Gato's arena, the dance area and the Tent of Horrors. Menus, battle effects, the flashback, incompatible screen effects and locations outside this route, including optional village interiors in 600 AD, retain the original renderer. The game continues after Marle rejoins. Movement, event scripts, collision, saves and audio use the upstream systems.

@@ -20,7 +20,8 @@ typedef enum RoomKind {
     QUILTED_BED, CHAIR, SIDE_CHAIR, STOOL, DINING_TABLE, SOFA_SET,
     COUNTER, ICEBOX, DRAWER, PLANT_POT, BOWL, WRITING_DESK, SHELF,
     WINDOW_PANE, LANTERN_WALL, STAIRS_UP, STAIRS_DOWN, RAILING, DOOR_MAT,
-    CLOCK_PANEL, ARCH_DOOR, SHOP_COUNTER, GALLERY_STAIRS, KINDS
+    CLOCK_PANEL, ARCH_DOOR, SHOP_COUNTER, GALLERY_STAIRS,
+    COUNTER_RETURN, RIGHT_CHAIR, CANE_JAR, OPEN_BASKET, SHORT_LANDING, LOW_SHELF, KINDS
 } RoomKind;
 typedef struct Placement {
     RoomKind kind;
@@ -47,6 +48,9 @@ typedef struct RoomMesh {
        A selects the two native priorities. The right half holds light. */
     uint32_t sheet[LINES][SHEET];
     uint8_t mask[DOTS][DOTS];
+    /* Only these source cells are split into a bare support and
+       separate foreground print. Values give the print height. */
+    uint8_t setting[BAYS][BAYS];
     int floor_x,floor_y;
 } RoomMesh;
 bool room_plan(const RoomTiles *map, RoomPlan *plan);

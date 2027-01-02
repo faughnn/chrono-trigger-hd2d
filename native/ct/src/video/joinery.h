@@ -108,14 +108,14 @@ static void foliage(float x, float y, float z, bool tall)
     }
 }
 
-static void bed_frame(float x, float y0)
+static void bed_frame(float x, float y0, float trim)
 {
     /* Tall turned corner posts and a swept wooden crown, with the original
        embroidered cover draped down both sides in a single piece. */
-    timber(WALNUT, x, y0 + 39, 5, 35, 55, 6);
-    timber(LINEN, x, y0 + 39, 11, 31, 49, 2);
+    timber(WALNUT, x, y0 + 39 - trim/2, 5, 35, 55 - trim, 6);
+    timber(LINEN, x, y0 + 39 - trim/2, 11, 31, 49 - trim, 2);
     for (int j = 0; j < 2; j++) {
-        float y = j ? y0 + 65 : y0 + 16, h = j ? 13 : 21;
+        float y = j ? y0 + 65 - trim : y0 + 16, h = j ? 13 : 21;
         inset(HEADBOARD, x, y + .5f, 4, 31, h - 4);
         timber(WALNUT, x, y - 1, 4, 32, 2, h - 4);
         for (int s = -1; s <= 1; s += 2) {
@@ -129,7 +129,7 @@ static void bed_frame(float x, float y0)
         float a = pi * i / 12, b = pi * (i + 1) / 12;
         float f = x - 17.4f * cosf(a), g = x - 17.4f * cosf(b);
         float h = 10 + 6 * sinf(a), l = 10 + 6 * sinf(b);
-        panel(QUILT, pt(f, y0 + 26, h), pt(g, y0 + 26, l), pt(f, y0 + 63, h), pt(g, y0 + 63, l), 64 * i / 12.f, 0, 64 * (i + 1) / 12.f,
+        panel(QUILT, pt(f, y0 + 26, h), pt(g, y0 + 26, l), pt(f, y0 + 63 - trim, h), pt(g, y0 + 63 - trim, l), 64 * i / 12.f, 0, 64 * (i + 1) / 12.f,
               64);
     }
     timber(CUSHION, x, y0 + 20, 14, 22, 10, 2);

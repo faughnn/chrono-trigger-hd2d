@@ -29,6 +29,13 @@ vec3 cloth(int k, vec2 p, float blur) {
         size=vec2(32.);
         q=p*.5;
     }
+    // A post uses the same shelf, with explicit coordinates on
+    // the side and crown. Never bleed through to its neighbour.
+    if (k==11 && nshvc_input(2)<0.) {
+        origin=ivec2(int(-nshvc_input(2)-1.),row+65);
+        size=vec2(8.,20.);
+        q=p;
+    }
     vec3 c=texel(origin,size,q);
     if (blur>.04) {
         vec2 d=vec2(1.75*blur,0.);
@@ -63,11 +70,23 @@ vec4 shade(vec2 uv) {
         l=mix(l,.83,.28);
     }
     if (k==16) p.x+=.79*sin(t*3.4+p.y*.76);
-    vec3 c=scene==496. ? worldLeaf(p,k) : cloth(k,p,blur);
+    vec3 c;
+    if (t<0. && ((scene==7. && (k==8 || k==17)) || ((scene==439. || scene==5.) && k==18))) {
+        // Source strips for the two table layers or the bell relief.
+        // Match the native alpha holes, including the arch opening.
+        bool arch=k==18 && scene==439.;
+        int width=arch ? 80 : 48;
+        ivec2 at=clamp(ivec2(p),ivec2(0),ivec2(width-1,arch ? 95 : k==18 ? 31 : 63));
+        int origin=int(-t-1.)+(k==17 ? 96 : 0);
+        vec4 paint=nshvc_image(ivec2(origin+at.x+width*(at.y/32),int(nshvc_input(7))+65+at.y%32));
+        if (paint.a==0.) return vec4(0.);
+        c=paint.rgb;
+    } else c=scene==496. ? worldLeaf(p,k) : cloth(k,p,blur);
+    if (k==11 && t<0.) c*=.81;
     if (k==12) c+=vec3(.97,.56,.14)*(.9+.09*sin(t*7.+p.y*.12));
     if (k==16) {
         float shimmer=grain(p*vec2(.51,.89)+vec2(.12,-1.7)*t);
-        c=mix(c,vec3(.077,.453,.54),.62)+vec3(.46,.79,.87)*smoothstep(.57,.94,shimmer);
+        c=c*vec3(.55,.62,.74)+vec3(.23,.32,.41)*smoothstep(.68,.97,shimmer);
     }
     vec3 diffuse=mix(vec3(.36,.51,.73),vec3(1.11,1.06,1.00),l*l);
     if (scene==434.) {
@@ -87,7 +106,7 @@ vec4 shade(vec2 uv) {
             c+=vec3(.122,.084,.049)*(1.-shade*.6)*spill;
             if (leaf) c+=vec3(.12,.099,.042)*smoothstep(.88,1.18,l);
         }
-        c=mix(c,vec3(.58,.735,.79),.39*fog+.029);
+        c=mix(c,vec3(.58,.735,.79),.28*fog+.023);
         c*=1.-.24*smoothstep(.28,.53,offset.y);
         c+=vec3(.094,.075,.05)*smoothstep(.76,1.10,max(c.r,c.g));
     }

@@ -21,9 +21,10 @@ enum Model {
     LINDEN,
     FOUNTAIN,
     BELL_ARCH,
-    PARAPET,
+    BENCH,
     BANQUET,
     PIER,
+    LOG_POST,
     UPSTAIRS,
     KITCHEN,
     COPSE,
@@ -293,23 +294,29 @@ static void stall(int model)
 
 static void fountain(void)
 {
-    block(MARBLE, 0, 0, 0, 46, 36, 4);
-    block(WATER, 0, 0, 4, 42, 32, 1);
+    block(MARBLE, 0, 0, 0, 64, 48, 4);
+    block(WATER, 0, 0, 4, 58, 42, 1);
     for (int s = -1; s <= 1; s += 2) {
-        block(MARBLE, 0, s * 17, 4, 46, 3, 4);
-        block(MARBLE, s * 22, 0, 4, 3, 32, 4);
+        block(MARBLE, 0, s * 22, 4, 64, 4, 4);
+        block(MARBLE, s * 30, 0, 4, 4, 40, 4);
     }
     band(MARBLE, 0, 0, 4, 9, 4, 11, 12);
     band(MARBLE, 0, 0, 15, 4, 14, 5, 16);
-    band(BRASS, 0, 0, 20, 14, 14, 1, 16);
+    band(MARBLE, 0, 0, 20, 14, 14, 1, 16);
     band(WATER, 0, 0, 21, 14, 0, .2f, 16);
     band(MARBLE, 0, 0, 21, 4, 2, 9, 12);
-    pot(BRASS, 0, 0, 30, 3, 6);
+    pot(MARBLE, 0, 0, 30, 5, 6);
     for (int i = 0; i < 12; i++) {
         float a = turn * i / 12;
         face(WATER, 14, arc(0, 0, 21, 14, 14, a), arc(0, 0, 21, 14, 14, a + .09f), arc(0, 0, 5, 15, 15, a),
              arc(0, 0, 5, 15, 15, a + .09f));
     }
+}
+
+/* Fold a source rectangle over a panel while keeping pixel UVs. */
+static void impression(int kind,int light,P a,P b,P c,P d,float u,float v,float w,float h)
+{
+    wrap_face(kind,light,a,b,c,d,(UV){u,v},(UV){u+w,v},(UV){u,v+h},(UV){u+w,v+h});
 }
 
 /* Leave the bell itself to the animating field object. */
@@ -324,11 +331,11 @@ static void arch(void)
         block(MARBLE, x, 0, 39, 12, 13, 4);
         block(BRASS, x, 0, 43, 13, 14, 1.5f);
         block(MARBLE, x, 0, 44.5f, 15, 14, 3);
-        for (int i = 0; i < 8; i++) {
-            float px = x + s * 3 * sinf(i * .81f);
-            pot(LEAVES, px, 5, 12 + i * 3, 2, 3);
-            pot(i % 2 ? PAPER : PETAL, px + s, 6.8f, 13 + i * 3, 1.2f, 2);
-        }
+        /* The flower and stone relief is one live print per pier.
+           The opening between them remains completely transparent. */
+        float edge=s<0 ? -40 : 8;
+        impression(PETAL,12,point(edge,8,47),point(edge+32,8,47),
+                   point(edge,8.5f,0),point(edge+32,8.5f,0),s<0 ? 0 : 48,32,32,64);
     }
     for (int i = 0; i < 15; i++) {
         float a = turn * i / 30, b = turn * (i + .98f) / 30;
@@ -344,24 +351,10 @@ static void arch(void)
         face(MARBLE, 8, e, p, point(c.x, -5, c.z), c);
         face(MARBLE, 7, q, f, d, point(d.x, -5, d.z));
     }
+    impression(PETAL,12,point(-24,5.5f,70),point(24,5.5f,70),
+               point(-24,6,47),point(24,6,47),16,0,48,32);
     block(WALNUT, 0, 0, 46, 38, 5, 3);
     block(BRASS, 0, 0, 41, 3, 3, 5);
-}
-
-static void parapet(void)
-{
-    block(MARBLE, 0, 0, 0, 34, 8, 7);
-    block(MARBLE, 0, 0, 7, 36, 10, 2);
-    block(MARBLE, 0, 0, 17, 36, 10, 3);
-    for (int i = -2; i <= 2; i++) {
-        block(MARBLE, 7 * i, 0, 9, 4, 5, 2);
-        block(MARBLE, 7 * i, 0, 11, 3, 4, 6);
-    }
-    for (int i = -1; i <= 1; i += 2) {
-        block(MARBLE, i * 16, 0, 0, 6, 9, 21);
-        block(MARBLE, i * 16, 0, 21, 8, 11, 2);
-        pot(BRASS, i * 16, 0, 23, 2, 3);
-    }
 }
 
 static void legs(float x, float y, float w, float d, float h)
@@ -374,16 +367,14 @@ static void legs(float x, float y, float w, float d, float h)
 
 static void banquet(void)
 {
-    legs(0, 0, 52, 43, 10);
-    block(RUG, 0, 0, 10, 21, 43, .5f);
-    for (int i = -1; i <= 1; i += 2) {
-        for (int j = -1; j <= 1; j += 2) {
-            pot(LINEN, i * 17, j * 13, 10, 5, 1.5f);
-            pot(j == 1 ? SAFFRON : WINE, i * 17, j * 13, 11.5f, 3, 2);
-        }
-        pot(TEAL, i * 8, 0, 10, 3, 5);
-    }
-    lantern(0, 0, 10.5f, .77f);
+    legs(0,0,47,45,10);
+    impression(RUG,13,point(-24,-24,10.1f),point(24,-24,10.1f),
+               point(-24,24,10.1f),point(24,24,10.1f),0,16,48,48);
+    /* The dishes and their rims share one alpha silhouette. Include
+       the quarter tile overhanging the rear of the table. */
+    for (int h=11;h<=13;h++)
+        impression(TEAL,h==13 ? 13 : 8,point(-24,-24,h),point(24,-24,h),
+                   point(-24,24,h),point(24,24,h),0,6,48,58);
 }
 
 static void build_model(int model)
@@ -409,12 +400,37 @@ static void build_model(int model)
         break;
     case BELL_ARCH:
         arch();
+        /* Match the projected clearance to the print from the
+           crown to the supporting foot. The hanging bell is a live
+           actor, so a low lintel would cut off its upper half. */
+        for (unsigned i=0;i<used;i++)
+            vertices[i].z*=77*FAIR_PITCH/(70*sqrtf(1-FAIR_PITCH*FAIR_PITCH));
         break;
-    case PARAPET:
-        parapet();
+    case BENCH:
+        legs(0,0,47,12,8);
+        impression(PETAL,12,point(-24,-6,16),point(24,-6,16),
+                   point(-24,-5,8),point(24,-5,8),0,0,48,10);
+        impression(PETAL,14,point(-24,-5,8.2f),point(24,-5,8.2f),
+                   point(-24,7,8.2f),point(24,7,8.2f),0,10,48,10);
+        impression(PETAL,10,point(-24,7,8.2f),point(24,7,8.2f),
+                   point(-24,7,0),point(24,7,0),0,20,48,12);
         break;
     case BANQUET:
         banquet();
+        break;
+    case LOG_POST:
+        /* Wrap the eight source dots across the near half. The
+           crown uses the end grain above the vertical wood. */
+        for (int i=0;i<10;i++) {
+            float a=turn*i/10,b=turn*(i+1)/10;
+            float u=4+3.45f*sinf(a),v=4+3.45f*sinf(b);
+            P left=arc(0,0,18,3.98f,3.98f,a),right=arc(0,0,18,3.98f,3.98f,b);
+            wrap_face(BARK,11+2*sinf(a),left,right,arc(0,0,0,4,4,a),arc(0,0,0,4,4,b),
+                      (UV){u,5},(UV){v,5},(UV){u,19},(UV){v,19});
+            P centre=point(0,0,18.55f);
+            wrap_face(BARK,14,left,right,centre,centre,(UV){u,3+2*cosf(a)},(UV){v,3+2*cosf(b)},
+                      (UV){4,3},(UV){4,3});
+        }
         break;
     case PIER:
         block(IRON, 0, 0, 0, 13, 13, 5);
@@ -517,6 +533,11 @@ static void put(const Village *v, int type, int x, int y, float scale)
     if (m->count >= sizeof m->placed / sizeof *m->placed) return;
     m->placed[m->count++] = (nshvc_instance){x, y, v->floor_z(y) + .18f, scale};
     if (type == UPSTAIRS || type == KITCHEN) return;
+    if (type == LOG_POST) {
+        shade_floor(v,x-3,y+3,7,5,158);
+        shade_floor(v,x,y,5,4,195);
+        return;
+    }
     int w = type <= MARQUEE ? 40 : type <= SIDE_STALL ? 24 : type <= LINDEN ? 35 : 28;
     int h = type <= MARQUEE ? 32 : type <= SIDE_STALL ? 17 : type <= LINDEN ? 28 : 17;
     if (type <= LINDEN) shade_floor(v, x - 15 * scale, y + 10 * scale, w * scale, h * scale, 170);
@@ -552,6 +573,144 @@ static int awning(unsigned a, unsigned b, unsigned c, unsigned d)
     if ((a == 74 || a == 122) && c == 90) return WARES;
     if (a == 124 && c == 92) return SIDE_STALL;
     return -1;
+}
+
+/* Keep the sky and shadow channels while exposing the lower layer. */
+static void reveal(const Village *v,int x,int y,int w,int h)
+{
+    for (int b=y;b<y+h;b++) for (int a=x;a<x+w;a++) {
+        int u=a-v->x,t=b-v->y;
+        if (u<0 || t<0 || u>=v->width || t>=v->height) continue;
+        uint32_t *dot=v->dots+t*v->stride+u;
+        *dot=v->back(a,b)|(*dot&65535);
+    }
+}
+
+/* A 16-dot tile can hold two staggered posts, half a post or
+   foliage. Resolve complete vertical runs at cell resolution. Use
+   one eight-dot print per variant and preserve broken runs in place. */
+static unsigned palisade(const Village *v,unsigned slot)
+{
+    if (!v->cell || !v->back || !v->cloth) return slot;
+    int prints[3][2]={{-1,-1},{-1,-1},{-1,-1}};
+    ModelData *post=models+LOG_POST;
+    for (int j=0;j<126;j++) for (int i=0;i<128;i++) {
+        int x=i*8,y=j*8;
+        if (x+8<v->x || x>=v->x+v->width || y+24<v->y || y>=v->y+v->height) continue;
+        unsigned head=v->cell(i,j);
+        int k=head==478 ? 0 : head==477 ? 1 : head==447 ? 2 : -1;
+        if (k<0) continue;
+        unsigned body=v->cell(i,j+1),foot=v->cell(i,j+2);
+        if (!((body==494 && (foot==510 || foot==495)) || (body==479 && foot==495))) continue;
+        int *address=&prints[k][body==479];
+        if (*address<0) *address=v->cloth(x,y,slot++);
+        if (*address<0 || post->count>=sizeof post->placed/sizeof *post->placed) continue;
+        reveal(v,x,y,8,24);
+        post->cloth[post->count]=*address;
+        put(v,LOG_POST,x+4,y+19,1);
+    }
+    return slot;
+}
+
+/* At the foot of the stairs the two short runs are wooden benches.
+   A clipped last course in the adjacent view is not another bench. */
+static void benches(const Village *v,unsigned slot)
+{
+    if (!v->tile || !v->layers || !v->back) return;
+    for (int j=0;j<63;j++) for (int i=0;i<62;i++) {
+        if (v->tile(i,j)!=480) continue;
+        bool whole=true;
+        for (int u=0;u<3;u++)
+            if (v->tile(i+u,j)!=480u+u || v->tile(i+u,j+1)!=496u+u) whole=false;
+        if (!whole) continue;
+        int x=i*16,y=j*16;
+        int print=v->layers(x,y,slot,48,32,false);
+        if (print<0) continue;
+        slot+=2;
+        ModelData *bench=models+BENCH;
+        unsigned before=bench->count;
+        put(v,BENCH,x+24,y+22,1);
+        if (bench->count==before) continue;
+        bench->cloth[before]=print;
+        reveal(v,x,y,48,32);
+    }
+}
+
+/* The fountain's upper stem and rim are on the front layer.
+   The basin occupies three whole courses of the backing layer. */
+static void basin(const Village *v)
+{
+    if (!v->tile || !v->lower) return;
+    for (int j=1;j<61;j++) for (int i=0;i<61;i++) {
+        if (v->tile(i,j)!=192 || v->tile(i+1,j-1)!=177 || v->tile(i+2,j-1)!=178) continue;
+        bool whole=true;
+        for (int u=0;u<4;u++) {
+            if (v->tile(i+u,j)!=192u+u) whole=false;
+            for (int k=1;k<=3;k++)
+                if (v->lower(i+u,j+k)!=192u+16*k+u) whole=false;
+        }
+        if (!whole) continue;
+        int x=i*16+32,y=j*16+40;
+        patch(v,x,y-48,16,8,GRASS);
+        patch(v,x,y-8,32,32,GRASS);
+        put(v,FOUNTAIN,x,y,1);
+    }
+}
+
+/* A full three by three backing with a matching row of feet.
+   The two neighbouring tables have different live arrangements. */
+static void dining(const Village *v)
+{
+    if (!v->lower || !v->tile || !v->layers) return;
+    unsigned slot=0;
+    for (int j=1;j<61;j++) for (int i=0;i<62;i++) {
+        if (v->lower(i,j)!=320) continue;
+        bool whole=true;
+        for (int u=0;u<3;u++) {
+            for (int k=0;k<3;k++)
+                if (v->lower(i+u,j+k)!=320u+16*k+u) whole=false;
+            if (v->tile(i+u,j+3)!=368u+u) whole=false;
+        }
+        if (!whole) continue;
+        int x=i*16,y=j*16;
+        int print=v->layers(x,y-16,slot,48,64,true);
+        if (print<0) continue;
+        slot+=6;
+        ModelData *table=models+BANQUET;
+        unsigned before=table->count;
+        put(v,BANQUET,x+24,y+37,1);
+        if (table->count==before) continue;
+        table->cloth[before]=print;
+        patch(v,x+24,y+24,24,40,PAVING);
+    }
+}
+
+static void belfry(const Village *v,unsigned slot)
+{
+    if (!v->tile || !v->layers || !v->back) return;
+    for (int j=0;j<59;j++) for (int i=0;i<60;i++) {
+        if (v->tile(i+1,j)!=165) continue;
+        bool whole=true;
+        for (int u=0;u<5;u++) {
+            for (int k=0;k<6;k++) {
+                if (k<2 ? (u==0 || u==4) : u==2) continue;
+                if (v->tile(i+u,j+k)!=164u+16*k+u) whole=false;
+            }
+        }
+        if (!whole) continue;
+        int x=i*16,y=j*16;
+        int print=v->layers(x,y,slot,80,96,false);
+        if (print<0) continue;
+        slot+=8;
+        ModelData *arch=models+BELL_ARCH;
+        unsigned before=arch->count;
+        put(v,BELL_ARCH,x+40,y+77,1);
+        if (arch->count==before) continue;
+        arch->cloth[before]=print;
+        reveal(v,x+16,y,48,32);
+        reveal(v,x,y+32,32,64);
+        reveal(v,x+48,y+32,32,64);
+    }
 }
 
 static void market(const Village *v, const Site *sites, unsigned n)
@@ -591,6 +750,8 @@ static void market(const Village *v, const Site *sites, unsigned n)
         Site s = sites[i];
         put(v, s.type, s.x, s.y, s.type == MARQUEE ? 1.55f : 1);
     }
+    if (v->scene==SOUTH) benches(v,palisade(v,count));
+    if (v->scene==NORTH) belfry(v,count);
     for (unsigned i = 0; i < count; i++) {
         Site s = stalls[i];
         ModelData *m = models+s.type;
@@ -614,32 +775,24 @@ void village_place(const Village *v)
         patch(v, 384, 274, 34, 30, PAVING);
         grove(v, 0, 272, 340, 36);
         grove(v, 430, 272, 775, 36);
-        patch(v, 129, 745, 220, 53, GRASS);
-        patch(v, 646, 745, 221, 53, GRASS);
+        patch(v, 129, 745, 220, 41, GRASS);
+        patch(v, 646, 745, 221, 41, GRASS);
         patch(v, 384, 755, 35, 41, PAVING);
         market(v, south, sizeof south / sizeof *south);
-        patch(v, 384, 529, 48, 31, GRASS);
-        put(v, FOUNTAIN, 384, 537, 1);
+        basin(v);
         for (int s = -1; s <= 1; s += 2) {
-            put(v, PARAPET, 384 + s * 58, 355, 1.14f);
-            put(v, PARAPET, 384 + s * 99, 355, 1.14f);
             for (int j = 0; j < 7; j++)
                 put(v, j % 2 ? LINDEN : OAK, 384 + s * (363 - (j > 4 ? 34 : 0)), 386 + 48 * j, 1.14f);
         }
-        grove(v, 52, 715, 323, 37);
-        grove(v, 450, 717, 752, 37);
-        grove(v, 56, 756, 330, 31);
-        grove(v, 442, 756, 752, 31);
+        grove(v, 52, 757, 323, 37);
+        grove(v, 450, 753, 752, 37);
+        grove(v, 56, 781, 330, 31);
+        grove(v, 442, 778, 752, 31);
         break;
     case NORTH:
         patch(v, 384, -70, 500, 70, GRASS);
         patch(v, 167, 40, 198, 40, GRASS);
         patch(v, 600, 30, 176, 30, GRASS);
-        patch(v, 392, 132, 32, 28, PAVING);
-        /* Only the two supports cover the lawn. Leave its perimeter,
-           flowers and the space between the posts intact. */
-        for (int i = -1; i <= 1; i += 2) patch(v, 392 + i * 24, 176, 16, 16, GRASS);
-        put(v, BELL_ARCH, 392, 173, 1);
         grove(v, 0, -12, 350, 35);
         grove(v, 435, -12, 770, 35);
         grove(v, 0, 66, 195, 31);
@@ -649,8 +802,6 @@ void village_place(const Village *v)
         grove(v, 450, 40, 730, 33);
         market(v, north, sizeof north / sizeof *north);
         for (int s = -1; s <= 1; s += 2) {
-            put(v, PARAPET, 392 + s * 59, 266, .94f);
-            put(v, PARAPET, 392 + s * 104, 266, .89f);
             for (int j = 0; j < 6; j++) put(v, j % 2 ? OAK : LINDEN, 384 + s * 360, 79 + 37 * j, 1);
         }
         break;
@@ -660,10 +811,7 @@ void village_place(const Village *v)
             patch(v, 208, 48, 32, 40, PAVING);
             put(v, PAVILION, 208, 64, 1);
         } else {
-            for (int i = -1; i <= 1; i += 2) {
-                patch(v, 128 + i * 40, 176, 24, 32, PAVING);
-                put(v, BANQUET, 128 + i * 40, 181, .96f);
-            }
+            dining(v);
         }
         for (int j = 0; j < 6; j++) {
             put(v, LINDEN, 10, j * 39, 1);
@@ -691,9 +839,9 @@ void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material m
     for (int i = 0; i < MODELS; i++) {
         const ModelData *m = models + i;
         material.shader = (i == UPSTAIRS || i == KITCHEN) ? interior : shader;
-        if (i >= SWEETS && i <= SIDE_STALL) {
-            /* The shared stall mesh has no animated material. Its time
-               slot can hold the address of this instance's live print. */
+        if ((i >= SWEETS && i <= SIDE_STALL) || i==LOG_POST || i==BANQUET || i==BELL_ARCH || i==BENCH) {
+            /* These models have no animated material. The time
+               slot holds the address of this instance's live print. */
             nshvc_material stall = material;
             for (unsigned j = 0; j < m->count; j++) {
                 stall.inputs[2] = -1-m->cloth[j];

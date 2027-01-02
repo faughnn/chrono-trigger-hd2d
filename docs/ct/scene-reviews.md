@@ -238,3 +238,86 @@ python3 native/ct/tests/present.py "$PWD/build/null/ct" --branch truce-inn
 ```
 
 The two builds, standalone model, measurement, layer and interior checks, and sanitized interior test passed. The English opening matched story timing and both stereo mixes over 28,200 updates. The 15 optional branches passed with minimum placements and exact lamp and window counts. After extending the inn branch, the separate round trip passed with 587 visible overworld frames and all 15 brightness levels. All 19 original inn captures and all 15 hand-built house reference captures matched the saved pre-change pixels exactly. The visual comparisons use Linux Vulkan. Other graphics backends remain unchecked.
+
+## Connected furniture and fair scenery
+
+The previous default for this pass is `f857050`. Scope is the English game before the first Gate. We reviewed 20 generated interior fields and 11 other fields or world views. Each field has its own provisional score. The two areas of field 3 and both approaches to 32 share a field score and have separate comparisons.
+
+### Rule evidence
+
+Counts below come from distinct placements in the reviewed scroll rectangles. They describe coverage of these recordings. They do not predict success on unseen tilesets.
+
+| Evidence | Inference and examples | Rejection and fallback |
+| --- | --- | --- |
+| A run of paired worktop and skirt tiles with front posts, corners and a narrow chain leading back to a cap or skirting | Nine transverse counters and eleven longitudinal sections across ten fields. Recognize left, right and double turns. Stop a free end at its end grain. Check the mirrored ports, the Porre Inn wall joint, the Snail Stop U and the east lab bedroom. | A missing skirt or broken post invalidates that span. A disconnected return stays in the source layer. Never extend a free end through a threshold. |
+| A foreground print over a proven supporting surface | Eight dining tables in fields 1, 3, 12, 13, 15, 16, 50 and 52 plus the counter family. The lower layer supplies uncovered wood. Raise only the opaque foreground dots that win priority. Anchor flowers at the lower half, including over a joint. | An unrecognized print stays on the surface. Dropping half the bouquet clears its derived mask. The kitchen and lab sets have distinct meanings for overlapping IDs. |
+| Complete chair backs, jar stems, rims and a closed or cut base | Eleven right-facing chairs, eight cane jars and eleven open baskets. A paired basket and a cane jar cut by solid fill occur in the lab hallway. Match the body in the correct tileset before accepting a cut base. | An orphan back or stem does not become a chair or jar. A short shelf requires all three paired courses in set 38. Fields 4 and 10 use it. A fourth paired course selects the taller cupboard. |
+| Recess under a rear wall, stair joint, surviving rail and adjacent solid cut | Both upper manors, fields 14 and 51. Shorten earlier wall runs at the opening. Use the same length for geometry and the sampled print. Sample treads from the surviving rows. | Without the cut and matching joint, leave the original floor visible. A normal four-row stairwell keeps its own handrail. Clip the footboard only where the last bed row meets a solid cut. |
+| Cap, trunk and foot in adjacent 8-dot cells | The lower square includes 66 complete three-cell post candidates in the source scan. Resolve each independently, including staggered offsets, sample the local grain and expose the live backing. Two 3 by 2 wooden bench prints replace the former extra stone rails. | Keep truncated posts or a half-bench on their original layer. Preserve the route across the steps. A missing print slot leaves the source in place. |
+| Complete objects split across layers | One fountain has a 4 by 3 basin below the front stem. Two 3 by 3 banquet tops have different live settings. A six-row bell surround has two piers and a clear centre. Match the projected clearance to the hanging actor at the chosen pitch. | A missing corner, foot or pier prevents replacement. Test the upper square and the adjacent clipped view separately. The bell remains a game actor. No invented lamps or table settings. |
+
+The large tents and tree groves still have authored anchors. The staggered fence rows showed that the near crowns obscured both the entrance paving and the posts. The foreground grove setback is specific to the existing fair model. Recheck field 5 at 6,350 and 6,560 before generalising this exception. The field-specific model library still needs a new source signature before applying its patterns to another tileset.
+
+### Static cross-game survey
+
+[The survey](../../native/ct/tests/room_survey.c) uses the engine's English data reader, the walking code at the four cell centres and the same room recognizer as the renderer. It checks all 512 records and selects the two supported residential tile sets. The local English file had 35 eligible records across eight layouts. All 35 could be scanned. The 435 candidate placements reduce to 380 distinct combinations of layout, position and kind because fields can share a layout. Only 20 of the 35 records were in this play review.
+
+The additional candidates include counter turns on fields 35, 39, 62 and 345, plus a short bookcase on 345. Only fields 14 and 51 had the short landing signature. These are places to check before accepting another use. The survey uses the initial limits and overlapping windows for a tall map. It cannot resolve a script-selected subroom, a moving tile, route access or the physical wall height. The CSV stores field and layout IDs, tileset, inferred kind, position and size in source dots. Keep it in the local build directory.
+
+### Per-location estimates
+
+The mobile comparisons use the same English update, original view, previous default and Linux Vulkan candidate. H refers to the interiors PDF and F to the fair and roads PDF. The comparison files and game data stay outside Git.
+
+Scores follow [the existing weights](../../FIDELITY.md#sign-off). Layout, artwork, architecture, light and focus are visual judgments on the sampled views. Partial objects means that some details are still painted or grouped. Every location receives partial play credit because the route recordings do not establish every optional interaction, reverse traversal and state. The final column names an outstanding check for each. **These are provisional scores. Final approval remains open.** No new field is certified by an aggregate score, a fixture count or a successful replay.
+
+| Field and location | Comparison and update | Layout | Art | Structure | Objects | Light | Focus | Play | Total | Evidence and remaining checks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 2 Crono’s bedroom | H1 at 4,270 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The desk, basket and landing rail stand clear in both curtain states. Recheck the return to bed. |
+| 1 Crono’s kitchen | H2 at 5,880 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The cupboard line is level and the plant has one footprint. Check the cat and chair from both sides. |
+| 15 Truce east home | H3 at 6,540 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The left chair stays inside the frame. Check passing behind the seated figure. |
+| 16 Truce west home | H4 at 6,600 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | Both footboards clear the black edge. Check walking between the occupied beds. |
+| 12 Truce Inn | H5 at 6,550, H6 at 6,940, H7 at 7,250 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The rail clears the upper doorway. Some stock behind the clerk remains printed. Check an overnight stay. |
+| 17 Truce market | H8 at 6,640 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The cane jar and counter have depth. Shelf stock shares a surface. Check a purchase and exit. |
+| 13 Truce manor, lower | H9 at 6,540 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The stair and open gap stay distinct. Pictures still share a wall panel. Check the return from upstairs. |
+| 14 Truce manor, upper | H10 at 7,210 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The well stays open below the rear wall. Dialogue is readable. Check both choices and descent. |
+| 18 Truce ticket office | H11 at 6,540 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The vase crosses the counter joint. Check the return sailing and refusal branch. |
+| 4 Lucca’s workshop | H12 at 6,730 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The short bookcase stands upright. Parts of the machine are still painted. Check traffic near the workbench. |
+| 3 Lab hall and rear room | H13 at 7,130, H14 at 7,500 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | Both stairs and baskets have depth. Some shelf contents remain flat. Verify all returns to the hall. |
+| 10 Lab west bedroom | H15 at 7,500 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The shelf is upright. Cable and scattered books retain painted depth. Check the return to the hall. |
+| 9 Lab east bedroom | H16 at 7,500 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The worktop stops before the exit. Wall decorations share a surface. Check returning past the stair posts. |
+| 56 Porre ticket office | H17 at 8,940 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The opposite counter turn and the ticket prompt are visible. Check the return trip after declining. |
+| 55 Porre Inn | H18 at 7,300 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | Wall trim anchors the counter and flowers sit over the joint. Check overnight events and checkout. |
+| 54 Porre market | H19 at 7,360 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The clerk stands behind the counter. Shelf goods remain grouped. Check a purchase and exit. |
+| 53 Snail Stop | H20 at 7,360 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | Both ends turn toward the wall. Some bottles share one thin print. Check both approaches to the counter. |
+| 50 Porre manor, lower | H21 at 7,380 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The kitchen trim and chairs line up. Some wall stock stays painted. Check descending and leaving. |
+| 51 Porre manor, upper | H22 at 7,870 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The clipped well keeps visible treads and end posts. Check both chest interactions and return. |
+| 52 Porre residence | H23 at 7,400 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The east home layout keeps its own residents. Check both routes around the table. |
+| 5 Fair entrance and fountain | F1 at 6,350, F2 at 6,560, F3 at 6,900 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The benches and basin fit the original paving. Interrupted post ends are still painted. Check all vendors. |
+| 439 Leene Square and bell | F4 at 7,280, F5 at 11,600 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | The arch clears the animated bell. Both supports preserve the lawn. Check the alternative pendant order. |
+| 7 Dance square | F6 at 12,400 | 25 | 25 | 10 | 5 | 10 | 10 | 7.5 | 92.5 | Each table carries the original arrangement of dishes. Check the full dance sequence and departure. |
+| 6 Gato’s arena | F7 at 12,780 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The fighter and turf stay visible. The pennants are still layered art. Check combat and its return. |
+| 434 Tent of Horrors | F8 at 7,300 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | Both torches frame the aisle. Most recesses stay painted. Check each challenge and its exit. |
+| 8 Telepod | F9 at 15,150, F10 at 27,850 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The original machine silhouettes clear the canopy. Moving parts use native layers. Check repeated demonstrations. |
+| 496 Overworld and ferry | F11 at 5,960, F12 at 7,720 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The shoreline and ferry route align. Distant landmarks retain flat details. Recheck optional return approaches. |
+| 19 Guardia Forest | F13 at 6,870 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The fork is clear under the canopy. Some trunks share a surface. Check battle returns on both paths. |
+| 20 Forest clearing | F14 at 8,740 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | The opening remains clear. Foliage is still layered. Verify the return from the far edge. |
+| 21 Guardia Castle gate | F15 at 8,700 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | Both guards and their refusal remain readable. The gate trim is painted. Check repeated refusals. |
+| 32 Zenan Bridge | F16 at 6,800, F17 at 6,900 | 25 | 25 | 10 | 2.5 | 10 | 10 | 7.5 | 90 | Both approaches preserve the crossing. Rail hardware stays on the timber. Check both exits with followers. |
+
+### Verification for this pass
+
+- The Linux Vulkan and null builds passed. The standalone model, measurement, layer, geometry and sanitized interior tests passed. DXIL was not built because the Linux image lacks DXC.
+- All 22 branches of the existing English controller replay reached their expected destinations, including the inn return, both bridge ends, the guard refusal and the ferry. The opening replay matched story timing and both stereo mixes over 28,200 updates. This replay ran during development. Later changes to the lab, worktops and fair were checked with targeted replays and Vulkan captures.
+- The capture harness used the same recordings with extra movement and dialogue, 800 by 600 output and the same CRT setting. There were 141 matched triples across 23 recordings. The map, story, world position, control, dialogue, brightness and scroll trace samples matched across all three versions. The mobile review selects 40 triples. The full set was used for trace checks, with visual inspection of selected frames.
+- In the local verification build, call the game's quick save and load routines at selected updates, using isolated save directories with the same display settings. Compare the next rendered image byte for byte with uninterrupted play. All 83 sampled frames matched. The sample covers home, the inn and its exit, both lab branches, the ferry, Snail Stop and the opening fair route. This tests immediate same-build restoration. It does not cover every slot, different builds or a later return after changing the state.
+- The additional movement recordings and quick-load probe were local review tools. The repository checks below cover synthetic broken patterns, the prototype and generated meshes, the entrance counts and the ordinary controller routes. Keep the review captures external.
+
+Run the standalone checks from [the route guide](../../TRUCE.md) and the sanitizer command above. Run the full route suite without filtering branches.
+
+```sh
+ninja -C build/linux ct
+ninja -C build/null ct
+export PORT_RESDIR="$PWD/build/null"
+python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 3
+```

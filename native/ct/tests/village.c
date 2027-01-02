@@ -11,7 +11,7 @@ static unsigned created, capacity[64], writes, instances;
 static uint32_t ground[464 * 928];
 #define DOT(x, y) ground[(y) * 928 + (x)]
 static bool left_table, right_table, used[64][FINISHES];
-static unsigned bell_models;
+static unsigned bell_models, logs, basins, benches;
 static int location;
 static unsigned room_mesh[3];
 static uint32_t art[ART_WIDTH * (ART_HEIGHT + 1)];
@@ -136,6 +136,12 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
         if (used[model.id][k]) assert(art[ART_DIRECTORY + 2 * k + 1]);
     for (unsigned i = 0; i < count; i++) {
         assert(at[i].size > 0 && isfinite(at[i].z));
+        if (location==SOUTH && at[i].x==344 && at[i].y==374) benches++;
+        if (location==SOUTH && at[i].x==384 && at[i].y==536) basins++;
+        if (location==SOUTH && at[i].y==643 && (at[i].x==300 || at[i].x==308)) {
+            assert(material->inputs[2]==-33);
+            logs++;
+        }
         /* There is only the arch on the lawn. Check both flanks,
            including the open paving beside the flowers. */
         if (location == NORTH && at[i].x >= 320 && at[i].x <= 464 &&
@@ -156,9 +162,25 @@ static float level(float y)
     return 0;
 }
 
+static bool damage_arch, damage_table;
 static unsigned market_tile(int x, int y)
 {
+    if (location==SOUTH && (y==22 || y==23) && x>=20 && x<=22) {
+        if (damage_table && x==21 && y==23) return 0;
+        return 480+16*(y-22)+x-20;
+    }
+    if (location==EAST && y==12 && ((x>=4 && x<=6) || (x>=9 && x<=11))) {
+        if (damage_table && x==10) return 0;
+        return 368+(x-4)%5;
+    }
+    if (location==NORTH && x>=22 && x<=26 && y>=6 && y<=11) {
+        if (damage_arch && x==23 && y==11) return 0;
+        if (y<8 ? (x==22 || x==26) : x==24) return 0;
+        return 164+16*(y-6)+x-22;
+    }
     /* A complete awning and an incomplete one at the same height. */
+    if (y==30 && (x==23 || x==24)) return 177+x-23;
+    if (y==31 && x>=22 && x<=25) return 192+x-22;
     if (y < 34 || y > 35) return 0;
     if (x == 28 || x == 30) return y == 34 ? 46 : 62;
     if (x == 29) return y == 34 ? 47 : 63;
@@ -167,14 +189,48 @@ static unsigned market_tile(int x, int y)
 
 static int market_cloth(int x, int y, unsigned slot)
 {
+    if (slot==1) {
+        assert(x==296 && y==624);
+        return 32;
+    }
     assert(x == 448 && y == 544 && slot == 0);
     return 0;
+}
+
+static unsigned market_cell(int i,int j)
+{
+    assert(i>=0 && i<128 && j>=0 && j<128);
+    if (i<37 || i>39 || j<78 || j>80) return 0;
+    /* The third post has a crown and trunk but no foot. */
+    return j==78 ? 478 : j==79 ? 494 : i==39 ? 0 : 510;
+}
+
+static bool missing_corner;
+static unsigned market_lower(int i,int j)
+{
+    if (location==EAST && j>=9 && j<=11 && ((i>=4 && i<=6) || (i>=9 && i<=11)))
+        return 320+(j-9)*16+(i-4)%5;
+    if (missing_corner && i==25 && j==34) return 0;
+    if (i>=22 && i<=25 && j>=32 && j<=34) return 208+(j-32)*16+i-22;
+    return 0;
+}
+
+static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
+{
+    if (backing) {
+        assert(y==128 && w==48 && h==64);
+        assert((x==64 && slot==0) || (x==144 && slot==6));
+    } else if (location==SOUTH) {
+        assert(x==320 && y==352 && w==48 && h==32 && slot==2);
+    } else assert(x==352 && y==96 && w==80 && h==96);
+    return 32*slot;
 }
 
 static void scene(int place, int x, int y)
 {
     location = place;
-    const Village v = {place, x, y, 928, 464, 928, ground, level, market_tile, market_cloth};
+    const Village v = {place, x, y, 928, 464, 928, ground, level, market_tile, market_cloth,
+                       market_cell, field_dot, market_lower, market_layers};
     memset(ground, 0, sizeof ground);
     instances = 0;
     check_art(place);
@@ -244,6 +300,15 @@ int main(void)
     assert(DOT(384 + 80, 537 - 320));
     assert(DOT(464 + 80, 558 - 320));
     assert(!DOT(496 + 80, 558 - 320));
+    assert(logs==2 && basins==1 && benches==1);
+    /* Keep the native backing. Contact can change the low byte. */
+    assert((DOT(300+80,636-320)>>16)==(field_dot(300,636)>>16));
+    assert(!(DOT(316+80,636-320)>>16));
+    missing_corner=damage_table=true;
+    scene(SOUTH, -80, 320);
+    assert(logs==4 && basins==1 && benches==1);
+    damage_table=false;
+    assert(!(DOT(384+80,537-320)>>16));
     scene(NORTH, -80, -64);
     assert(bell_models == 1);
     /* A shadow may change the low byte. Leave the live grass and
@@ -265,6 +330,12 @@ int main(void)
     /* Replace both painted tables, leaving the space between them free. */
     assert(DOT(336 + 88, 112 + 180) && DOT(336 + 168, 112 + 180));
     assert(!DOT(336 + 128, 112 + 180));
+    left_table=right_table=false;
+    damage_table=damage_arch=true;
+    scene(EAST,-80,0);
+    assert(left_table && !right_table);
+    scene(NORTH,-80,-64);
+    assert(bell_models==1);
     assert(village_ready() && created == models && writes == models);
     /* Remeasurement reuses the meshes. Repeating an unchanged
        measurement should not upload any more geometry. */

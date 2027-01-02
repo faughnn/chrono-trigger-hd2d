@@ -29,6 +29,11 @@ Apply these rules to every new tileset, room, overworld region and revision. A p
 4. Require agreement from adjacent columns and report support for the chosen span. Record the measured distance, the elevation of the supporting storey and any minimum clearance for windows and objects separately. Keep the cap level on every side. Recheck outliers against the backing under furniture. A missing measurement stays open.
 5. Match repeated fittings by several neighbouring tiles and their layer relationships. Keep the texture on the original pixel grid, including flips, holes and animation. Look for art divided between the backgrounds. Preserve the floor behind the lifted pixels. Reject partial matches where two rooms touch.
 
+6. Resolve the ends of a run before building its surface. Look for an independent cap, a turn on either or both sides, a shared wall termination or a cut at a scroll limit. Check the texture and support height on both sides of each joint. A short stairwell can end a wall run that started several rows earlier. Clip its geometry and its source print together.
+7. For overlapping fittings, identify the support first. Read the winning foreground through native priority and alpha, restore the supporting print and project the object once. Root a multi-cell object at its foot, even across a corner. Keep transparent holes through a raised rim. Test a removed print over a retained support and a lost support beneath a retained print.
+8. When a tile spans a staggered row, check individual cells for complete vertical runs. Retain the source spacing, cap, contact and material at each base. Preserve an incomplete run, a clipped neighbouring view and any uncovered path. Do not add a convenient model to fill a gap. Check the original number of objects and their different contents on repeated layouts.
+9. Check clearance in the projected image when fitting a model around an animated actor. Measure the distance from the supporting footprint to the original opening. Project that span at the selected pitch and compare the highest and lowest poses. Test the final composition with the actor visible and with the opening empty.
+
 ## 4. Camera, light and pixel art
 
 | Adopt as a rule | Check against the original |
@@ -49,6 +54,8 @@ Trial sprite lighting, light shafts and shaped foliage on matched moving samples
 - Save matching original, previous and candidate views at the same update. Include a wide shot, close interaction and movement or dialogue. Inspect full resolution and a phone-sized copy. Record map, tileset, revision, update, platform, exception and test result.
 - Mark a comparison as inspected only after looking at both frames. Check for missing and extra objects on each side of the main landmark, then check the gaps between them. Record visible differences separately from replay results.
 - Treat a failed rejection condition, changed walkable route, misplaced interaction, substituted landmark texture, obscured prompt or event or game-state difference as a blocker. An untested check stays open. Do not approve the rest of a route by averaging scores.
+
+For a restoration check, use a separate save directory and copy the same display settings. Compare field, story, scroll, party and dialogue, then compare the rendered pixels against an uninterrupted recording with the same renderer, filter and update. Recheck after the next transition. Record which states were actually reloaded. Report a score estimate and any open mandatory checks separately from final approval.
 
 ### Residential benchmark
 

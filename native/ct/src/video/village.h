@@ -6,12 +6,19 @@
 
 enum { HOUSE = 1, BEDROOM = 2, SOUTH = 5, WEST = 6, EAST = 7, TELEPOD = 8, TENT = 434, NORTH = 439 };
 
+/* Vertical projection of one unit of ground depth at the fair. */
+#define FAIR_PITCH .765f
+
 typedef struct Village {
     int scene, x, y, width, height, stride;
     uint32_t *dots;
     float (*floor_z)(float y);
     unsigned (*tile)(int column, int row);
     int (*cloth)(int x, int y, unsigned slot);
+    unsigned (*cell)(int column, int row);
+    uint32_t (*back)(int x, int y);
+    unsigned (*lower)(int column, int row);
+    int (*layers)(int x, int y, unsigned slot, int w, int h, bool backing);
 } Village;
 
 bool village_ready(void);

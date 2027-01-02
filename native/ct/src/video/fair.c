@@ -34,7 +34,8 @@ enum {
 
 _Static_assert(GRID_SIDE == (int)FIELD_MAP_CELLS, "Survey dimensions must match the field");
 _Static_assert(6*(ACTOR_SHEET/16)*(ACTOR_SHEET/16) <= 6*COLS*BATCH, "Actor triangle capacity");
-_Static_assert(PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
+_Static_assert(TEAL == 8 && RUG == 17 && PETAL == 18, "See village.shade");
+_Static_assert(BARK == 11 && PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
 
 typedef struct Stage {
     RoomMesh *residence;
@@ -793,6 +794,42 @@ static int market_cloth(int x, int y, unsigned slot)
     return address;
 }
 
+/* Pack whole 32-row strips side by side. Keep the two layers in
+   separate strips so a moving or removed setting leaves bare wood. */
+static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
+{
+    int start=slot*AWNING,span=w*(h/AWNING);
+    int layers=backing ? 2 : 1;
+    if (h%AWNING || x<0 || y<0 || x+w>1024 || y+h>1024 || start+span*layers>W) return -1;
+    u32 *palette=stage->ink+W*H;
+    for (int l=0;l<layers;l++) for (int j=0;j<h;j++) {
+        u32 *row=palette+(1+ART_HEIGHT+j%AWNING)*W+start+span*l+(j/AWNING)*w;
+        for (int i=0;i<w;i++) {
+            int cell=(y+j)/8*FIELD_MAP_CELLS+(x+i)/8;
+            u32 dot=tile_dot(field_maps[l].cells+cell,x+i,y+j);
+            if (!l && (dot>>24)<(tile_dot(field_maps[1].cells+cell,x+i,y+j)>>24)) dot=0;
+            row[i]=dot ? palette[(dot>>16)&127] : 0;
+        }
+    }
+    return start;
+}
+
+static unsigned market_cell(int i,int j)
+{
+    return field_maps[0].cells[j*FIELD_MAP_CELLS+i].tile;
+}
+
+static u32 market_back(int x,int y)
+{
+    const Cell *cell=field_maps[1].cells+(y/8)*FIELD_MAP_CELLS+x/8;
+    return tile_dot(cell,x,y);
+}
+
+static unsigned market_lower(int i,int j)
+{
+    return field_map.tiles[LAYER_2][j][i];
+}
+
 static unsigned market_tile(int x, int y)
 {
     const ScrollLimits *r = &field_map.limits;
@@ -857,7 +894,14 @@ static float room_paint(RoomMesh *r,int left)
         u32 dot=(s>=left && s<W-left && t>=0 && t<H) ? stage->ink[t*W+s] : dot_at(x,y);
         u32 back=tile_dot(field_maps[1].cells+(y/8)*FIELD_MAP_CELLS+x/8,x,y);
         r->sheet[j][i]=(dot&0xffff0000u)|((back>>8)&0xff00u);
-        r->sheet[j][DOTS+i]=(r->sheet[j][DOTS+i]&0xffff0000u)|(dot&255);
+        /* Preserve the real transparent silhouette of the raised
+           print even where the wood uses the same palette index. */
+        u32 raised=0;
+        if (r->setting[j/16][i/16]) {
+            u32 front=tile_dot(field_maps[0].cells+(y/8)*FIELD_MAP_CELLS+x/8,x,y);
+            if ((front>>24)>=(back>>24)) raised=(front>>8)&0xff00u;
+        }
+        r->sheet[j][DOTS+i]=(r->sheet[j][DOTS+i]&0xffff0000u)|raised|(dot&255);
     }
     room_reveal(r);
     /* Supply the same camera to the shader for clipped triangles
@@ -954,13 +998,25 @@ static void draw(void)
     floor_focus = medieval ? guardia_ground(place,centre_x,centre_y) : floor_z(centre_y);
     forward = cosf(yaw);
     side = sinf(yaw);
-    pitch = indoor ? .682f : market ? .725f : .90f;
+    pitch = indoor ? .682f : market ? FAIR_PITCH : .90f;
     if (medieval) pitch = place == FOREST || place == CANYON ? .794f : .754f;
     if (parts) pitch = .768f;
     if (generated && stage->residence->plan.gallery.rise) pitch=.74f;
+    else if (generated && stage->residence->map.height>16) pitch=.77f;
     if (!generated && measured && !medieval) pitch = outdoors ? .81f : .765f;
     tilt = sqrtf(1 - pitch * pitch);
-    zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.09f : 1.04f;
+    zoom = indoor ? fminf(loft ? 1.085f : 1.015f, half_w / (loft ? 110.f : 130.f)) : market ? 1.045f : 1.04f;
+    /* A fixed camera on a one-screen room cannot scroll to
+       recover a near chair or bed lost to perspective. Fit the
+       occupied edges, leaving wider scrolling rooms unrestricted. */
+    if (generated && !loft && stage->residence->map.width<=16) {
+        const RoomPlan *plan=&stage->residence->plan;
+        for (int j=0;j<plan->count;j++) {
+            Placement f=plan->props[j];
+            if (f.y+f.h>126 && (f.x<=16 || f.x+f.w>=240))
+                zoom=fminf(zoom,.925f);
+        }
+    }
     if (medieval) zoom = place == CLEARING ? 1.16f : place == NAVE || place == SANCTUARY ? 1.04f : 1.095f;
     if (!generated && measured && !medieval) zoom = 1.074f;
     if (parts) zoom = place == QUEEN ? 1.114f : 1.077f;
@@ -971,7 +1027,8 @@ static void draw(void)
         .inputs = { 0, place, t, origin_x, origin_y, width, height, H } };
     if (!indoor) build_stage();
     paint(left, W-left);
-    Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z, market_tile, market_cloth};
+    Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z, market_tile,
+                       market_cloth, market_cell, market_back, market_lower, market_layers};
     village_place(&village);
     if (cap_height) outline(left);
     if (parts) separate_parts(left,W-left);
