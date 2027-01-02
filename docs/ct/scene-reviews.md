@@ -321,3 +321,9 @@ export PORT_RESDIR="$PWD/build/null"
 python3 native/ct/tests/truce.py "$PWD/build/null/ct"
 python3 native/ct/tests/present.py "$PWD/build/null/ct" --jobs 3
 ```
+
+### Visual atlas capture check
+
+The [capture plan](../../native/ct/tests/atlas_views.json) selected 71 updates on 23 ordinary English controller routes. Original, previous (`f857050`) and current (`d8a2559` renderer) traces matched for those updates. The 47 pre-Gate moments cover all 31 known fields and worlds and their 21 named views. Field and view entries share images. Across both eras the run yielded 69 enhanced comparisons and two original-only views, the M112 canyon battle at 32,950 and M108 at 57,500. Both are explicitly labelled. No score or approval changed.
+
+The [visual atlas commands](scene-catalog.md#reproducing-comparisons) reproduce the selection from the local data. The English opening test in [TRUCE.md](../../TRUCE.md#test-the-story-route) matched story timing and stereo output for 28,200 updates. The media checks covered all 69 lossless inspection planes and all 736 tracked placement crops. The browser checks covered the two standalone editions at 360, 390 and 1024 CSS pixels in Chromium. These checks cover selected moments. Live fade boundaries, individual occluder motion, restore tests and visual sign-off remain separate.

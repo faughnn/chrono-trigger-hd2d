@@ -270,7 +270,16 @@ def main():
     parser.add_argument('--rooms', type=Path, help='room_survey.csv from the same game.dat')
     parser.add_argument('--parts', type=Path, help='authored part CSV from scene_fittings.c')
     parser.add_argument('--html', type=Path, help='write a standalone mobile checklist')
+    parser.add_argument('--media', type=Path, help='include the local atlas image library')
+    parser.add_argument('--external', action='store_true', help='load images from a sibling directory')
+    parser.add_argument('--phone', action='store_true', help='use smaller comparison images')
     args = parser.parse_args()
+    if args.phone and not args.media:
+        parser.error('--phone requires --media')
+    if args.media and not args.html:
+        parser.error('--media requires --html')
+    if args.external and (not args.media or args.media.resolve().parent != args.html.resolve().parent):
+        parser.error('--external requires --media next to the HTML file')
     if (args.rooms or args.parts) and not (args.rooms and args.parts and args.game):
         parser.error('Supply --game, --rooms and --parts together to check furniture')
     if args.refresh and args.game and not args.rooms:
@@ -315,6 +324,13 @@ def main():
     if args.html:
         template = Path(__file__).with_name('scene_catalog.html').read_text(encoding='utf-8')
         payload = dict(rows=rows, placements=placements, rules=features.RULES, weights=WEIGHTS)
+        if args.media:
+            from atlas_media import attach
+            payload['media'] = attach(args.media, args.external, args.phone)
+            keys = {r['scene']: r['field'] for r in rows}
+            for frame in payload['media']['frames']:
+                if keys.get(frame['key']) != frame['field']:
+                    raise ValueError(f"Missing or mismatched scene {frame['key']}")
         text = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
         args.html.write_text(template.replace('/*SCENES*/', text), encoding='utf-8')
     print(len(rows), 'scene issues,', len(placements), 'fitting records')

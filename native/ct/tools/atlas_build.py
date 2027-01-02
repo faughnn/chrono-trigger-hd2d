@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Build a mobile visual atlas from a Linux Vulkan build and controller routes."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import atlas_capture
+import atlas_media
+
+
+def rebuild(args):
+    build = args.directory.resolve()
+    out = args.output.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    replay = out / 'replay'
+    images = out / 'media'
+    game = build / 'game.dat'
+    catalog = [sys.executable, Path(__file__).with_name('scene_catalog.py'), '--check']
+    subprocess.run(catalog + ['--game', game], check=True)
+    plan = json.loads(args.plan.read_text())
+    frames = atlas_capture.capture(build, replay, plan, args.jobs, args.previous)
+    (replay / 'frames.json').write_text(json.dumps(frames, indent=1) + '\n')
+    atlas_media.library(images, game, replay, args.plan)
+    for name, options in [('index.html', ['--external']), ('offline.html', []), ('phone.html', ['--phone'])]:
+        tmp = out / (name + '.partial')
+        subprocess.run(catalog + ['--html', tmp, '--media', images] + options, check=True)
+        tmp.replace(out / name)
+    print(out / 'offline.html', flush=True)
+
+
+def inputs(args):
+    root = atlas_capture.ROOT
+    paths = [root / '.beads/issues.jsonl', args.plan, args.directory / 'game.dat']
+    for directory in ('src', 'shaders', 'tests', 'tools'):
+        paths.extend(p for p in (root / 'native/ct' / directory).rglob('*')
+                     if p.is_file() and p.suffix in ('.h', '.c', '.shade', '.py', '.html', '.json'))
+    return {p: p.stat().st_mtime_ns for p in paths}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path, help='configured Linux Vulkan Ninja directory')
+    parser.add_argument('output', type=Path, help='private output directory under build/')
+    parser.add_argument('--previous', type=Path, help='compatible baseline build for three-way review')
+    parser.add_argument('--plan', type=Path, default=atlas_media.PLAN)
+    parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--watch', action='store_true', help='rebuild after local edits')
+    opts = parser.parse_args()
+    while True:
+        before = inputs(opts)
+        rebuild(opts)
+        if not opts.watch:
+            break
+        while before == inputs(opts):
+            time.sleep(3)

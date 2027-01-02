@@ -1,0 +1,71 @@
+"""Smoke-test an offline HTML atlas with Playwright and local Chromium."""
+from pathlib import Path
+import shutil
+import sys
+from playwright.sync_api import sync_playwright
+
+
+def exercise(page, width):
+    page.set_viewport_size(dict(width=width, height=880))
+    page.locator('#now').click()
+    kitchen = page.locator('[data-key="M001"]')
+    kitchen.locator('summary').click()
+    box = kitchen.locator('.viewer')
+    box.locator('input').wait_for()
+    assert box.locator('.current').evaluate('async el => {await el.decode();return el.naturalWidth}') in (480,800)
+    box.locator('input').press('Home')
+    assert box.locator('.left').is_hidden()
+    box.locator('input').press('End')
+    assert box.locator('.right').is_hidden()
+    box.get_by_text('Split',exact=True).click()
+    assert box.locator('input').input_value() == '50'
+    if box.get_by_text('Previous',exact=True).count():
+        box.get_by_text('Previous',exact=True).click()
+        assert 'changed pixels' in box.locator('.legend').inner_text()
+    for tool, text in [('Walls','Solid cap'),('Height','Support'),('Layers','BG1'),('Objects','live bounds')]:
+        box.get_by_text(tool,exact=True).click()
+        box.locator('.legend',has_text=text).wait_for()
+        assert box.locator('canvas').evaluate('el=>el.getContext("2d").getImageData(0,0,256,224).data.some(x=>x)')
+    box.get_by_text('Enlarge',exact=True).click()
+    page.locator('dialog[open] canvas').wait_for()
+    page.get_by_text('Close',exact=True).click()
+    if box.locator('select').count():
+        box.locator('select').select_option(index=0)
+        box.locator('input').wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth') == width
+    page.locator('#items').click()
+    page.locator('#search').fill('chair')
+    page.locator('summary').first.click()
+    assert page.locator('.fit img').first.evaluate('async el=>{el.loading="eager";await el.decode();return el.naturalWidth}') > 0
+    page.locator('[data-action="scene"]').first.click()
+    page.locator('.inside').first.wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth') == width
+    page.locator('#all').click()
+    page.locator('#options').click()
+    page.locator('#coverage').select_option('maps')
+    page.locator('summary').first.click()
+    page.locator('.source img').wait_for()
+    page.locator('#coverage').select_option('pairs')
+    assert page.locator('summary').count() > 0
+    page.locator('#clear').click()
+    page.locator('#search').fill('108')
+    page.locator('summary').first.click()
+    page.locator('.inside').first.wait_for()
+    if page.locator('.inside .viewer').count():
+        assert 'Original view only' in page.locator('.inside').first.inner_text()
+    assert page.evaluate('document.documentElement.scrollWidth') == width
+    print(width, 'px OK')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+        page = browser.new_page(has_touch=True, is_mobile=True)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.set_default_timeout(10000)
+        page.set_content(Path(sys.argv[1]).read_text(encoding='utf-8'),wait_until='domcontentloaded',timeout=90000)
+        for width in (360,390,1024):
+            exercise(page, width)
+        assert not errors, errors
+        browser.close()

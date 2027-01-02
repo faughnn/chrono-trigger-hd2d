@@ -8,7 +8,7 @@ Use [Beads](../../.beads/README.md) to record work. The three tables are read-on
 | [Feature index](feature-index.csv) | A feature or technique, the relevant checks, pre-Gate subset and all matching scene and issue IDs |
 | [Fittings](fittings.csv) | Each placement, family task, field task, layout coordinates, shared front and exact two-layer matches |
 
-To create a searchable, offline phone view of the tracked snapshot, run the following from the root. No game files or database are needed.
+To create a searchable, text-only phone view of the tracked snapshot, run the following from the root. No game files or database are needed.
 
 ```sh
 mkdir -p build
@@ -16,6 +16,50 @@ python3 native/ct/tools/scene_catalog.py --check --html build/atlas.html
 ```
 
 Open the file and select a scene to see its scorecard and links to matching records. **Pre-Gate** shows the current work. **All scenes** includes future work. **Fittings** groups by family. Select a front or both layers to follow a match. Search by map number, name, Bead, `layout-60`, `tileset-2` or `feat-chair`.
+
+## Visual atlas on a phone
+
+Follow the [Linux Vulkan build](../../TRUCE.md) once with your own dumps, the pinned NativeSHVC revision and Ninja. Install NumPy for Python 3 and ImageMagick 7 with WebP support. A headless Vulkan device such as Mesa lavapipe works. Run from the repository root.
+
+```sh
+python3 native/ct/tools/atlas_build.py build/linux build/atlas
+```
+
+This checks the Beads export and map metadata, rebuilds the executable and a separate instrumented test binary, runs the controller recordings, matches the states and regenerates the images and pages. Add `--watch` to repeat after changes to renderer sources, shaders, recordings, atlas tools, the plan, Beads snapshot or converted data. Run the existing fitting refresh below when the recognizer changes. The watcher does not edit issues or award points.
+
+| Output in `build/atlas/` | Use |
+| --- | --- |
+| `phone.html` | Transfer just this file. Open it in a browser with JavaScript and WebP support. All assets are embedded. Comparisons are 480 × 360. |
+| `offline.html` | Full 800 × 600 frames, plus previous-build comparisons when supplied. |
+| `index.html` and `media/` | Serve together on a private HTTP origin. This version fetches thumbnails as they approach the screen and comparison images when the scene opens. Keep the replay directory private. |
+| `replay/` | Input text, route traces, lossless frame files, inspection planes and the verified frame list. Keep these out of Git. |
+
+If your attachment viewer blocks scripts, open the saved HTML in a browser. For an optional vertical PDF of the gameplay captures, install ReportLab and run `python3 native/ct/tools/atlas_print.py build/atlas build/atlas/comparisons.pdf`.
+
+**Using the atlas.** Open a location and select a moment. Drag the divider or use the arrow keys. Tap **Original** or **HD-2D** for a complete frame. **Previous** compares the baseline against the current build. **Filters** can limit the results to comparisons, base maps or missing images. The original review and feature filters still apply. The **Fittings** tab shows lossless crops. Use **Front** to follow a shared foreground across different backings and **Both layers** for a stricter match.
+
+**Coverage.** A controller capture can appear under its field and a named child view. Count the capture once. **Base map** means a static preview of the first two layers from the initial map rectangle and palette. Moving sprites, effects, scripts, layer three, live scroll changes and prior contents of reused tile banks can change the result in play. Empty or unsupported records stay unillustrated. A fitting crop includes the source background inside its bounds. A shared crop does not prove that the objects behave identically.
+
+### Inspecting the data
+
+Diagnostics use the 256 × 224 original space, before the enhanced camera projects the scene.
+
+- **Walls** shows the solid cap mask. Measured spans use 8-dot cells. The rendered cap may need clearance above that measurement.
+- **Height** shows the renderer's support surface in generated rooms and sampled terrain elsewhere, including detected wall caps. The scale is local to the frame. It is an inference, independent of collision and the game's storey numbers.
+- **Layers** colours the winning opaque BG1 or BG2 pixel by its low or high priority, after scroll and tile flips. This excludes actors, dialogue, window masks, colour math and additional backgrounds.
+- **Objects** shows live room or authored part bounds, unmatched static candidates as dashed rectangles, and field actor anchors. Counts refer to detected items in view. No box does not establish that a space is empty. The world renderer supplies terrain without field actor anchors.
+
+### Reproducing comparisons
+
+The [capture plan](../../native/ct/tests/atlas_views.json) maps a controller route and update to the expected field, scene key and title. Extend it with a reachable update from [present.py](../../native/ct/tests/present.py) or [truce.py](../../native/ct/tests/truce.py). Use `--plan FILE` for a smaller set, or `--jobs 1` for a low-memory machine. To compare three builds, configure a second, compatible Linux Vulkan build with the same NativeSHVC and local game data at the baseline revision. For example, with `f857050` configured under `build/baseline`, run the following.
+
+```sh
+python3 native/ct/tools/atlas_build.py build/linux build/atlas --previous build/baseline
+```
+
+The test loop runs every game update and submits draws only at selected moments. It never writes to the original build's executable, dependency source or user saves. It compares the full route trace, frame count, update, field, story, scroll, dialogue step, brightness, layer enables and margins. A mismatch fails the build. Identical images are stored once. The image index reports changed pixel counts at capture resolution before compression. They measure difference, independent of quality. An original-only fallback has no comparison or inferred overlay. These sparse captures cannot qualify fades, input timing, continuous animation or restore behaviour on their own.
+
+Run the contract tests with `python3 native/ct/tests/atlas_test.py`. With Playwright and Chromium available, run `python3 native/ct/tests/atlas_browser.py build/atlas/phone.html` and repeat for `offline.html`. The browser test exercises the kitchen, filters, comparisons, overlays and fitting links at 360, 390 and 1024 CSS pixels.
 
 ## What counts as a scene
 

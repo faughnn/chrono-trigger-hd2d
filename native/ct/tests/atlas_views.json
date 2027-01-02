@@ -1,0 +1,403 @@
+{
+  "guardia": {
+    "29100": {
+      "field": 113,
+      "scene": "M113",
+      "title": "Truce Canyon Portal"
+    },
+    "32950": {
+      "field": 112,
+      "scene": "M112",
+      "title": "Canyon bridge"
+    },
+    "34650": {
+      "field": 112,
+      "scene": "M112",
+      "title": "Ladders and river"
+    },
+    "36000": {
+      "field": 497,
+      "scene": "M497",
+      "title": "600 AD / Middle Ages"
+    },
+    "36700": {
+      "field": 119,
+      "scene": "M119",
+      "title": "Guardia Forest (Middle Ages)"
+    },
+    "44100": {
+      "field": 120,
+      "scene": "V120.1",
+      "title": "Royal Welcome"
+    },
+    "45990": {
+      "field": 120,
+      "scene": "M120",
+      "title": "Throne room"
+    },
+    "46920": {
+      "field": 468,
+      "scene": "M468",
+      "title": "Guardia Castle, east stair tower"
+    },
+    "48730": {
+      "field": 122,
+      "scene": "V122.1",
+      "title": "First visit to Marle"
+    },
+    "51467": {
+      "field": 122,
+      "scene": "V122.2",
+      "title": "Marle’s disappearance"
+    },
+    "57500": {
+      "field": 108,
+      "scene": "M108",
+      "title": "Lucca’s explanation of the paradox"
+    },
+    "69560": {
+      "field": 129,
+      "scene": "V129.1",
+      "title": "Nave and altar"
+    },
+    "69780": {
+      "field": 129,
+      "scene": "M129",
+      "title": "The first organ"
+    },
+    "85700": {
+      "field": 129,
+      "scene": "V129.2",
+      "title": "Hidden passage opens"
+    },
+    "98460": {
+      "field": 130,
+      "scene": "M130",
+      "title": "Manoria Cathedral, gallery"
+    },
+    "99560": {
+      "field": 131,
+      "scene": "V131.1",
+      "title": "Stairs and rails"
+    },
+    "130880": {
+      "field": 131,
+      "scene": "V131.2",
+      "title": "Lowered spikes"
+    },
+    "132360": {
+      "field": 131,
+      "scene": "V131.3",
+      "title": "Second organ"
+    },
+    "150745": {
+      "field": 132,
+      "scene": "M132",
+      "title": "Manoria Cathedral, carpet crossing"
+    },
+    "153930": {
+      "field": 198,
+      "scene": "V198.1",
+      "title": "Yakra encounter"
+    },
+    "169000": {
+      "field": 198,
+      "scene": "V198.2",
+      "title": "Sanctuary after battle"
+    },
+    "170560": {
+      "field": 120,
+      "scene": "V120.2",
+      "title": "Court after the rescue"
+    },
+    "175720": {
+      "field": 122,
+      "scene": "V122.3",
+      "title": "Reunion in the bedroom"
+    },
+    "178820": {
+      "field": 122,
+      "scene": "M122",
+      "title": "After the reunion"
+    }
+  },
+  "opening": {
+    "1600": {
+      "field": 496,
+      "scene": "V496.1",
+      "title": "Opening panorama"
+    },
+    "3570": {
+      "field": 2,
+      "scene": "V002.1",
+      "title": "Curtains closed"
+    },
+    "4270": {
+      "field": 2,
+      "scene": "V002.2",
+      "title": "Curtains open"
+    },
+    "5030": {
+      "field": 1,
+      "scene": "M001",
+      "title": "Kitchen stairs"
+    },
+    "5880": {
+      "field": 1,
+      "scene": "M001",
+      "title": "Crono’s kitchen"
+    },
+    "6020": {
+      "field": 496,
+      "scene": "V496.2",
+      "title": "Truce on foot"
+    },
+    "6350": {
+      "field": 5,
+      "scene": "V005.1",
+      "title": "Fair entrance and wooden posts"
+    },
+    "6560": {
+      "field": 5,
+      "scene": "V005.2",
+      "title": "Fountain and vendor stalls"
+    },
+    "6724": {
+      "field": 5,
+      "scene": "M005",
+      "title": "Under the awning"
+    },
+    "6900": {
+      "field": 5,
+      "scene": "V005.3",
+      "title": "Benches below the steps"
+    },
+    "7280": {
+      "field": 439,
+      "scene": "V439.1",
+      "title": "First approach to the bell"
+    },
+    "11600": {
+      "field": 439,
+      "scene": "V439.2",
+      "title": "Return with Marle"
+    },
+    "11900": {
+      "field": 5,
+      "scene": "V005.4",
+      "title": "Return to the lower fair with Marle"
+    },
+    "13200": {
+      "field": 439,
+      "scene": "V439.3",
+      "title": "Candy queue"
+    },
+    "15150": {
+      "field": 8,
+      "scene": "V008.1",
+      "title": "Telepod demonstration"
+    },
+    "24300": {
+      "field": 8,
+      "scene": "M008",
+      "title": "Telepod experiment"
+    },
+    "27850": {
+      "field": 8,
+      "scene": "V008.2",
+      "title": "First Gate departure"
+    }
+  },
+  "truce-east": {
+    "6540": {
+      "field": 15,
+      "scene": "M015",
+      "title": "Truce east home"
+    }
+  },
+  "truce-west": {
+    "6600": {
+      "field": 16,
+      "scene": "M016",
+      "title": "Truce west home"
+    }
+  },
+  "truce-inn": {
+    "6550": {
+      "field": 12,
+      "scene": "V012.1",
+      "title": "Truce Inn counter"
+    },
+    "6940": {
+      "field": 12,
+      "scene": "V012.2",
+      "title": "Truce Inn stairs and gallery"
+    },
+    "7250": {
+      "field": 12,
+      "scene": "V012.3",
+      "title": "Truce Inn guest room"
+    }
+  },
+  "truce-market": {
+    "6640": {
+      "field": 17,
+      "scene": "M017",
+      "title": "Truce market"
+    }
+  },
+  "truce-manor": {
+    "6540": {
+      "field": 13,
+      "scene": "M013",
+      "title": "Truce manor, lower"
+    },
+    "7210": {
+      "field": 14,
+      "scene": "M014",
+      "title": "Truce manor, upper"
+    }
+  },
+  "ferry": {
+    "6540": {
+      "field": 18,
+      "scene": "M018",
+      "title": "Truce ticket office"
+    },
+    "7720": {
+      "field": 496,
+      "scene": "V496.3",
+      "title": "Ferry crossing"
+    },
+    "8940": {
+      "field": 56,
+      "scene": "M056",
+      "title": "Porre ticket office"
+    }
+  },
+  "lab-west": {
+    "6730": {
+      "field": 4,
+      "scene": "M004",
+      "title": "Lucca’s workshop"
+    },
+    "7130": {
+      "field": 3,
+      "scene": "V003.1",
+      "title": "Lab stair hall"
+    },
+    "7500": {
+      "field": 10,
+      "scene": "M010",
+      "title": "Lab west bedroom"
+    }
+  },
+  "lab-east": {
+    "7500": {
+      "field": 9,
+      "scene": "M009",
+      "title": "Lab east bedroom"
+    }
+  },
+  "lab-rear": {
+    "7500": {
+      "field": 3,
+      "scene": "V003.2",
+      "title": "Lab rear room"
+    }
+  },
+  "castle": {
+    "6870": {
+      "field": 19,
+      "scene": "M019",
+      "title": "Guardia Forest"
+    },
+    "8700": {
+      "field": 21,
+      "scene": "M021",
+      "title": "Guardia Castle entrance and throne room"
+    }
+  },
+  "clearing": {
+    "8740": {
+      "field": 20,
+      "scene": "M020",
+      "title": "Forest clearing"
+    }
+  },
+  "zenan-north": {
+    "6800": {
+      "field": 32,
+      "scene": "V032.1",
+      "title": "Zenan north approach"
+    }
+  },
+  "zenan-south": {
+    "6900": {
+      "field": 32,
+      "scene": "V032.2",
+      "title": "Zenan south approach"
+    }
+  },
+  "porre-inn": {
+    "7300": {
+      "field": 55,
+      "scene": "M055",
+      "title": "Porre Inn"
+    }
+  },
+  "porre-market": {
+    "7360": {
+      "field": 54,
+      "scene": "M054",
+      "title": "Porre market"
+    }
+  },
+  "snail-stop": {
+    "7360": {
+      "field": 53,
+      "scene": "M053",
+      "title": "Snail Stop"
+    }
+  },
+  "porre-manor": {
+    "7380": {
+      "field": 50,
+      "scene": "M050",
+      "title": "Porre manor, lower"
+    },
+    "7870": {
+      "field": 51,
+      "scene": "M051",
+      "title": "Porre manor, upper"
+    }
+  },
+  "porre-residence": {
+    "7400": {
+      "field": 52,
+      "scene": "M052",
+      "title": "Porre residence"
+    }
+  },
+  "tent": {
+    "7300": {
+      "field": 434,
+      "scene": "M434",
+      "title": "Tent of Horrors"
+    }
+  },
+  "gato": {
+    "12780": {
+      "field": 6,
+      "scene": "M006",
+      "title": "Gato’s arena"
+    }
+  },
+  "dance": {
+    "12400": {
+      "field": 7,
+      "scene": "M007",
+      "title": "Dance square"
+    }
+  }
+}

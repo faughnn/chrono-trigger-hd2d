@@ -32,6 +32,47 @@ h2{font-size:1rem;margin:1.2rem 0 .35rem}h2:first-child{margin-top:0}
 #count{font-size:.9rem;color:var(--gold);margin:.7rem 0}.note{font-size:.9rem;color:var(--fade);border-left:2px solid var(--line);padding-left:.65rem}
 [hidden]{display:none!important}.sub{color:var(--gold);font-size:.85rem}#more{width:100%;margin:.5rem 0}
 @media(max-width:540px){main{padding:1rem .75rem 3rem}.filters select{flex:1 1 40%}.tabs button{font-size:.82rem}summary .name{font-size:1.15rem}}
+/* The diagnostic plane has 256 by 224 samples in the same 4:3 view as the stills. */
+.visual header{padding:.75rem 0}.visual .filters{margin:.65rem 0}
+#refine{display:contents}#refine select{flex:1}
+.visual #help:empty{display:none}
+.photo{width:88px;height:66px;object-fit:contain;float:left;margin:0 .85rem .15rem 0;border-radius:.32rem;background:#070f16}
+summary{display:flow-root}.visual summary .row{justify-content:flex-start;column-gap:.7rem;row-gap:0}
+.visual summary .name{margin:.1rem 0}.visual summary p{font-size:.8rem}
+.icon{width:60px;height:60px;padding:.3rem;image-rendering:pixelated}.fit{display:flow-root}
+.visual .inside{padding:.8rem}
+.viewer{margin:0 auto 1rem;max-width:800px}
+.viewer select,.viewer button{min-height:42px}
+.sceneTitle{font:normal 1.22rem/1.3 Georgia,serif;min-width:0;flex:1}
+.viewer select{flex:1;width:0}.viewer button{font-size:.88rem;padding:.45rem .7rem}
+.still{aspect-ratio:4/3;width:100%;position:relative;background:#000;isolation:isolate;overflow:hidden;border-radius:.4rem;margin:.5rem 0}
+.still img,.still input,.still canvas{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.still canvas{image-rendering:pixelated}
+.current{clip-path:inset(0 0 0 var(--split))}
+.divider{pointer-events:none;position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#ffe8b5;box-shadow:0 0 4px #000}
+.divider:after{content:'‹  ›';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:#13202cdd;border:1px solid var(--gold);color:var(--gold);width:35px;height:35px;border-radius:50%;text-align:center;line-height:30px;font-size:1.28rem}
+.still input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+.still:focus-within{outline:2px solid var(--gold)}
+.tag{position:absolute;top:.45rem;color:var(--mint);right:.45rem;background:#051019e6;padding:.15rem .5rem;font:600 .78rem/1.5 system-ui;border-radius:.25rem;pointer-events:none}
+.tag.left{color:var(--gold);right:auto;left:.45rem}
+.toolbar{display:flex;gap:.32rem;margin:.5rem 0}.toolbar button{flex:1;padding:.35rem .1rem;background:#0e1a24}
+.toolbar button[aria-pressed=true]{color:var(--mint);border-color:#6ec6ae;background:#1b3738}
+.compare button[aria-pressed=true]{color:var(--gold);border-color:#bf975e;background:#302b24}
+.legend{color:#d5e0e8;font-size:.86rem}.dot{display:inline-block;width:.65rem;height:.65rem;border-radius:2px;margin:0 .25rem 0 .4rem}
+.source{display:flex;align-items:center;gap:1rem;margin:0 0 1rem}.source img{width:min(55%,220px);background:#000;object-fit:contain}
+dialog{background:var(--base);border:1px solid var(--line);border-radius:.7rem;color:inherit;width:min(100%,842px);padding:.8rem;max-height:100dvh;max-width:100%}
+dialog::backdrop{background:#000d}body:has(dialog[open]){overflow:hidden}
+dialog .viewer{margin:0 auto}
+@media(max-width:600px){
+ .visual main{padding:.7rem .65rem 3rem}.visual h1{font-size:2rem}.visual .inside{padding:.55rem}
+ .visual summary{padding:.62rem}.visual summary .name{font-size:1.1rem}
+ .visual summary .id,.visual summary .score{font-size:.75rem}.visual summary:after{right:.55rem}
+ .photo{width:72px;height:58px;margin-right:.55rem}.photo.icon{width:52px;height:52px}
+ .viewer button,.legend,.viewer small{font-size:.79rem}
+ .filters input{flex:1 1 36%!important;width:0}#refine select{flex:1 1 40%}
+ .viewer select{font-size:1rem}
+ dialog{padding:.5rem}
+}
 </style></head>
 <body><main>
 <header>
@@ -42,16 +83,19 @@ h2{font-size:1rem;margin:1.2rem 0 .35rem}h2:first-child{margin-top:0}
 <nav class="tabs" aria-label="Index"><button id="now">Pre-Gate</button><button id="all">All scenes</button><button id="items">Fittings</button></nav>
 <section class="filters">
 <input id="search" aria-label="Search" type="search" placeholder="Map, feature or Bead">
+<button id="options" hidden aria-expanded="false" aria-controls="refine">Filters</button>
+<div id="refine">
+<select id="coverage" aria-label="Image coverage" hidden><option value="">All images</option><option value="pairs">Comparisons</option><option value="maps">Base maps only</option><option value="none">No image</option></select>
 <select id="type" aria-label="Type"></select>
 <select id="feature" aria-label="Feature"></select>
 <select id="rule" aria-label="Technique"></select>
 <select id="status" aria-label="Review status"></select>
-<button id="clear">Reset</button>
+</div><button id="clear">Reset</button>
 </section>
 <div class="note" id="help"></div><div id="count" aria-live="polite"></div>
 <section id="results"></section><button id="more" hidden>Show more</button>
 <footer class="hint">Read-only Beads snapshot. Update the issue to change the checklist. Field names are working labels. Static matches need in-game confirmation.</footer>
-</main>
+</main><dialog id="lightbox" aria-label="Full-size inspection"><div class="viewer"></div></dialog>
 <script>
 'use strict';
 const data=/*SCENES*/;
@@ -59,6 +103,7 @@ const $=id=>document.getElementById(id);
 const words=s=>s?s.split(' '):[];
 const distinct=a=>[...new Set(a)].sort();
 const clean=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const countOf=(n,unit)=>n+' '+unit+(n===1?'':'s');
 const pretty=s=>clean(s).replaceAll('-',' ');
 const scoreKeys=Object.keys(data.weights);
 const checkKeys={route_ok:'Route',frames_ok:'Frames',visual_ok:'Visuals',play_ok:'Play',restore_ok:'Restore',blocker_free:'Clear of blockers'};
@@ -72,6 +117,134 @@ for(const f of data.placements){
  }
 }
 const scenes=[...data.rows].sort((a,b)=>(a.field===''?999:a.field)-(b.field===''?999:b.field)||a.scene.localeCompare(b.scene));
+const media=data.media;
+const shots=new Map();
+for(const frame of media?.frames||[]){
+ for(const id of new Set([frame.key, byField.get(frame.field).scene])){
+  if(!shots.has(id))shots.set(id,[]);
+  shots.get(id).push(frame);
+ }
+}
+const hasPair=r=>shots.get(r.scene)?.some(f=>f.mask);
+const icon=f=>media?.icons[[f.scene,f.feature,f.site].join('/')];
+function picture(name,alt,style='photo'){
+ return name?'<img loading="lazy" decoding="async" class="'+style+'" alt="'+clean(alt)+'" src="'+media.assets[name]+'">':'';
+}
+function best(frames,key){
+ const preferred=frames.findIndex(f=>f.mask&&f.key===key&&!f.dialogue);
+ return preferred<0?Math.max(0,frames.findIndex(f=>f.mask)):preferred;
+}
+function thumbnail(r){
+ const frames=shots.get(r.scene);
+ const frame=frames?.[best(frames,r.scene)];
+ return frame?picture(frame.thumb,frame.title):picture(media?.maps[r.scene]?.src,'Base map');
+}
+function visual(r){
+ const frames=shots.get(r.scene), map=media?.maps[r.scene];
+ if(frames)return '<div class="viewer" data-scene="'+r.scene+'"></div>';
+ if(map)return '<div class="source">'+picture(map.src,r.name,'')+'<div><b>Base map</b><p class="hint">'+map.width+' × '+map.height+' dots<br>No replay yet</p></div></div>';
+ return media?'<p class="hint">No image for this entry yet.</p>':'';
+}
+function rects(f){
+ const inside=([x,y,w,h])=>x<256&&y<224&&x+w>0&&y+h>0;
+ const solid=f.boxes.filter(inside);
+ const candidates=(fits.get(byField.get(f.field).scene)||[])
+  .map(p=>[p.x-f.scroll[0],p.y-f.scroll[1],+p.width,+p.height]).filter(inside)
+  .filter(a=>!solid.some(b=>a.every((v,i)=>v===b[i])));
+ return {solid,candidates,feet:f.actors.filter(([x,y])=>x>=0&&y>=0&&x<256&&y<224)};
+}
+function marker(colour,label){
+ return '<span class="dot" style="background:'+colour+'"></span>'+label;
+}
+async function inspectFrame(canvas,legend,f,tool){
+ const ctx=canvas.getContext('2d');
+ if(tool==='Objects'){
+  const {solid,candidates,feet}=rects(f);
+  for(const [boxes,colour,dash] of [[candidates,'#ffb85b',[3,2]],[solid,'#55ffe0',[]]]){
+   ctx.setLineDash(dash);ctx.strokeStyle=colour;
+   for(const [x,y,w,h] of boxes)ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+  }
+  ctx.fillStyle='#ff659f';
+  for(const [x,y] of feet){ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();}
+  legend.innerHTML=marker('#55ffe0',solid.length+' live bounds')+marker('#ffb85b',countOf(candidates.length,'static candidate'))+
+    marker('#ff659f',countOf(feet.length,'actor anchor'));
+  return;
+ }
+ const mask=new Image();
+ mask.src=media.assets[f.mask];
+ await mask.decode();
+ ctx.drawImage(mask,0,0);
+ const image=ctx.getImageData(0,0,256,224), a=image.data;
+ const bands=[[0,0,0],[84,138,238],[49,227,186],[255,168,61],[248,78,143]];
+ let lo=Infinity,hi=-Infinity,caps=0;
+ for(let i=0;i<a.length;i+=4){
+  const z=a[i+1]-64;
+  lo=Math.min(lo,z);hi=Math.max(hi,z);
+  if(a[i+2])caps++;
+ }
+ for(let i=0;i<a.length;i+=4){
+  const t=(a[i+1]-64-lo)/Math.max(1,hi-lo);
+  const rgba=tool==='Layers'?[...bands[a[i]],a[i]?130:0]:
+   tool==='Walls'?[255,185,69,a[i+2]?160:0]:[60+188*t,192-69*t,255-195*t,lo===hi?0:132];
+  a.set(rgba,i);
+ }
+ ctx.putImageData(image,0,0);
+ if(tool==='Layers')legend.innerHTML=['BG2 low','BG1 low','BG2 high','BG1 high'].map((l,i)=>marker('rgb('+bands[i+1]+')',l)).join('');
+ if(tool==='Walls')legend.innerHTML=caps?marker('#ffb945','Solid cap · '+f.cap+' dots')+(f.span?' · measured span '+f.span+' dots ('+f.span/8+' cells)':''):'No solid cap detected in this view.';
+ if(tool==='Height')legend.innerHTML=(f.mode==='room'?'Support':'Terrain')+' height · '+(lo===hi?'Flat at '+lo+' dots':marker('#3cc0ff',lo+' low')+marker('#f87b3c',hi+' high')+' · dots');
+}
+function viewer(box,index=0,tool='Split',split=50){
+ const frames=shots.get(box.dataset.scene), f=frames[index], modal=!!box.closest('dialog');
+ const tools=['Walls','Height','Layers','Objects'], diagnostic=tools.includes(tool);
+ const previous=!!f.previous;
+ const label=tool==='Previous'?'Previous':'Original';
+ const buttons=(group,style)=>'<div class="toolbar '+style+'">'+group.map(name=>
+  '<button aria-pressed="'+(tool===name)+'">'+name+'</button>').join('')+'</div>';
+ const selector=frames.length>1?'<select aria-label="Captured view">'+frames.map((s,i)=>
+  '<option value="'+i+'"'+(i===index?' selected':'')+'>'+(i+1)+' / '+frames.length+' · '+clean(s.title)+'</option>').join('')+'</select>':
+  '<span class="sceneTitle">'+clean(f.title)+'</span>';
+ const drag=f.mask&&!diagnostic;
+ box.innerHTML='<div class="row">'+selector+'<button class="zoom">'+(modal?'Close':'Enlarge')+'</button></div>'+
+  '<div class="still"><img alt="'+label+' gameplay" src="'+media.assets[tool==='Previous'?f.previous:f.original]+'">'+
+  (drag?'<img class="current" alt="HD-2D gameplay" src="'+media.assets[f.current]+'"><div class="divider"></div>'+
+   '<span class="tag left">'+label+'</span><span class="tag right">HD-2D</span>'+
+   '<input type="range" min="0" max="100" aria-label="Comparison divider">':
+   diagnostic?'<canvas width="256" height="224"></canvas>':'')+'</div>'+
+  (f.mask?buttons(['Original','Split',...(previous?['Previous']:[]),'HD-2D'],'compare')+buttons(tools,'inspect'):'')+
+  '<p class="legend" aria-live="polite"></p><small>'+clean(f.route)+' · update '+f.tick.toLocaleString('en-US')+
+  ' · '+(diagnostic?'original coordinates':f.mode==='original'?'source view':f.mode==='room'?'generated room':f.mode)+'</small>';
+ const legend=box.querySelector('.legend');
+ if(diagnostic)inspectFrame(box.querySelector('canvas'),legend,f,tool).catch(()=>legend.textContent='Could not read inspection data.');
+ else if(!drag)legend.textContent='Original view only. The enhanced renderer was inactive.';
+ else{
+  const slider=box.querySelector('input'),still=box.querySelector('.still');
+  slider.value=split;
+  function move(){
+   split=Number(slider.value);
+   still.style.setProperty('--split', split+'%');
+   still.querySelector('.divider').hidden=split===0||split===100;
+   still.querySelector('.left').hidden=split<26;
+   still.querySelector('.right').hidden=split>74;
+   tool=label==='Previous'?'Previous':split===0?'HD-2D':split===100?'Original':'Split';
+   box.querySelectorAll('.compare button').forEach(b=>b.setAttribute('aria-pressed',String(tool===b.textContent)));
+   legend.textContent=label==='Previous'?'Previous vs current · '+f.previous_changed.toLocaleString('en-US')+' changed pixels at 800 × 600.':'Drag to compare. Inspect the original with the tools above.';
+  }
+  slider.oninput=move;move();
+ }
+ if(frames.length>1)box.querySelector('select').onchange=e=>viewer(box,+e.target.value);
+ for(const b of box.querySelectorAll('.toolbar button'))b.onclick=()=>{
+  const name=b.textContent;
+  viewer(box,index,name,name==='Original'?100:name==='HD-2D'?0:50);
+  box.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ };
+ box.querySelector('.zoom').onclick=()=>{
+  if(modal)return $('lightbox').close();
+  const large=$('lightbox').firstElementChild;
+  large.dataset.scene=box.dataset.scene;
+  viewer(large,index,tool,split);
+  $('lightbox').showModal();
+ };
+}
 let mode='now',matched=[],limit=40;
 const tabs=['now','all','items'];
 function options(id,title,values){
@@ -85,17 +258,17 @@ function pills(xs,action){
 }
 function section(name,body){return body?'<h2>'+name+'</h2>'+body:'';}
 function fitting(f,compact){
- let html='<div class="fit"><b>'+pretty(f.feature)+'</b> · '+f.x+', '+f.y+' · '+f.width+' × '+f.height+
+ let html='<div class="fit">'+picture(icon(f),f.feature,'photo icon')+'<b>'+pretty(f.feature)+'</b> · '+f.x+', '+f.y+' · '+f.width+' × '+f.height+
   '<br><small>'+clean(f.origin)+' · '+clean(f.site)+'</small><div class="pillbox">';
  if(!compact)html+=button(f.scene+' / '+f.name,'scene',f.scene);
- if(f.front)html+=button('Front '+f.front+' · '+words(f.front_scenes).length+' maps','front',f.front);
- if(f.pattern)html+=button('Both layers · '+words(f.scenes).length+' maps','pattern',f.pattern);
+ if(f.front)html+=button('Front '+f.front+' · '+countOf(words(f.front_scenes).length,'map'),'front',f.front);
+ if(f.pattern)html+=button('Both layers · '+countOf(words(f.scenes).length,'map'),'pattern',f.pattern);
  return html+'</div></div>';
 }
 function detail(r){
  const s=byField.get(r.field)||r, grouped=scenes.filter(v=>v.field!==''&&v.field===r.field&&v!==r);
  const placements=fits.get(r.scene)||[];
- let h='<code>'+clean(r.bead)+'</code> · '+clean(r.status)+'<p>'+clean(r.task)+'</p>';
+ let h=visual(r)+'<code>'+clean(r.bead)+'</code> · '+clean(r.status)+'<p>'+clean(r.task)+'</p>';
  if(r.findings)h+='<p>'+clean(r.findings)+'</p>';
  h+=section('Route and evidence',[r.route,r.revision,r.evidence].filter(Boolean).map(clean).join(' · '));
  if(!['Audit','Excluded','Checked'].includes(r.review)){
@@ -116,11 +289,11 @@ function detail(r){
 }
 function card(r){
  const total=r.total===''?'':' · '+r.total+'/100';
- return '<details data-key="'+clean(r.scene)+'"><summary><div class="row"><span class="id">'+clean(r.scene)+' / '+clean(r.kind)+'</span><span class="score">'+r.review+total+'</span></div><b class="name">'+clean(r.name)+'</b><p>'+clean(r.bead)+' · '+clean(r.status)+(fits.has(r.scene)?' · '+fits.get(r.scene).length+' fittings':'')+'</p></summary></details>';
+ return '<details data-key="'+clean(r.scene)+'"><summary>'+thumbnail(r)+'<div class="row"><span class="id">'+clean(r.scene)+' / '+clean(r.kind)+'</span><span class="score">'+r.review+total+'</span></div><b class="name">'+clean(r.name)+'</b><p>'+clean(r.bead)+' · '+(media?(hasPair(r)?'Compare':shots.has(r.scene)?'Original':media.maps[r.scene]?'Base map':'No image'):clean(r.status))+(fits.has(r.scene)?' · '+countOf(fits.get(r.scene).length,'fitting'):'')+'</p></summary></details>';
 }
 function familyCard([name,items]){
  const n=new Set(items.map(f=>f.scene)).size, sites=new Set(items.map(f=>f.site)).size;
- return '<details data-family="'+clean(name)+'"><summary><div class="row"><span class="id">'+clean(items[0].family)+'</span><span class="score">'+n+' maps</span></div><b class="name">'+pretty(name)+'</b><p>'+items.length+' records · '+sites+' layout positions</p></summary></details>';
+ return '<details data-family="'+clean(name)+'"><summary>'+picture(icon(items[0]),name,'photo icon')+'<div class="row"><span class="id">'+clean(items[0].family)+'</span><span class="score">'+countOf(n,'map')+'</span></div><b class="name">'+pretty(name)+'</b><p>'+countOf(items.length,'record')+' · '+countOf(sites,'layout position')+'</p></summary></details>';
 }
 function render(){
  const top=matched.slice(0,limit);
@@ -135,7 +308,11 @@ function apply(){
   matched=[...families].map(([n,a])=>[n,a.filter(hits)]).filter(([,a])=>a.length).sort(([a],[b])=>a.localeCompare(b));
   $('help').textContent='Source pixels from the top left. Select a front to find matching foreground art across different backings. Both layers gives a stricter match.';
  }else{
+  const coverage=$('coverage').value;
   matched=scenes.filter(r=>{
+   if(coverage==='pairs'&&!hasPair(r))return false;
+   if(coverage==='maps'&&(shots.has(r.scene)||!media.maps[r.scene]))return false;
+   if(coverage==='none'&&(shots.has(r.scene)||media.maps[r.scene]))return false;
    if((mode==='now'&&r.scope!=='Pre-Gate')||(t&&r.kind!==t)||(f&&!words(r.features).includes(f))||(k&&!words(r.techniques).includes(k))||(v&&r.review!==v))return false;
    if(/^\d+$/.test(query))return r.field===Number(query);
    if(query.startsWith('layout-'))return String(r.layout_id)===query.slice(7);
@@ -148,12 +325,18 @@ function apply(){
    if(query.startsWith('tech-'))return words(r.techniques).includes(query.slice(5));
    return [r.scene,r.bead,r.name,r.task,r.features,r.route,r.findings,r.techniques].join(' ').toLowerCase().includes(query);
   });
-  $('help').textContent=k?data.rules[k][0]:mode==='now'?'Locations and separate views through the first Gate. Approval needs 90/100, all six checks and a closed Bead.':'Includes unverified records, separate views and compatibility checks. Select a feature to find every tagged scene.';
+  $('help').textContent=k?data.rules[k][0]:media?'':mode==='now'?'Locations and separate views through the first Gate. Approval needs 90/100, all six checks and a closed Bead.':'Includes unverified records, separate views and compatibility checks. Select a feature to find every tagged scene.';
  }
  limit=40;render();
 }
 function reset(next){
  mode=next;
+ $('coverage').value='';
+ if(media){
+  $('options').hidden=mode==='items';
+  $('refine').hidden=true;
+  $('options').setAttribute('aria-expanded','false');
+ }
  for(const id of tabs)$(id).setAttribute('aria-pressed',String(mode===id));
  for(const id of ['type','feature','rule','status']){$(id).hidden=mode==='items';$(id).value='';}
  $('search').value='';$('search').placeholder=mode==='items'?'Chair, map, family or pattern ID':'Map, feature or Bead';
@@ -168,22 +351,42 @@ function navigate(action,value){
 }
 $('results').addEventListener('click',e=>{
  const b=e.target.closest('button');
- if(b)navigate(b.dataset.action,b.dataset.value);
+ if(b?.dataset.action)navigate(b.dataset.action,b.dataset.value);
 });
 $('results').addEventListener('toggle',e=>{
  const d=e.target;
  if(!d.isConnected||!d.open||d.children.length>1)return;
  const html=d.dataset.key?detail(byScene.get(d.dataset.key)):matched.find(([n])=>n===d.dataset.family)[1].map(f=>fitting(f,false)).join('');
  d.insertAdjacentHTML('beforeend','<div class="inside">'+html+'</div>');
+ const box=d.querySelector('.viewer');
+ if(box){
+  const frames=shots.get(d.dataset.key);
+  viewer(box,best(frames,d.dataset.key));
+ }
 },true);
 options('type','All types',scenes.map(r=>r.kind));
 options('feature','All features',scenes.flatMap(r=>words(r.features)));
 options('rule','All techniques',Object.keys(data.rules));
 options('status','All reviews',scenes.map(r=>r.review));
 $('stats').textContent=scenes.length+' scene Beads · '+scenes.filter(r=>r.total!=='').length+' scored · '+scenes.filter(r=>r.review==='Approved').length+' approved · '+data.placements.length+' fitting records';
+if(media){
+ document.body.classList.add('visual');
+ $('coverage').hidden=false;
+ $('coverage').oninput=apply;
+ $('options').onclick=()=>{
+  $('refine').hidden=!$('refine').hidden;
+  $('options').setAttribute('aria-expanded',String(!$('refine').hidden));
+ };
+ $('stats').textContent=scenes.length+' scenes · '+media.frames.filter(f=>f.mask).length+' comparisons · '+data.placements.length+' fittings';
+ $('lightbox').onclose=()=>$('lightbox').firstElementChild.replaceChildren();
+}
 for(const id of tabs)$(id).onclick=()=>{reset(id);apply();};
 $('clear').onclick=()=>{reset(mode);apply();};
 $('more').onclick=()=>{limit+=60;render();};
 for(const id of ['search','type','feature','rule','status'])$(id).oninput=apply;
 reset('now');apply();
+if(media){
+ const first=$('results').querySelector('[data-key="M001"]');
+ if(first&&shots.has('M001'))first.open=true;
+}
 </script></body></html>

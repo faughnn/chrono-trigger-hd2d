@@ -4,6 +4,28 @@
 >
 > Press **H** to compare the original and enhanced views. The enhanced story route runs from Crono’s house through Marle’s return after the Cathedral rescue in 600 AD.
 
+## Explore the HD-2D fork
+
+This fork builds 3D rooms and landscapes from the original game's tiles, palettes and live layers. The renderer measures wall heights from the map, recognises repeated furniture and keeps the original character sprites. The current review covers every known route in 1000 AD through the first Gate. Scores stay provisional until each location passes the [fidelity checks](FIDELITY.md#sign-off).
+
+The [visual atlas](docs/ct/scene-catalog.md#visual-atlas-on-a-phone) combines the Beads checklist with original and enhanced gameplay, map previews and a searchable furniture index. Drag the divider to compare a moment, then inspect wall caps, inferred heights, layer priority or object boundaries. Follow a chair or counter to other rooms that reuse its artwork.
+
+<p align="center">
+  <img src="docs/ct/atlas-comparison.png" width="31%" alt="Original and enhanced kitchen gameplay with a draggable divider">
+  <img src="docs/ct/atlas-objects.png" width="31%" alt="Furniture boundaries and actor anchors in the original kitchen">
+  <img src="docs/ct/atlas-fittings.png" width="31%" alt="Searchable furniture index with source thumbnails and reuse counts">
+</p>
+
+After the [Linux Vulkan setup](TRUCE.md), install NumPy and ImageMagick 7 with WebP support. Generate the atlas from your own local game data.
+
+```sh
+python3 native/ct/tools/atlas_build.py build/linux build/atlas
+```
+
+Open `build/atlas/phone.html` on your phone. The file works offline. Add `--watch` to regenerate the comparisons after renderer edits. The [build guide](docs/ct/scene-catalog.md#visual-atlas-on-a-phone) also covers full-resolution comparisons, previous builds and a PDF for mobile readers.
+
+[Browse scene scores](docs/ct/scenes.csv) · [Find reusable fittings](docs/ct/fittings.csv) · [Compare related projects](docs/ct/related-projects.md)
+
 ## Bring your classic game to a new generation
 
 **Jeffrey Wilbur, Strut B, LLC** ·
