@@ -24,4 +24,5 @@ bool present_place(int scene);
 void survey_room(Survey *s, int row);
 void measure_walls(Survey *s);
 float measured_rise(const Survey *s, int x, int y);
+bool mark_wall_ink(uint32_t *dots, int stride, unsigned ink);
 #endif

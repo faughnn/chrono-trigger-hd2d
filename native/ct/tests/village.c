@@ -11,6 +11,7 @@ static unsigned created, capacity[64], writes, instances;
 static uint32_t ground[464 * 928];
 #define DOT(x, y) ground[(y) * 928 + (x)]
 static bool left_table, right_table, used[64][FINISHES];
+static unsigned bell_models;
 static int location;
 static unsigned room_mesh[3];
 static uint32_t art[ART_WIDTH * (ART_HEIGHT + 1)];
@@ -135,6 +136,14 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
         if (used[model.id][k]) assert(art[ART_DIRECTORY + 2 * k + 1]);
     for (unsigned i = 0; i < count; i++) {
         assert(at[i].size > 0 && isfinite(at[i].z));
+        /* There is only the arch on the lawn. Check both flanks,
+           including the open paving beside the flowers. */
+        if (location == NORTH && at[i].x >= 320 && at[i].x <= 464 &&
+            at[i].y >= 150 && at[i].y <= 208) {
+            assert(at[i].x == 392 && at[i].y == 173);
+            bell_models++;
+        }
+        if (location == TELEPOD) assert(at[i].y < 0);
         if (at[i].x == 88 && at[i].y == 181) left_table = true;
         if (at[i].x == 168 && at[i].y == 181) right_table = true;
     }
@@ -236,9 +245,19 @@ int main(void)
     assert(DOT(464 + 80, 558 - 320));
     assert(!DOT(496 + 80, 558 - 320));
     scene(NORTH, -80, -64);
-    assert(DOT(392 + 80, 173 + 64));
+    assert(bell_models == 1);
+    /* A shadow may change the low byte. Leave the live grass and
+       flower tiles in place outside the two bases. */
+    assert(!(DOT(392 + 80, 173 + 64) >> 16));
+    assert(!(DOT(345 + 80, 165 + 64) >> 16) && !(DOT(438 + 80, 165 + 64) >> 16));
+    assert(DOT(368 + 80, 173 + 64) >> 16 && DOT(416 + 80, 173 + 64) >> 16);
     scene(WEST, -336, -112);
     scene(TELEPOD, -336, -112);
+    /* No replacement patches inside the clearing. Cast shadows can
+       reach the leaves but must stop before the first machinery row. */
+    for (int y = 0; y < 112; y++)
+        for (int x = 32; x < 224; x++)
+            assert((DOT(x + 336, y + 112) & (y < 32 ? 0xffffff00u : 0xffffffffu)) == 0);
     scene(TENT, -336, -112);
     left_table = right_table = false;
     scene(EAST, -336, -112);

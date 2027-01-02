@@ -120,3 +120,23 @@ The free-walking scan found 1,314 reachable 8-dot positions around Truce and Por
 The opening through update 28,200 matched story timing and stereo output in the two modes. All 22 optional branches were reached and checked for enhanced drawing on Linux. Vulkan screenshots compare the original and new renderings at the same input updates. The household, village, measurement and Guardia geometry tests also passed.
 
 The existing house, large tents, trees, fountain and bell arch retain hand-built components. The town pass lifts selected repeating fittings. Unrecognised items retain the two painted priority bands. Contact shading is approximate. This is a coverage and rendering review. Per-location scores, every NPC and minigame state, save restoration and Metal testing remain open.
+
+### Divider and fair review against `97c03b4`
+
+The previous comparison missed extra scenery beside the bell and a partially visible Gate before the event. The second review inspected the 40 original and enhanced pairs at phone size, with full-size checks of the reported problems. These are visual checks of selected updates, with no new location sign-offs.
+
+| Evidence | Rule and result |
+| --- | --- |
+| Interior fill | Sets 2 and 38 contain 76 and 68 uses of cell 737. Set 4 contains 58 uses of 689. In each set all occurrences share the foreground palette and priority. Read the other cells in each matching 16-dot pattern to recognise border art. Apply opaque black only to the fill pigment. Exclude trim, transparent holes and other palettes. Partial cells and exits get no extra height. Keep the existing Cathedral ink checks. |
+| Height and colour | All 20 sampled span and cap pairs across 19 interiors matched the baseline, including both rooms on field 3. Field 15 at 6,540 retained 56 dots. Field 12 at 7,450 retained 64. Field 21 at 8,700 retained 104 above a 64-dot landing. With the optional CRT filter off, the 800 by 600 Vulkan capture was pure black below the residence entrance and across the inn divider. The display filter can spread adjacent light into black pixels. |
+| Bell lawn, field 439 at 7,280 | The layers show two supports, small flowers and open grass. Only the two bases replace grass. The former freestanding lamps, planters and cedars had no matching objects. The mesh test checks both flanks and the gap between the bases. |
+| Telepods, field 8 at 15,150, 23,100 and 27,850 | The upper machinery uses palettes 2 and 4 in front of foliage in palette 5. The first machinery row starts at dot 32. Keep new trees outside the clearing and retain both priorities. The Gate objects use sprite priority 0 even before the event. Promoting them to the actor depth buffer exposed a blue strip and obscured the traveller. Preserve the native window and sprite order for effects behind the backgrounds. Check the hidden Gate, Marle entering and Crono following. |
+
+The entrance logs on field 5 remain painted and the near row is partly obscured. The fountain basin differs from its original surround. The eastern tables simplify the original place settings. The automatically sampled Truce rooms still lack some of the furniture geometry and directional lighting of the hand-built house. These differences remain open.
+
+On Linux the [model and measurement tests](../../TRUCE.md#check-the-models-without-cartridges) passed, as did the English opening through 28,200 updates with matching story timing and stereo mixes. Repeat the affected route checks with the English build and `PORT_RESDIR` set as in [TRUCE.md](../../TRUCE.md#test-the-story-route).
+
+```sh
+python3 native/ct/tests/truce.py "$PWD/build/null/ct"
+python3 native/ct/tests/present.py "$PWD/build/null/ct" --branch truce-east --branch truce-inn --branch lab-west --branch castle --branch tent --branch gato --branch dance --jobs 2
+```

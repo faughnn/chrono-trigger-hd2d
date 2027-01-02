@@ -196,9 +196,14 @@ vec4 shade(vec2 uv) {
     }
     vec2 pos = delta/vec2(nshvc_input(5),nshvc_input(6));
     int n=int(data.r*255.0+.5);
+    // Solid divider backing shares the black material of its raised cap.
+    if (n==255) return vec4(0.,0.,0.,1.);
     vec3 c = n<128 ? pigment(data) : floorColour(n,p);
     float blur = smoothstep(0.17,0.52,abs(pos.y-0.03));
     if (layered) blur = .83*smoothstep(.14,.64,abs(pos.y-.02));
+    // The exhibit's upper machinery (palettes 2 and 4) sits in front
+    // of the leaves (palette 5). Keep its silhouette in focus.
+    if (scene==8. && data.a>.5 && (n/16==2 || n/16==4)) blur=0.;
     if (blur > 0.02) {
         vec3 sum = c*2.0;
         float weight = 2.0;
@@ -207,6 +212,7 @@ vec4 shade(vec2 uv) {
             vec4 d = nshvc_image(ivec2(uv+vec2(cos(a),sin(a))*blur*sqrt(float(i+1))));
             if (d.a > 0.0) {
                 int slot=int(d.r*255.+.5);
+                if (slot==255) continue;
                 vec2 at=p+vec2(cos(a),sin(a))*blur*sqrt(float(i+1));
                 sum+=slot<128 ? pigment(d) : floorColour(slot,at);
                 weight++;

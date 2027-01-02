@@ -38,6 +38,20 @@ static void walls(void)
     assert(!s.height && !s.columns && !s.agreeing && !s.rise[16][5]);
 }
 
+static void backing(void)
+{
+    /* A residential border shares pigment 23 with the solid fill.
+       Keep the trim and transparent opening, including across rows. */
+    uint32_t edge[] = {0xff17a000,0xff15a000,0,0x4017a017,0x0000a000,0};
+    assert(!mark_wall_ink(edge,3,0) && edge[4] == 0x0000a000);
+    assert(!mark_wall_ink(edge,3,23));
+    assert(edge[0] == 0xffffa000 && edge[3] == 0x40ffa017);
+    assert(edge[1] == 0xff15a000 && edge[4] == 0x0000a000 && !edge[2]);
+    uint32_t castle[] = {0xff5ba000,0xff5ba000,0xff5ba000,0xff5ba000};
+    assert(mark_wall_ink(castle,2,91));
+    for (int i = 0; i < 4; i++) assert(castle[i] == 0xffffa000);
+}
+
 static void fixtures(void)
 {
     uint16_t bed[] = {365,366,367,381,382,383,397,398,399,413,414,415};
@@ -60,6 +74,7 @@ int main(void)
     assert(present_trim(106,90) && present_trim(37,21) && present_trim(317,66));
     assert(!present_trim(106,0) && !present_trim(317,0));
     walls();
+    backing();
     fixtures();
     puts("Present OK: room separation, wall evidence, openings, trim, furniture and windows");
 }

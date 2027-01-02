@@ -275,7 +275,7 @@ static u32 dot_at(int x, int y)
         if (dot) {
             /* The mesh is depth-tested with the lower ground. A painted
                canopy in the upper list would slice straight through it. */
-            if (place == TELEPOD || place == WEST || place == EAST ||
+            if (place == WEST || place == EAST ||
                 (place == NORTH && (y < 328 || x < 100 || x > 690)) ||
                 (place == SOUTH && (y >= 548 || y <= 383 || x < 94 || x > 650)))
                 dot = (dot & 0x00ffffff) | 0x40000000;
@@ -551,11 +551,35 @@ static nshvc_vertex project(float x, float y, float z)
                           .v = v};
 }
 
-/* A repeated fill cell marks the interior of a solid divider. Follow
-   the same ink into the partial cells on its border. A dark floor,
-   a palette fade or an arch with a dark opening cannot seed a wall. */
+/* Learn partial borders from the tileset. Each 16-dot pattern that
+   contains a solid cell also identifies its matching corners and trim.
+   Those 8-dot cells recur in thin partitions without a solid neighbour.
+   Inherit only the fill pigment, never the height or the whole palette. */
+static void border_inks(u8 *inks)
+{
+    const MapTile *tiles = map_tile_set(place_record->tile_set);
+    for (unsigned i = 0; i < SET_TILES; i++) {
+        const Cell *cells = tiles[i].cells;
+        for (int j = 0; j < 4; j++) {
+            const Cell *fill = cells+j;
+            if (!divider(fill)) continue;
+            unsigned ink = (tile_dot(fill,0,0)>>16)&127;
+            for (int k = 0; k < 4; k++) {
+                const Cell *c = cells+k;
+                if (c->priority && c->palette == fill->palette && c->tile < FIELD_SIDE_TILES)
+                    inks[c->tile] = ink;
+            }
+            break;
+        }
+    }
+}
+
+/* Only solid cells seed measured geometry. Black backing can extend
+   beyond the cap, especially at exits and the lower edge of the map. */
 static void outline(int left)
 {
+    u8 inks[FIELD_SIDE_TILES] = {0};
+    if (measured || place_record->tile_set == 4) border_inks(inks);
     memset(stage->wall,0,sizeof stage->wall);
     for (int j = 0; j < H; j += 2) {
         int y = origin_y+j;
@@ -564,14 +588,15 @@ static void outline(int left)
             int x = origin_x+i;
             if (x < room_left || x >= room_right) continue;
             int at = (y/8)*FIELD_MAP_CELLS + x/8;
-            unsigned ink = measured ? ((stage->room.flags[y/8][x/8] & FILL) ?
-                (tile_dot(&field_maps[0].cells[at],x,y)>>16)&127 : 0) : guardia_wall_ink(place,field_maps[0].cells[at].tile,
+            const Cell *a = field_maps[0].cells+at;
+            unsigned ink = measured ? 0 : guardia_wall_ink(place,a->tile,
                 field_maps[1].cells[at].tile,field_map.tiles[LAYER_1][y/16][x/16],
                 field_map.tiles[LAYER_2][y/16][x/16],field_map.ground[y/16][x/16].door);
+            bool raised = measured ? (stage->room.flags[y/8][x/8] & FILL) != 0 : ink != 0;
+            if (!ink && a->priority && a->tile < FIELD_SIDE_TILES) ink = inks[a->tile];
             if (!ink) continue;
-            const u32 *s = stage->ink+j*W+i;
-            stage->wall[1+j/2][1+i/2] = (s[0]>>16&127) == ink && (s[1]>>16&127) == ink &&
-                (s[W]>>16&127) == ink && (s[W+1]>>16&127) == ink;
+            bool solid = mark_wall_ink(stage->ink+j*W+i,W,ink);
+            stage->wall[1+j/2][1+i/2] = raised && solid;
         }
     }
 
@@ -595,16 +620,17 @@ static void outline(int left)
     }
 }
 
+/* The solid divider is black ink at every depth. Its cap and sides
+   still write depth and hide the neighbouring room. */
 static void wall_quad(unsigned *n, nshvc_vertex a, nshvc_vertex b, nshvc_vertex c,
-                      nshvc_vertex d, u32 upper, u32 lower)
+                      nshvc_vertex d)
 {
     if (*n + 6 > COUNT(stage->faces)) {
         nshvc_draw_tris(stage->bands[LAYER_1],stage->faces,*n,NULL);
         *n = 0;
     }
     nshvc_vertex *v = stage->faces + *n;
-    a.colour = b.colour = upper;
-    c.colour = d.colour = lower;
+    a.colour = b.colour = c.colour = d.colour = 0xff000000u;
     v[0] = a; v[1] = b; v[2] = c;
     v[3] = c; v[4] = b; v[5] = d;
     *n += 6;
@@ -623,9 +649,8 @@ static void walls(int left)
             int end = i;
             while (end < (W-left)/2 && stage->wall[j][end+1]) end++;
             int right = origin_x+end*2;
-            u32 cap = 0xff06070b;
             wall_quad(&n,project(x,y,cap_height),project(right,y,cap_height),
-                         project(x,y+2,cap_height),project(right,y+2,cap_height),cap,cap);
+                         project(x,y+2,cap_height),project(right,y+2,cap_height));
             for (; i <= end; i++, x += 2) {
                 static const int dx[] = {0,1,0,-1}, dy[] = {-1,0,1,0};
                 static const int ends[] = {0,1,3,2,0};
@@ -638,17 +663,14 @@ static void walls(int left)
                        has no exposed side. Do not frame it as a pit. */
                     if (measured && (stage->room.flags[next_y/8][next_x/8] & OPENING) &&
                         divider(field_maps[0].cells+(next_y/8)*FIELD_MAP_CELLS+next_x/8)) continue;
-                    nshvc_vertex top[2], foot[2], edge[2];
+                    nshvc_vertex top[2], foot[2];
                     for (int e = 0; e < 2; e++) {
                         int v = ends[k+e], u = x+(v&1)*2, w = y+(v/2)*2;
                         foot[e] = project(u,w,surface(u,w));
                         top[e] = project(u,w,cap_height);
-                        edge[e] = project(u-2*dx[k],w-2*dy[k],cap_height);
-                        edge[e].z -= .0002f;
                         top[e].z -= .0002f;
                     }
-                    wall_quad(&n,top[0],top[1],foot[0],foot[1],0xff393335,0xff121420);
-                    wall_quad(&n,top[0],top[1],edge[0],edge[1],0xff4a3e34,0xff100f15);
+                    wall_quad(&n,top[0],top[1],foot[0],foot[1]);
                 }
             }
             i--;
@@ -1067,7 +1089,9 @@ static nshvc_vertex footing(int x, int y)
 void fair_project_sprite(nshvc_sprite *s)
 {
     unsigned n = s->palette - FIELD_FIGURE_PALETTES;
-    if (!showing || n >= FIELD_OBJECTS || s->tile < FIELD_FIGURE_TILES) return;
+    /* Priorities 0 and 1 sit behind both field backgrounds. A script
+       can reveal them through a screen-space window, as at the Gate. */
+    if (!showing || s->priority < 2 || n >= FIELD_OBJECTS || s->tile < FIELD_FIGURE_TILES) return;
     const FieldObject *o = field_objects + n;
     int x = o->screen_x + field_slide_x - field_screen.shake_x;
     int y = o->screen_y + field_slide_y - field_screen.shake_y;
@@ -1090,7 +1114,7 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
         !(picture.main & SHOW_SPRITES) || count > ACROSS*ACROSS) return count;
     switch (place) {
     case HOUSE: case BEDROOM: case SOUTH: case NORTH: case TENT:
-    case WEST: case EAST: case TELEPOD: break;
+    case WEST: case EAST: break;
     default: return count;
     }
     if (!stage->actors.id)
@@ -1100,7 +1124,7 @@ unsigned fair_draw_actors(nshvc_sprite *list, unsigned count)
     for (unsigned i = 0; i < count; i++) {
         const nshvc_sprite *s = list+i;
         unsigned n = s->palette - FIELD_FIGURE_PALETTES;
-        if (n >= FIELD_OBJECTS || field_objects[n].type > OBJECT_PERSON ||
+        if (s->priority < 2 || n >= FIELD_OBJECTS || field_objects[n].type > OBJECT_PERSON ||
             s->tiles.id != field_sprite_tiles.handle.id || s->tile < FIELD_FIGURE_TILES ||
             s->tile+17u >= field_sprite_tiles.count || s->width != 2 || s->height != 2) {
             list[left++] = *s;

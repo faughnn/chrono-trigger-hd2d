@@ -3,6 +3,21 @@
 #include "video/present.h"
 #include <string.h>
 
+/* A 2 by 2 sample can be solid enough to extrude or contain only
+   partial backing. Mark each matching dot as unlit (index 255 in
+   fair.shade), leaving its priority and the other pigments alone. */
+bool mark_wall_ink(uint32_t *dots, int stride, unsigned ink)
+{
+    if (!ink) return false;
+    bool solid = true;
+    for (int k = 0; k < 4; k++) {
+        uint32_t *dot = dots+(k/2)*stride+(k&1);
+        if (((*dot>>16)&255) == ink) *dot |= 0x00ff0000u;
+        else solid = false;
+    }
+    return solid;
+}
+
 bool present_place(int scene)
 {
     switch (scene) {

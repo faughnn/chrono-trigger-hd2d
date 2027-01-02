@@ -19,10 +19,7 @@ enum Model {
     SIDE_STALL,
     OAK,
     LINDEN,
-    CEDAR,
-    LAMP,
     FOUNTAIN,
-    GARDEN,
     BELL_ARCH,
     PARAPET,
     BANQUET,
@@ -188,17 +185,13 @@ static void tree(int variant)
         face(BARK, 9, point(q.x - 1, q.y, q.z), point(q.x + 1, q.y, q.z), point(p.x - 2, p.y, p.z),
              point(p.x + 2, p.y, p.z));
     }
-    if (variant == 2) {
-        for (int j = 0; j < 4; j++) crown(LEAVES, 0, 0, 16 + 13 * j, 10 - j, 16, j);
-    } else {
-        for (int j = 0; j < 7; j++) {
-            float a = turn * j / 7 + variant;
-            crown((j + variant) % 3 == 0 ? MOSS : LEAVES, 16 * sinf(a), 15 * cosf(a), 26 + (j * 13 % 9), 13 + j % 3,
-                  12 + j % 4, j);
-        }
-        crown(LEAVES, -6, -2, 42, 19, 17, 3);
-        crown(variant ? LEAVES : MOSS, 9, 3, 41, 15, 13, 7);
+    for (int j = 0; j < 7; j++) {
+        float a = turn * j / 7 + variant;
+        crown((j + variant) % 3 == 0 ? MOSS : LEAVES, 16 * sinf(a), 15 * cosf(a), 26 + (j * 13 % 9), 13 + j % 3,
+              12 + j % 4, j);
     }
+    crown(LEAVES, -6, -2, 42, 19, 17, 3);
+    crown(variant ? LEAVES : MOSS, 9, 3, 41, 15, 13, 7);
 }
 
 static void lantern(float x, float y, float z, float size)
@@ -208,15 +201,6 @@ static void lantern(float x, float y, float z, float size)
     for (int i = -1; i <= 1; i += 2) block(IRON, x + i * 2 * size, y + 2 * size, z, .55f * size, size, 8 * size);
     band(IRON, x, y, z + 8 * size, 5 * size, size, 4 * size, 8);
     pot(BRASS, x, y, z + 12 * size, size, 2 * size);
-}
-
-static void lamp(void)
-{
-    block(MARBLE, 0, 0, 0, 9, 9, 3);
-    block(IRON, 0, 0, 3, 6, 6, 6);
-    band(IRON, 0, 0, 9, 1.9f, 1.1f, 30, 8);
-    for (int i = 0; i < 3; i++) band(BRASS, 0, 0, 9 + 14 * i, 2.4f, 2.4f, 2, 8);
-    lantern(0, 0, 39, 1.22f);
 }
 
 /* Map a side view of the original bell-shaped canopy onto the rings.
@@ -380,16 +364,6 @@ static void parapet(void)
     }
 }
 
-static void garden(void)
-{
-    block(BARK, 0, 0, 0, 34, 10, 4);
-    for (int i = 0; i < 5; i++) {
-        crown(i % 2 ? LEAVES : MOSS, 7 * i - 14, 0, 6, 6, 5, i);
-        pot(i % 2 ? PETAL : PAPER, 7 * i - 14, 3, 9, 1.1f, 2);
-        pot(PAPER, 7 * i - 12, -1, 10, .8f, 1.4f);
-    }
-}
-
 static void legs(float x, float y, float w, float d, float h)
 {
     for (int i = -1; i <= 1; i += 2)
@@ -428,17 +402,10 @@ static void build_model(int model)
         break;
     case OAK:
     case LINDEN:
-    case CEDAR:
         tree(model - OAK);
-        break;
-    case LAMP:
-        lamp();
         break;
     case FOUNTAIN:
         fountain();
-        break;
-    case GARDEN:
-        garden();
         break;
     case BELL_ARCH:
         arch();
@@ -550,9 +517,9 @@ static void put(const Village *v, int type, int x, int y, float scale)
     if (m->count >= sizeof m->placed / sizeof *m->placed) return;
     m->placed[m->count++] = (nshvc_instance){x, y, v->floor_z(y) + .18f, scale};
     if (type == UPSTAIRS || type == KITCHEN) return;
-    int w = type <= MARQUEE ? 40 : type <= SIDE_STALL ? 24 : type <= CEDAR ? 35 : type == LAMP ? 7 : 28;
-    int h = type <= MARQUEE ? 32 : type <= SIDE_STALL ? 17 : type <= CEDAR ? 28 : type == LAMP ? 7 : 17;
-    if (type <= CEDAR) shade_floor(v, x - 15 * scale, y + 10 * scale, w * scale, h * scale, 170);
+    int w = type <= MARQUEE ? 40 : type <= SIDE_STALL ? 24 : type <= LINDEN ? 35 : 28;
+    int h = type <= MARQUEE ? 32 : type <= SIDE_STALL ? 17 : type <= LINDEN ? 28 : 17;
+    if (type <= LINDEN) shade_floor(v, x - 15 * scale, y + 10 * scale, w * scale, h * scale, 170);
     shade_floor(v, x - 8 * scale, y + 3 * scale, w * scale, h * scale, 182);
     shade_floor(v, x, y, w * scale * .72f, h * scale * .72f, 168);
 }
@@ -653,16 +620,9 @@ void village_place(const Village *v)
         market(v, south, sizeof south / sizeof *south);
         patch(v, 384, 529, 48, 31, GRASS);
         put(v, FOUNTAIN, 384, 537, 1);
-        for (int i = -1; i <= 1; i += 2) put(v, GARDEN, 384 + i * 34, 506, .72f);
         for (int s = -1; s <= 1; s += 2) {
             put(v, PARAPET, 384 + s * 58, 355, 1.14f);
             put(v, PARAPET, 384 + s * 99, 355, 1.14f);
-            put(v, LAMP, 384 + s * 58, 672, 1);
-            put(v, LAMP, 384 + s * 62, 527, .87f);
-            put(v, GARDEN, 384 + s * 67, 494, .85f);
-            put(v, GARDEN, 384 + s * 78, 689, 1.1f);
-            put(v, CEDAR, 384 + s * 89, 692, .78f);
-            put(v, CEDAR, 384 + s * 155, 470, .92f);
             for (int j = 0; j < 7; j++)
                 put(v, j % 2 ? LINDEN : OAK, 384 + s * (363 - (j > 4 ? 34 : 0)), 386 + 48 * j, 1.14f);
         }
@@ -676,9 +636,10 @@ void village_place(const Village *v)
         patch(v, 167, 40, 198, 40, GRASS);
         patch(v, 600, 30, 176, 30, GRASS);
         patch(v, 392, 132, 32, 28, PAVING);
-        patch(v, 392, 184, 48, 24, GRASS);
+        /* Only the two supports cover the lawn. Leave its perimeter,
+           flowers and the space between the posts intact. */
+        for (int i = -1; i <= 1; i += 2) patch(v, 392 + i * 24, 176, 16, 16, GRASS);
         put(v, BELL_ARCH, 392, 173, 1);
-        for (int i = -1; i <= 1; i += 2) put(v, GARDEN, 392 + i * 32, 193, .63f);
         grove(v, 0, -12, 350, 35);
         grove(v, 435, -12, 770, 35);
         grove(v, 0, 66, 195, 31);
@@ -690,11 +651,6 @@ void village_place(const Village *v)
         for (int s = -1; s <= 1; s += 2) {
             put(v, PARAPET, 392 + s * 59, 266, .94f);
             put(v, PARAPET, 392 + s * 104, 266, .89f);
-            put(v, LAMP, 392 + s * 69, 196, .92f);
-            put(v, LAMP, 392 + s * 60, 289, .93f);
-            put(v, GARDEN, 392 + s * 58, 256, .80f);
-            put(v, GARDEN, 392 + s * 53, 154, .74f);
-            put(v, CEDAR, 392 + s * 54, 163, .67f);
             for (int j = 0; j < 6; j++) put(v, j % 2 ? OAK : LINDEN, 384 + s * 360, 79 + 37 * j, 1);
         }
         break;
@@ -713,8 +669,6 @@ void village_place(const Village *v)
             put(v, LINDEN, 10, j * 39, 1);
             put(v, OAK, 247, j * 39, 1);
         }
-        put(v, LAMP, 56, 159, .82f);
-        put(v, LAMP, 200, 159, .82f);
         break;
     case TENT:
         for (int i = -1; i <= 1; i += 2) {
@@ -723,16 +677,11 @@ void village_place(const Village *v)
         }
         break;
     case TELEPOD:
+        /* Extend the treeline beyond the map only. Inside the clearing
+           the live foreground already silhouettes both machines against
+           the trees, including their animated tops. */
         patch(v, 128, -80, 420, 80, GRASS);
-        patch(v, 128, 16, 195, 16, GRASS);
-        grove(v, -70, 6, 389, 35);
-        grove(v, 42, 27, 222, 38);
-        for (int j = 0; j < 5; j++) {
-            put(v, OAK, 8, 43 + j * 35, .88f);
-            put(v, LINDEN, 247, 43 + j * 35, .88f);
-        }
-        put(v, LAMP, 49, 177, .79f);
-        put(v, LAMP, 207, 177, .79f);
+        grove(v, -70, -24, 389, 35);
         break;
     }
 }
