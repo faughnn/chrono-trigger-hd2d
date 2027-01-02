@@ -1,6 +1,6 @@
 # Chrono Trigger: bit-exact decompilation and native remaster
 
-> **HD-2D fork** · [Build and play](TRUCE.md) · [Scene fidelity rubric](FIDELITY.md)
+> **HD-2D fork** · [Build and play](TRUCE.md) · [Scene fidelity rubric](FIDELITY.md) · [Beads](.beads/README.md) · [Conversion atlas](docs/ct/scene-catalog.md)
 >
 > Press **H** to compare the original and enhanced views. The enhanced story route runs from Crono’s house through Marle’s return after the Cathedral rescue in 600 AD.
 

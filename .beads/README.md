@@ -1,81 +1,41 @@
-# Beads - AI-Native Issue Tracking
+# Conversion work in Beads
 
-Welcome to Beads! This repository uses **Beads** for issue tracking - a modern, AI-native tool designed to live directly in your codebase alongside your code.
+Use [Beads 1.5.1](https://github.com/steveyegge/beads/releases/tag/v1.5.1) from the repository root. The CLI is `bd`. This checkout uses embedded Dolt and prefix `ct`. Keep the existing Git hooks. The project already has configuration and a tracked issue export.
 
-## What is Beads?
+## First use in a fresh checkout
 
-Beads is issue tracking that lives in your repo, making it perfect for AI coding agents and developers who want their issues close to their code. No web UI required - everything works through the CLI and integrates seamlessly with git.
-
-**Learn more:** [github.com/gastownhall/beads](https://github.com/gastownhall/beads)
-
-## Quick Start
-
-### Essential Commands
-
-```bash
-# Create new issues
-bd create "Add user authentication"
-
-# View all issues
-bd list
-
-# View issue details
-bd show <issue-id>
-
-# Update issue status
-bd update <issue-id> --claim
-bd update <issue-id> --status done
-
-# Sync with Dolt remote
-bd dolt push
+```sh
+bd import
+bd status
+bd ready -t task -l pre-gate -n 8
 ```
 
-### Working with Issues
+The first import creates the local store from [issues.jsonl](issues.jsonl). No separate server or remote is required. Do not initialize a second project. Git carries a snapshot of issues, labels, comments and relationships. There is no live database sync between machines. After pulling someone else's snapshot, check for unexported local work before importing. Newer timestamps win for issue data, ties keep local data and relationships merge. Coordinate work on the same Bead and review the diff before committing.
 
-Issues in Beads are:
-- **Git-native**: Stored in Dolt database with version control and branching
-- **AI-friendly**: CLI-first design works perfectly with AI coding agents
-- **Branch-aware**: Issues can follow your branch workflow
-- **Sync-ready**: Uses Dolt remotes for backup and team sharing
+## Work from a review
 
-## Why Beads?
-
-✨ **AI-Native Design**
-- Built specifically for AI-assisted development workflows
-- CLI-first interface works seamlessly with AI coding agents
-- No context switching to web UIs
-
-🚀 **Developer Focused**
-- Issues live in your repo, right next to your code
-- Works offline, syncs when you push
-- Fast, lightweight, and stays out of your way
-
-🔧 **Git Integration**
-- Dolt-native sync via bd dolt push / bd dolt pull
-- Branch-aware issue tracking
-- Dolt-native three-way merge resolution
-
-## Get Started with Beads
-
-Try Beads in your own projects:
-
-```bash
-# Install Beads
-curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
-
-# Initialize in your repo
-bd init
-
-# Create your first issue
-bd create "Try out Beads"
+```sh
+bd show ct-gate
+bd list --parent ct-fair
+bd show ct-lab.3 --json
+bd list --all --flat --label feat-chair
+bd list --all --flat --label tech-wall-span
+bd list --all --flat --label front-33dfa1d44c5b
 ```
 
-## Learn More
+- `ct-gate` covers the current milestone. Its six regional groups cover the 31 pre-Gate locations. A field can have multiple view children.
+- `ct-checks` tracks reproducible captures, restoration and fades. `ct-rules` tracks shared renderer changes.
+- `ct-survey` holds deferred records for other routes, special programs and compatibility. `ct-fittings` holds one validation task per recognized family. Include `--all` to see deferred reviews.
+- Find a task with `bd ready`. Claim it with `bd update ID --claim`. Add a prerequisite with `bd dep add BLOCKED_ID PREREQUISITE_ID`. Update scores and evidence on the scene Bead using [the catalogue guide](../docs/ct/scene-catalog.md).
+- Close a review with `bd close ID --reason "..." ` only when its child views, mandatory checks and evidence support closure. If validation fails, correct the record or reopen it with `bd reopen ID`.
 
-- **Documentation**: [beads.gascity.com](https://beads.gascity.com/)
-- **Quick Start Guide**: Run `bd quickstart`
-- **Examples**: [github.com/gastownhall/beads/examples](https://github.com/gastownhall/beads/tree/main/examples)
+## Save the work
 
----
+```sh
+python3 native/ct/tools/scene_catalog.py --export
+python3 native/ct/tests/scene_catalog_test.py
+bd dep cycles
+git diff --stat
+```
 
-*Beads: Issue tracking that moves at the speed of thought* ⚡
+Use `--refresh` in place of `--export` after changing observed features or technique mappings. Commit the tracked snapshot with the three catalogue CSVs. Keep the local database, credentials, binaries, ROMs and captures outside Git.

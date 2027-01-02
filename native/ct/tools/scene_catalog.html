@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chrono Trigger | Conversion atlas</title>
+<style>
+:root{color-scheme:dark;--base:#0c141c;--paper:#14212d;--line:#30404a;--gold:#ffcf80;--mint:#87e4c9;--fade:#afc2cf}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:#edf4fa;font:16px/1.5 system-ui,sans-serif}
+main{width:min(960px,100%);margin:auto;padding:1.3rem 1rem 5rem}header{border-top:3px solid var(--gold);padding:1rem 0}
+h1{font:normal clamp(2.2rem,7vw,3rem)/1.1 Georgia,serif;margin:.4rem 0}
+small,.hint,summary p{color:var(--fade);font-size:.87rem}p{margin:.45rem 0}
+code,.id,.kicker{color:var(--mint);font:500 .84rem/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+.kicker{letter-spacing:.13em;color:var(--gold)}.tabs,.filters,.row,.pillbox{display:flex;gap:.45rem;flex-wrap:wrap}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:.5rem;background:var(--paper);min-width:0;padding:.58rem .7rem;color:inherit}
+button,select,summary{cursor:pointer}button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold)}
+.tabs button{flex:1;font-size:.91rem;padding:.7rem .22rem;font-weight:650}
+button[aria-pressed=true]{color:#10202a;background:var(--mint);border-color:var(--mint)}
+.filters{margin:1rem 0 .45rem}.filters>*{flex:1 1 25%}input{flex:1 1 68%!important}.filters button{order:-1}.filters input{order:-2}
+.filters button{flex:0 0 auto}select{font-size:.9rem;max-width:100%}.row{align-items:center;justify-content:space-between}
+details{margin:.58rem 0;background:var(--paper);border:1px solid var(--line);border-radius:.65rem;overflow-wrap:anywhere}
+summary{list-style:none;padding:.76rem .9rem;position:relative}summary::-webkit-details-marker{display:none}
+summary .name{display:block;font:normal 1.24rem/1.3 Georgia,serif;margin:.25rem 0}summary p{margin:0}
+summary:after{content:'+';position:absolute;right:.9rem;bottom:.65rem;color:var(--mint);font-size:1.25rem}
+details[open]>summary:after{content:'−'}summary p{padding-right:1rem}
+details[open]{border-color:#50707a}.inside{border-top:1px solid var(--line);padding:.9rem}
+.score{color:var(--gold);font-size:.88rem;font-weight:650}.ok{color:var(--mint)}
+h2{font-size:1rem;margin:1.2rem 0 .35rem}h2:first-child{margin-top:0}
+.pillbox button,.pillbox span{background:#0d1923;color:var(--mint);font-size:.84rem;padding:.34rem .53rem;border:1px solid #335054;border-radius:.42rem}
+.pillbox span{color:var(--fade)}.pillbox{margin:.5rem 0}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.3rem}
+.checks div{background:#0d1923;padding:.45rem .55rem;border-radius:.35rem;font-size:.86rem}
+.fit{border-top:1px solid var(--line);padding:.6rem 0}.fit b{font-size:.95rem}
+#count{font-size:.9rem;color:var(--gold);margin:.7rem 0}.note{font-size:.9rem;color:var(--fade);border-left:2px solid var(--line);padding-left:.65rem}
+[hidden]{display:none!important}.sub{color:var(--gold);font-size:.85rem}#more{width:100%;margin:.5rem 0}
+@media(max-width:540px){main{padding:1rem .75rem 3rem}.filters select{flex:1 1 40%}.tabs button{font-size:.82rem}summary .name{font-size:1.15rem}}
+</style></head>
+<body><main>
+<header>
+<div class="kicker">CHRONO TRIGGER &nbsp; / &nbsp; BEADS</div>
+<h1>Conversion atlas</h1>
+<p class="hint" id="stats"></p>
+</header>
+<nav class="tabs" aria-label="Index"><button id="now">Pre-Gate</button><button id="all">All scenes</button><button id="items">Fittings</button></nav>
+<section class="filters">
+<input id="search" aria-label="Search" type="search" placeholder="Map, feature or Bead">
+<select id="type" aria-label="Type"></select>
+<select id="feature" aria-label="Feature"></select>
+<select id="rule" aria-label="Technique"></select>
+<select id="status" aria-label="Review status"></select>
+<button id="clear">Reset</button>
+</section>
+<div class="note" id="help"></div><div id="count" aria-live="polite"></div>
+<section id="results"></section><button id="more" hidden>Show more</button>
+<footer class="hint">Read-only Beads snapshot. Update the issue to change the checklist. Field names are working labels. Static matches need in-game confirmation.</footer>
+</main>
+<script>
+'use strict';
+const data=/*SCENES*/;
+const $=id=>document.getElementById(id);
+const words=s=>s?s.split(' '):[];
+const distinct=a=>[...new Set(a)].sort();
+const clean=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pretty=s=>clean(s).replaceAll('-',' ');
+const scoreKeys=Object.keys(data.weights);
+const checkKeys={route_ok:'Route',frames_ok:'Frames',visual_ok:'Visuals',play_ok:'Play',restore_ok:'Restore',blocker_free:'Clear of blockers'};
+const byScene=new Map(data.rows.map(r=>[r.scene,r]));
+const byField=new Map(data.rows.filter(r=>['Field','World'].includes(r.kind)).map(r=>[r.field,r]));
+const fits=new Map(), families=new Map();
+for(const f of data.placements){
+ for(const [map,key] of [[fits,f.scene],[families,f.feature]]){
+  if(!map.has(key))map.set(key,[]);
+  map.get(key).push(f);
+ }
+}
+const scenes=[...data.rows].sort((a,b)=>(a.field===''?999:a.field)-(b.field===''?999:b.field)||a.scene.localeCompare(b.scene));
+let mode='now',matched=[],limit=40;
+const tabs=['now','all','items'];
+function options(id,title,values){
+ $(id).innerHTML='<option value="">'+title+'</option>'+distinct(values).map(v=>'<option value="'+clean(v)+'">'+pretty(v)+'</option>').join('');
+}
+function button(text,action,value){
+ return '<button data-action="'+action+'" data-value="'+clean(value)+'">'+clean(text)+'</button>';
+}
+function pills(xs,action){
+ return '<div class="pillbox">'+xs.map(x=>button(x,action,x)).join('')+'</div>';
+}
+function section(name,body){return body?'<h2>'+name+'</h2>'+body:'';}
+function fitting(f,compact){
+ let html='<div class="fit"><b>'+pretty(f.feature)+'</b> · '+f.x+', '+f.y+' · '+f.width+' × '+f.height+
+  '<br><small>'+clean(f.origin)+' · '+clean(f.site)+'</small><div class="pillbox">';
+ if(!compact)html+=button(f.scene+' / '+f.name,'scene',f.scene);
+ if(f.front)html+=button('Front '+f.front+' · '+words(f.front_scenes).length+' maps','front',f.front);
+ if(f.pattern)html+=button('Both layers · '+words(f.scenes).length+' maps','pattern',f.pattern);
+ return html+'</div></div>';
+}
+function detail(r){
+ const s=byField.get(r.field)||r, grouped=scenes.filter(v=>v.field!==''&&v.field===r.field&&v!==r);
+ const placements=fits.get(r.scene)||[];
+ let h='<code>'+clean(r.bead)+'</code> · '+clean(r.status)+'<p>'+clean(r.task)+'</p>';
+ if(r.findings)h+='<p>'+clean(r.findings)+'</p>';
+ h+=section('Route and evidence',[r.route,r.revision,r.evidence].filter(Boolean).map(clean).join(' · '));
+ if(!['Audit','Excluded','Checked'].includes(r.review)){
+  h+=section('Scorecard','<div class="checks">'+scoreKeys.map(k=>'<div>'+k+'<br><b>'+(r[k]===''?'Open':r[k])+' / '+data.weights[k]+'</b></div>').join('')+'</div>');
+  h+=section('Required checks','<div class="checks">'+Object.entries(checkKeys).map(([k,v])=>'<div>'+(r[k]===true?'✓ ':r[k]===false?'× ':'□ ')+v+'</div>').join('')+'</div>');
+ }
+ if(grouped.length)h+=section('Same map','<div class="pillbox">'+grouped.map(a=>button(a.scene+' / '+a.name,'scene',a.scene)).join('')+'</div>');
+ h+=section('Feature search',pills(words(r.features),'feature'));
+ for(const [key,title] of [['observed','Review notes'],['candidates','Fitting counts'],['signals','Data signals']])
+  if(r[key])h+='<p class="hint"><b>'+title+'</b> &nbsp; '+clean(words(r[key]).join(' · '))+'</p>';
+ h+=section('Techniques to test',words(r.techniques).map(t=>pills([t],'rule')+'<p class="hint">'+clean(data.rules[t][0])+'</p>').join(''));
+ if(placements.length)h+=section('Fittings at source coordinates',placements.map(f=>fitting(f,true)).join(''));
+ if(s.layout_id!==''){
+  h+=section('Source map','<div class="pillbox">'+button('Layout '+s.layout_id,'layout',s.layout_id)+(s.tileset!==''?button('Tileset '+s.tileset,'tileset',s.tileset):'')+'</div>');
+  h+='<p class="hint">'+['size','scroll','palette','layers','script','scripts_available','exit_targets','event_targets','program_calls','warnings'].filter(k=>s[k]!=='').map(k=>clean(k.replaceAll('_',' '))+' '+clean(s[k])).join(' · ')+'</p>';
+ }
+ return h;
+}
+function card(r){
+ const total=r.total===''?'':' · '+r.total+'/100';
+ return '<details data-key="'+clean(r.scene)+'"><summary><div class="row"><span class="id">'+clean(r.scene)+' / '+clean(r.kind)+'</span><span class="score">'+r.review+total+'</span></div><b class="name">'+clean(r.name)+'</b><p>'+clean(r.bead)+' · '+clean(r.status)+(fits.has(r.scene)?' · '+fits.get(r.scene).length+' fittings':'')+'</p></summary></details>';
+}
+function familyCard([name,items]){
+ const n=new Set(items.map(f=>f.scene)).size, sites=new Set(items.map(f=>f.site)).size;
+ return '<details data-family="'+clean(name)+'"><summary><div class="row"><span class="id">'+clean(items[0].family)+'</span><span class="score">'+n+' maps</span></div><b class="name">'+pretty(name)+'</b><p>'+items.length+' records · '+sites+' layout positions</p></summary></details>';
+}
+function render(){
+ const top=matched.slice(0,limit);
+ $('results').innerHTML=top.map(mode==='items'?familyCard:card).join('');
+ $('more').hidden=matched.length<=limit;
+ $('count').textContent=matched.length?(top.length+' of '+matched.length+(mode==='items'?' fitting families':' reviews')):'No matches. Reset the filters to see all entries.';
+}
+function apply(){
+ const query=$('search').value.toLowerCase().trim(),t=$('type').value,f=$('feature').value,k=$('rule').value,v=$('status').value;
+ if(mode==='items'){
+  const hits=x=>[x.feature,x.family,x.name,x.scene,x.bead,x.front,x.pattern,x.site].join(' ').toLowerCase().includes(query);
+  matched=[...families].map(([n,a])=>[n,a.filter(hits)]).filter(([,a])=>a.length).sort(([a],[b])=>a.localeCompare(b));
+  $('help').textContent='Source pixels from the top left. Select a front to find matching foreground art across different backings. Both layers gives a stricter match.';
+ }else{
+  matched=scenes.filter(r=>{
+   if((mode==='now'&&r.scope!=='Pre-Gate')||(t&&r.kind!==t)||(f&&!words(r.features).includes(f))||(k&&!words(r.techniques).includes(k))||(v&&r.review!==v))return false;
+   if(/^\d+$/.test(query))return r.field===Number(query);
+   if(query.startsWith('layout-'))return String(r.layout_id)===query.slice(7);
+   if(query.startsWith('tileset-'))return String(r.tileset).toLowerCase()===query.slice(8);
+   if(query.startsWith('front-')||query.startsWith('pattern-')){
+    const [key,id]=query.split('-');
+    return (fits.get(r.scene)||[]).some(a=>id&&a[key]===id);
+   }
+   if(query.startsWith('feat-'))return words(r.features).includes(query.slice(5));
+   if(query.startsWith('tech-'))return words(r.techniques).includes(query.slice(5));
+   return [r.scene,r.bead,r.name,r.task,r.features,r.route,r.findings,r.techniques].join(' ').toLowerCase().includes(query);
+  });
+  $('help').textContent=k?data.rules[k][0]:mode==='now'?'Locations and separate views through the first Gate. Approval needs 90/100, all six checks and a closed Bead.':'Includes unverified records, separate views and compatibility checks. Select a feature to find every tagged scene.';
+ }
+ limit=40;render();
+}
+function reset(next){
+ mode=next;
+ for(const id of tabs)$(id).setAttribute('aria-pressed',String(mode===id));
+ for(const id of ['type','feature','rule','status']){$(id).hidden=mode==='items';$(id).value='';}
+ $('search').value='';$('search').placeholder=mode==='items'?'Chair, map, family or pattern ID':'Map, feature or Bead';
+}
+function navigate(action,value){
+ reset('all');
+ if(action==='feature'||action==='rule')$(action).value=value;
+ else $('search').value=action==='scene'?value:action+'-'+value;
+ apply();
+ if(action==='scene'&&$('results').firstElementChild)$('results').firstElementChild.open=true;
+ window.scrollTo(0,0);
+}
+$('results').addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b)navigate(b.dataset.action,b.dataset.value);
+});
+$('results').addEventListener('toggle',e=>{
+ const d=e.target;
+ if(!d.isConnected||!d.open||d.children.length>1)return;
+ const html=d.dataset.key?detail(byScene.get(d.dataset.key)):matched.find(([n])=>n===d.dataset.family)[1].map(f=>fitting(f,false)).join('');
+ d.insertAdjacentHTML('beforeend','<div class="inside">'+html+'</div>');
+},true);
+options('type','All types',scenes.map(r=>r.kind));
+options('feature','All features',scenes.flatMap(r=>words(r.features)));
+options('rule','All techniques',Object.keys(data.rules));
+options('status','All reviews',scenes.map(r=>r.review));
+$('stats').textContent=scenes.length+' scene Beads · '+scenes.filter(r=>r.total!=='').length+' scored · '+scenes.filter(r=>r.review==='Approved').length+' approved · '+data.placements.length+' fitting records';
+for(const id of tabs)$(id).onclick=()=>{reset(id);apply();};
+$('clear').onclick=()=>{reset(mode);apply();};
+$('more').onclick=()=>{limit+=60;render();};
+for(const id of ['search','type','feature','rule','status'])$(id).oninput=apply;
+reset('now');apply();
+</script></body></html>

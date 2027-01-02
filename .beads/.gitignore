@@ -29,7 +29,7 @@ push-state.json
 # Lock files (various runtime locks)
 *.lock
 
-# Credential key (encryption key for federation peer auth — never commit)
+# Credential key (encryption key for federation peer auth - never commit)
 .beads-credential-key
 
 # Local version tracking (prevents upgrade notification spam after git ops)
@@ -38,7 +38,7 @@ push-state.json
 proxied_server_client_info.json
 
 # HTTP backend activation sidecar and per-user local metadata (per-user state,
-# never tracked — the server URL and any ca_file path are machine-specific,
+# never tracked - the server URL and any ca_file path are machine-specific,
 # and the local metadata sidecar mirrors proxied_server_client_info.json's
 # per-user precedent). Written by bd connect.
 http_target.json

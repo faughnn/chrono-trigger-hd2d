@@ -2,6 +2,12 @@
 
 Read [FIDELITY.md](FIDELITY.md) and [the route notes](TRUCE.md) before changing the renderer. The current review covers every normally reachable place in 1000 AD from waking up through Crono's first Gate departure. Include optional routes, revisits, temporary event states, transport, indoor passages and shared maps. Keep later work intact.
 
+## Track the work in Beads
+
+Use [Beads](.beads/README.md) as the scene checklist. Start with `bd ready -t task -l pre-gate` and claim the relevant issue. Search the [conversion atlas](docs/ct/scene-catalog.md) by feature, technique, fitting front, layout and tileset before changing a shared rule. Record the affected fields, exceptions and negative tests. Keep later routes deferred while the pre-Gate review is active.
+
+Create a separate view under its field for a newly discovered room or significant state. Keep detected candidates, review observations and verified route evidence distinct. Update the seven marks and six checks on the issue. Reopen affected approvals if evidence changes. Run `python3 native/ct/tools/scene_catalog.py --export` and `python3 native/ct/tests/scene_catalog_test.py` before committing tracker changes. Use the documented refresh for feature changes. Commit the issue snapshot and generated tables together.
+
 ## Start with the cartridge
 
 - Capture the original view at a reproducible update. Check both backgrounds, foreground and sprite priorities, flips, collision, exits and script changes. Use the user's local data. Keep ROMs, converted assets, saves and captures out of Git.
