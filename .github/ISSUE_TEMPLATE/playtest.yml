@@ -1,0 +1,52 @@
+name: Visual comparison
+description: Report a difference between the original and HD-2D views.
+title: "[Visual] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Press **H** or click the **right stick (R3)** to compare views in the same scene.
+        Please keep ROMs, converted game files, saves and personal details out of public reports.
+  - type: input
+    id: scene
+    attributes:
+      label: Where and when did this happen?
+      description: Include the era, location and story event. If you know the atlas scene ID, add it here.
+      placeholder: "1000 AD, Truce Inn, coming down the stairs before the Fair"
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: What changed?
+      options:
+        - A character appears in front of or behind the wrong object
+        - A wall, stair, piece of furniture or other object looks wrong
+        - The original graphics flash during a transition
+        - Lighting, focus or framing obscures something
+        - Other visual difference
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the entrance, direction of travel and any interaction that triggers it.
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: What did you see in each view?
+      description: Describe the difference. A matched pair of screenshots or a short clip is helpful if available.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Device and build
+      description: Include the operating system and a build date or commit if known.
+      placeholder: "Steam Deck, SteamOS, main"
+    validations:
+      required: true

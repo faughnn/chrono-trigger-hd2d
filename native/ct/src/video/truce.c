@@ -93,13 +93,8 @@ void truce_input(const nshvc_input *input)
             fprintf(stderr, "route: %d %d %llu\n", location, progress, (unsigned long long)nshvc_updates());
         }
     }
-    if (!NSHVC_KEY_PRESSED(input, 'H') || !(in_truce() || fair_place())) {
+    if (!controls_view_pressed(input) || !(in_truce() || fair_place())) {
         return;
-    }
-    for (unsigned i = 0; i < ACTIONS; i++) {
-        if (bindings.keys[i] == 'H') {
-            return;
-        }
     }
     enabled = !enabled;
     if (trace && !enabled) fprintf(stderr, "truce: original\n");

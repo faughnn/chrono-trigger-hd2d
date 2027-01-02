@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay a new game from startup through the Fair or Marle’s return, with and without H.
+"""Replay a new game from startup through the Fair or Marle’s return, with and without the view shortcuts.
 
 Pass a native executable with the default English data. The script isolates
 saves, checks draw transitions and compares the two output mixes exactly.
@@ -89,7 +89,11 @@ def inputs(toggle, guardia=False):
         from guardia import after_gate
         after_gate(press)
     if toggle:
-        for frame in (6060, 6100, 7020, 7030):
+        # Hold R3 on the overworld and switch twice with H inside the fair.
+        events[6059] = 'controller=0,0'
+        for frame in (6060, 6100):
+            press(frame, 'controller=0,200', 'controller=0,0', length=8)
+        for frame in (7020, 7030):
             press(frame, 'key=48')
     return ''.join(f'{frame} {item}\n' for frame, item in sorted(events.items()))
 

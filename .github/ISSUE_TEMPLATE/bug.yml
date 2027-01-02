@@ -1,0 +1,41 @@
+name: Gameplay, controls or build problem
+description: Report a crash, control problem, gameplay regression or build failure.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep ROMs, converted game files, saves and personal details out of public reports.
+  - type: input
+    id: platform
+    attributes:
+      label: Device, operating system and build
+      description: Include the commit or build date if known. For controls, include the controller and layout.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which view is affected?
+      options:
+        - HD-2D only
+        - Original only
+        - Both views
+        - Not sure or cannot start the game
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the location and story event for gameplay issues, or the build command for setup problems.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Include any error message after removing personal details.
+    validations:
+      required: true

@@ -253,6 +253,25 @@ void controls_read(const nshvc_input *input)
     pause_touched = touch_holds_pause();
 }
 
+/* Read press edges on real updates only. A remap takes precedence on
+   its own device, and a simultaneous key and button still toggle once. */
+bool controls_view_pressed(const nshvc_input *input)
+{
+    bool key = NSHVC_KEY_PRESSED(input, 'H');
+    bool stick = false;
+    for (unsigned c = 0; c < CONTROLLERS; c++) {
+        if (input->controller[c].on && (input->controller[c].pressed & NSHVC_CTL_RS)) {
+            stick = true;
+        }
+    }
+    if (!key && !stick) return false;
+    for (unsigned i = 0; i < ACTIONS; i++) {
+        if (bindings.keys[i] == 'H') key = false;
+        if (bindings.controls[i] & NSHVC_CTL_RS) stick = false;
+    }
+    return key || stick;
+}
+
 void controls_let_go(void)
 {
     for (unsigned word = 0; word < KEY_WORDS; word++) {

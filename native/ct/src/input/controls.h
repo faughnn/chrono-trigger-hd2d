@@ -42,6 +42,7 @@ void controls_let_go(void);                             /* nothing held now coun
 
 /* A bit for each Action, on the keys and the controllers. What the touch controls hold is touch_held. */
 u16 controls_held(void);
+bool controls_view_pressed(const nshvc_input *input);   /* unassigned H or right stick click */
 bool controls_pause_pressed(void);                      /* Escape, or ACTION_PAUSE, the touch controls' too */
 
 /* ---- changing them ---- */
