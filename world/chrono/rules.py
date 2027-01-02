@@ -20,18 +20,41 @@ def definitions(db, config):
 
 def support(f, neighbors, anchors):
     kind = f['feature']
+    ts, upper, lower = f.get('tileset'), f.get('upper'), f.get('lower')
     if f['origin'] == 'tile-label':
-        # The stand's display ends above its final 16-dot front rail.
-        parents = [g for g in neighbors if g['feature'] == 'market-stall'
-                   and g['x'] <= f['x'] and f['x']+16 <= g['x']+g['width']
-                   and g['y']+32 <= f['y'] and f['y']+16 <= g['y']+g['height']-16]
-        if len(parents) == 1:
-            return 'on', None, parents[0]['id'], 'display rows above paired rail'
-        if parents or any(g is not f and f['x'] < g['x']+g['width'] and g['x'] < f['x']+16
-                          and f['y'] < g['y']+g['height'] and g['y'] < f['y']+16 for g in neighbors):
+        if ts != 0:
             return None
-        if kind == 'pot':
-            return 'on', 'floor', None, 'inferred from unobstructed footprint outside other fittings'
+        x,y = f['x'], f['y']
+        overlaps = [g for g in neighbors if g is not f and x < g['x']+g['width'] and x+16 > g['x']
+                    and y < g['y']+g['height'] and y+16 > g['y']]
+        if overlaps:
+            if len(overlaps)!=1:
+                return None
+            g = overlaps[0]
+            u,v = x-g['x'], y-g['y']
+            if not (0 <= u <= g['width']-16 and 0 <= v <= g['height']-32):
+                return None
+            if g['feature']=='market-stall' and v>=32 and lower in (454,455,456,457,470,471,472,473):
+                return 'on', None, g['id'], 'display backing above paired rail'
+            if g['feature']=='banquet' and g['width']==48 and lower==320+v+u//16:
+                return 'on', None, g['id'], 'continuous wooden tabletop and paired feet'
+            return None
+        if lower in (467,468,469,483,484,485,499,500,501):
+            return 'on', 'ground mat', None, 'patterned ground cloth outside display bounds'
+        if lower in (256,257,272,273,346):
+            return 'on', 'floor', None, 'paving or stair tread outside display bounds'
+        return None
+    if ts==2 and kind=='chest' and (upper in (510,511) or (upper==0 and lower in (510,511))):
+        return 'on', 'floor', None, 'residential chest print at floor level'
+    if f['origin']=='room-plan' and ts in (2,38):
+        if kind=='bowl' and upper==455 and lower in (163,197,199):
+            return 'on', 'floor', None, 'fruit basket above exposed floor boards'
+        if kind=='lab-drum' and ts==38 and upper in (406,439):
+            return 'on', 'floor', None, 'complete workshop cylinder with bottom socket'
+        if kind in ('railing','short-landing'):
+            return 'attached', 'landing', None, 'matched stairwell joint or continuous baluster row'
+        if kind in ('stairs-up','stairs-down','gallery-stairs'):
+            return 'attached', 'floor', None, 'matched stair and landing footprint'
     if kind in anchors:
         anchor = anchors[kind]
         return ('attached' if anchor == 'wall' else 'on'), anchor, None, 'inferred from family'
@@ -60,7 +83,8 @@ def evidence(db, plan, frames, reviews, names):
                     continue
                 db.execute("""INSERT INTO model_evidence
                     SELECT id,?,?,'matching visible room plan bounds and family',0 FROM objects
-                    WHERE scene=? AND origin='room-plan' AND model_target=1 AND family=?
+                    WHERE scene=? AND (origin='room-plan' OR (origin='chest-table' AND family='chest'))
+                    AND model_target=1 AND family=?
                     AND x=? AND y=? AND width=? AND height=?""",
                            (route, tick, field, names[k], x+sx, y+sy, w, h))
         if frame['mode'] == 'field':
@@ -76,6 +100,22 @@ def evidence(db, plan, frames, reviews, names):
             for family, px, py in frame.get('market', []):
                 # Invert the anchor from village.c. The source rectangle must
                 # intersect the matching native view, even on a wider camera.
+                if family in ('mug','pot','dish'):
+                    if px < sx+256 and px+16 > sx and py < sy+224 and py+16 > sy:
+                        db.execute("""INSERT INTO model_evidence
+                            SELECT id,?,?,'raised live stock print and exact origin',0 FROM objects
+                            WHERE scene=? AND origin='tile-label' AND family=? AND model_target=1
+                            AND x=? AND y=? AND width=16 AND height=16""",
+                                   (route, tick, field, family, px, py))
+                    continue
+                if family=='banquet':
+                    db.execute("""INSERT INTO model_evidence
+                        SELECT id,?,?,'live table centre and complete frame',0 FROM objects
+                        WHERE scene=? AND origin='market-plan' AND family='banquet'
+                        AND x+width/2=? AND y+(height-16)/2+13=?
+                        AND x<? AND x+width>? AND y<? AND y+height>?""",
+                               (route,tick,field,px,py,sx+256,sx,sy+224,sy))
+                    continue
                 if family not in ('market-stall', 'balloon-cart'):
                     continue
                 bottom = py + (13 if family == 'market-stall' else 16)

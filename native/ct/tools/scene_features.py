@@ -9,9 +9,9 @@ RULES = {
     'compatibility': ('Check native framing, transparency, text, controls and skip or return behaviour.',
         'menu movie overlay'),
     'depth-order': ('Keep each actor’s identity and piece priority. Compare opaque pixels and transparent gaps on both sides of the object.',
-        'arch balloon-cart bed bell bench bridge canopy chair column counter counter-return curtain fence furniture machinery organ pennant pew post priority-cells railing right-chair shop-counter side-chair split-priority stool table tent tree'),
+        'arch balloon-cart bed bell bench bridge canopy chair column counter counter-return curtain dish fence furniture machinery mug organ pot pennant pew post priority-cells railing right-chair shop-counter side-chair split-priority stool table tent tree'),
     'live-print': ('Compare each display with its own artwork on both layers. Reject a missing counter rail or cart backing.',
-        'market-stall balloon-cart mug'),
+        'market-stall balloon-cart mug banquet dish'),
     'roof-support': ('Require a complete roof pattern, lining and supported opaque columns. Reject partial seams and keep Telepods visible.',
         'tent awning market-stall telepod'),
     'scroll-height': ('Compare support at the same map points as the camera moves. Test the upper and lower paths separately.',
@@ -31,7 +31,7 @@ RULES = {
     'openings': ('Carve door and exit clearances before raising walls. Test both movement directions.',
         'arch-door door door-mat doorway exit gatehouse'),
     'props': ('Fit complete silhouettes to supports. Restore the backing and test partial signatures.',
-        'altar arch bed bell bench bookcase bowl cable cane-jar chair chest chest-scripted clock-panel column counter counter-return dining-table drawer fence fountain furniture icebox low-shelf machinery open-basket organ pew plant-pot post pot mug quilted-bed railing right-chair shelf shop-counter side-chair sofa-set stock stool table telepod throne wheel workbench writing-desk'),
+        'altar arch banquet bed bell bench bookcase bowl dish lab-drum cable cane-jar chair chest chest-scripted clock-panel column counter counter-return dining-table drawer fence fountain furniture icebox low-shelf machinery open-basket organ pew plant-pot post pot mug quilted-bed railing right-chair shelf shop-counter side-chair sofa-set stock stool table telepod throne wheel workbench writing-desk'),
     'record-audit': ('Trace the dispatcher and establish whether a distinct view is reachable.',
         'alias no-en-script no-tileset reserved unclassified'),
     'state': ('Rebuild changed layers and restore them after a return or reload. Compare before and after.',
@@ -48,10 +48,11 @@ for technique, (_, features) in RULES.items():
 
 FAMILIES = {
     'chair': 'side-chair right-chair', 'bed': 'quilted-bed', 'stairs': 'stairs-up stairs-down gallery-stairs',
-    'table': 'dining-table', 'window': 'window-pane stained-glass', 'counter': 'shop-counter counter-return',
+    'table': 'dining-table banquet', 'machinery': 'lab-drum',
+    'window': 'window-pane stained-glass', 'counter': 'shop-counter counter-return',
     'chest': 'chest-scripted', 'doorway': 'arch-door door', 'bookcase': 'low-shelf shelf',
     'railing': 'short-landing gallery-stairs', 'canopy': 'tent awning market-stall',
-    'awning': 'market-stall', 'stock': 'market-stall balloon-cart mug', 'wheel': 'balloon-cart',
+    'awning': 'market-stall', 'stock': 'market-stall balloon-cart mug dish', 'wheel': 'balloon-cart',
 }
 
 

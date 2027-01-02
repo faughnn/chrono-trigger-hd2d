@@ -1,5 +1,7 @@
 """Small graph tests need no game files. Set WORLD_DB to check a local full build too."""
+import json
 import os
+import tempfile
 from pathlib import Path
 import sqlite3
 import unittest
@@ -8,8 +10,10 @@ import build
 import catalog
 import discovery
 import metrics
+import reconcile
 from chrono.source import closed
 from chrono import rules
+from scene_fittings import tile_labels, tile_objects
 
 
 class WorldTest(unittest.TestCase):
@@ -46,13 +50,81 @@ class WorldTest(unittest.TestCase):
             catalog.validate(self.db)
 
     def test_stall_or_unresolved(self):
-        pot = dict(origin='tile-label', feature='pot', x=16, y=32)
+        pot = dict(origin='tile-label', feature='pot', x=16, y=32, tileset=0, upper=401, lower=471)
         stand = dict(id='counter', x=0, y=0, width=32, height=64, feature='market-stall')
         self.assertEqual(rules.support(pot,[pot,stand],{})[2], 'counter')
-        self.assertEqual(rules.support(pot,[pot],{})[1], 'floor')
-        self.assertIsNone(rules.support(dict(pot, feature='mug'),[],{}))
+        self.assertIsNone(rules.support(pot,[],{}))
+        self.assertEqual(rules.support(dict(pot,lower=256),[],{})[1], 'floor')
+        self.assertEqual(rules.support(dict(pot,lower=469),[],{})[1], 'ground mat')
+        self.assertIsNone(rules.support(dict(pot,tileset=1),[stand],{}))
+        self.assertIsNone(rules.support(dict(pot,lower=None),[stand],{}))
         self.assertIsNone(rules.support(dict(pot, y=48),[stand],{}))
         self.assertIsNone(rules.support(pot,[stand, stand],{}))
+        table = dict(stand, feature='banquet', id='table', width=48)
+        dish = dict(pot, feature='dish', upper=391, lower=353)
+        self.assertEqual(rules.support(dish,[table],{})[2], 'table')
+        self.assertIsNone(rules.support(dict(dish,lower=354),[table],{}))
+        self.assertIsNone(rules.support(dict(dish,x=48),[table],{}))
+        step = dict(origin='room-plan', feature='stairs-up', tileset=2)
+        self.assertEqual(rules.support(step,[],{})[1], 'floor')
+        self.assertIsNone(rules.support(dict(step,tileset=3),[],{}))
+        self.assertIsNone(rules.support(dict(step,origin='authored'),[],{}))
+
+    def test_label_families(self):
+        labels = tile_labels()
+        self.assertEqual(labels[0,391]['object'], 'dish')
+        self.assertNotIn((0,368),tile_objects())
+        self.assertNotEqual(labels[0,370]['name'],labels[4,370]['name'])
+        with tempfile.TemporaryDirectory() as tmp:
+            single, groups = Path(tmp)/'tile.json', Path(tmp)/'groups.json'
+            single.write_text('[]')
+            group = dict(ids=[5,7], category='structure', evidence='example', name='wall')
+            groups.write_text(json.dumps({2:[group]}))
+            self.assertEqual(set(tile_labels(single,groups)),{(2,5),(2,7)})
+            for wrong in [dict(group,ids=[5,5]),dict(group,evidence=''),dict(group,object='jar')]:
+                groups.write_text(json.dumps({2:[wrong]}))
+                with self.assertRaises(ValueError):
+                    tile_labels(single,groups)
+
+    def test_visible_stock(self):
+        self.db.executescript("""
+            INSERT INTO object_types VALUES ('pot','container',NULL,1,NULL);
+            UPDATE object_variants SET family='pot';
+            UPDATE instances SET origin='tile-label';
+        """)
+        plan = {'r':{str(t):dict(title='view',scene='V001.1',field=1) for t in range(1,6)}}
+        frame = dict(route='r',field=1,brightness=15,mode='field',scroll=[16,0],market=[['pot',32,16]])
+        frames = [dict(frame,tick=1,market=[['dish',32,16]]),dict(frame,tick=2,scroll=[48,0]),
+                  dict(frame,tick=3,market=[['pot',31,16]]),dict(frame,tick=4,mode='original'),
+                  dict(frame,tick=5)]
+        rules.evidence(self.db, plan, frames, [], [])
+        self.assertEqual(self.db.execute('SELECT tick FROM model_evidence').fetchall(), [(5,)])
+
+    def test_reconcile(self):
+        # A lead can disappear when a larger fitting is detected, or when
+        # several scripts share a window. Keep it even if still unlabelled.
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp)/'old.db', Path(tmp)/'new.db'
+            self.db.executescript("""
+                INSERT INTO metadata VALUES ('source','a');
+                INSERT INTO tiles VALUES ('F1',1,'x',20,0,0,NULL,NULL,NULL);
+                INSERT INTO tile_patterns VALUES ('Pre-Gate','F1',1,2,2,2,0,'[]',1,'');
+                INSERT INTO leads SELECT 'Pre-Gate','F1',1,scene,'site',2,1 FROM maps;
+            """)
+            for path, query in [(before,''), (after,'DELETE FROM leads')]:
+                self.db.executescript(query)
+                with sqlite3.connect(path) as output:
+                    self.db.backup(output)
+                output.close()
+            rows = list(reconcile.report(before,after,'Pre-Gate'))
+            self.assertEqual(len(rows),1)
+            self.assertIsNone(rows[0][4])
+            self.assertEqual(rows[0][-1],'jar')
+            with sqlite3.connect(after) as output:
+                output.execute("UPDATE metadata SET value='b'")
+            output.close()
+            with self.assertRaisesRegex(ValueError,'same converted game'):
+                list(reconcile.report(before,after,'Pre-Gate'))
 
     def test_scan(self):
         self.assertTrue(discovery.inspect(200, set(), 3, 3, {7,8}, 2))
@@ -153,13 +225,27 @@ class IntegrationTest(unittest.TestCase):
         pots = list(db.execute("""SELECT scene,anchor,parent,modeled FROM objects WHERE
             family='pot' AND scene IN ('M005','M439')"""))
         self.assertEqual(len(pots),12)
-        self.assertEqual(sum(r[1]=='floor' for r in pots),11)
+        self.assertEqual(sum(r[1]=='floor' for r in pots),5)
+        self.assertEqual(sum(r[1]=='ground mat' for r in pots),6)
         self.assertEqual(sum(bool(r[2]) and r[2].endswith('/market-stall') for r in pots),1)
-        self.assertFalse(any(r[3] for r in pots))
+        shots = {(r,int(t)) for r, group in build.media.capture_plan(pre_gate=True).items() for t in group}
+        seen = set(db.execute('SELECT route,tick FROM captures'))
+        if not seen:
+            self.assertFalse(any(r[3] for r in pots))
         self.assertEqual(db.execute("""SELECT count(*) FROM tiles WHERE tile=401
             AND tileset!='F0' AND label='Brown pot'""").fetchone(),(0,))
         values = metrics.summary(db)
-        self.assertEqual(values['Pre-Gate']['tiles'][1],1132)
+        opening = values['Pre-Gate']
+        self.assertEqual(opening['tiles'], [1132,1132])
+        self.assertEqual(opening['identified'], [300,300])
+        self.assertEqual(opening['support'], [300,300])
+        self.assertEqual(opening['models'][1], 259)
+        if shots <= seen:
+            self.assertTrue(all(r[3] for r in pots))
+            self.assertEqual(opening['models'], [259,259])
+            self.assertEqual(metrics.sampled_maps(db)['Pre-Gate'],31)
+        elif not seen:
+            self.assertEqual(opening['models'][0], 0)
         self.assertEqual(values['Pre-Gate']['approved'][1],31)
         self.assertEqual(values['Pre-Gate']['identified'][0],
                          db.execute("""SELECT count(*) FROM (SELECT DISTINCT site,family FROM objects
@@ -169,7 +255,7 @@ class IntegrationTest(unittest.TestCase):
             for key, names in [('support', ('support',)), ('models', ('unseen','inside','outside'))]:
                 n,d = values[scope][key]
                 self.assertEqual(sum(sum(gaps[k].values()) for k in names), d-n)
-        if db.execute('SELECT count(*) FROM captures').fetchone()[0] >= 52:
+        if ('tent',6990) in seen:
             self.assertTrue(db.execute("""SELECT count(*) FROM objects WHERE
                 scene='M005' AND family='balloon-cart' AND modeled=1""").fetchone()[0])
 

@@ -344,7 +344,11 @@ static void loose_fittings(void)
     assert(mesh.plan.kinds[CANE_JAR]==1 && !mesh.plan.kinds[RIGHT_CHAIR]);
     m.tile_set=38;
     assert(room_build(&mesh,&m));
-    assert(!mesh.plan.kinds[CANE_JAR] && !mesh.plan.kinds[OPEN_BASKET]);
+    /* Set 38 shares the single basket on boards. Neither the paired
+       left half nor the residential jar carries over to the workshop. */
+    assert(!mesh.plan.kinds[CANE_JAR] && mesh.plan.kinds[OPEN_BASKET]==1);
+    m.back[5][6]=0;
+    assert(room_build(&mesh,&m) && !mesh.plan.kinds[OPEN_BASKET]);
     for (int k=0;k<3;k++) for (int i=0;i<2;i++) m.back[3+k][12+i]=361+16*k+i;
     assert(room_build(&mesh,&m));
     assert(mesh.plan.kinds[LOW_SHELF]==1 && !mesh.plan.kinds[SHELF]);
@@ -376,8 +380,40 @@ static void shop(void)
     assert(!mesh.plan.kinds[SHOP_COUNTER]);
 }
 
+static void chests_and_drums(void)
+{
+    RoomTiles m=tiles();
+    m.tile_set=2;
+    m.front[3][3]=m.back[3][3]=510;
+    m.back[3][5]=510;
+    m.front[4][7]=511;
+    m.front[4][8]=233;
+    m.back[4][8]=510;
+    assert(room_build(&mesh,&m) && mesh.plan.kinds[CHEST]==3);
+    unsigned panels=mesh.panels;
+    m.front[3][3]=511;
+    assert(room_build(&mesh,&m) && mesh.plan.kinds[CHEST]==3);
+    assert(mesh.panels!=panels);
+    m.tile_set=38;
+    m.front[3][10]=m.front[3][11]=406;
+    m.front[4][10]=m.front[4][11]=405;
+    m.front[5][10]=421;
+    m.front[5][11]=405; /* cable behind a counter */
+    m.front[6][13]=439;
+    m.front[7][13]=422;
+    m.back[7][15]=161;
+    m.front[7][15]=344;
+    m.front[7][16]=471;
+    assert(room_build(&mesh,&m));
+    assert(!mesh.plan.kinds[CHEST] && mesh.plan.kinds[LAB_DRUM]==2);
+    assert(mesh.plan.kinds[OPEN_BASKET]==2);
+    m.front[5][10]=m.front[7][13]=0;
+    assert(room_build(&mesh,&m) && !mesh.plan.kinds[LAB_DRUM]);
+}
+
 int main(void)
 {
+    chests_and_drums();
     kitchen(1,2,false);
     kitchen(18,6,true);
     bedroom();

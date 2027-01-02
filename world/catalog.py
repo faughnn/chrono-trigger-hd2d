@@ -49,7 +49,11 @@ def objects(db, config, placements, support):
         db.execute('INSERT INTO object_variants VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
                    (variant, kind, ts, f['front'], origin))
         identity = '/'.join((scene, f['site'], kind))
-        grouped[scene].append(dict(f, id=identity))
+        # Sample only aligned layers, never the closest visible neighbour.
+        layers = dict(db.execute("""SELECT l.layer,c.tile FROM layers l JOIN cells c ON c.plane=l.plane
+            WHERE l.scene=? AND l.layer IN (1,2) AND l.aligned AND c.x=? AND c.y=?""",
+                                 (scene, f['x']//16, f['y']//16)))
+        grouped[scene].append(dict(f, id=identity, upper=layers.get(1), lower=layers.get(2)))
         basis = {'chest-table':'native', 'authored':'authored', 'tile-label':'recognized'}.get(origin, 'inferred')
         db.execute('INSERT INTO instances VALUES (?,?,?,?,?,?,?,?,?,?,?)', (
             identity, scene, variant, f['site'], f['x'], f['y'], f['width'], f['height'], f['pattern'], origin, basis))

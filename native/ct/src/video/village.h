@@ -20,6 +20,9 @@ typedef struct Village {
     unsigned (*lower)(int column, int row);
     int (*layers)(int x, int y, unsigned slot, int w, int h, bool backing);
     bool (*roof_support)(int cell_x, int cell_y);
+    /* Copy a visible item, then restore its support on the packed shelf.
+       A negative shelf means the object sits on the field itself. */
+    int (*stock)(int x,int y,unsigned slot,int shelf,int row,int rows);
 } Village;
 
 bool village_ready(void);

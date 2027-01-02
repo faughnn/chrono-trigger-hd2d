@@ -39,6 +39,9 @@ Apply these rules to every new tileset, room, overworld region and revision. A p
 11. Test the visible pixels at the original coordinates and priority. A single opaque dot in an 8 by 8 cell cannot hide an entire sprite piece. Count the rejected pixels separately from the rendered result. Select the first opaque sprite pixel before applying background priority. An earlier low-priority piece can mask a later figure even when a background hides that piece. Test both flips, a transparent gap, a partial overlap and clean separation as the actor moves.
 12. Detect a visible overworld from its live layers and nonzero brightness even while the player has no input. Check every update through both fades and scripted travel. Report missing updates as well as fallbacks. Also inspect the final frames for colour and geometry changes.
 
+13. Reconcile old repeat leads by tileset, layout and position after each new recognition rule. A lead that disappears under a larger fitting still needs a label and evidence. Keep isolated props, joined pieces and painted decoration distinct. An ID in another tileset needs separate evidence.
+14. Test the support and the model separately. An aligned backing and an unambiguous footprint can establish a support. Require a live model with the correct family and source placement in a lit native camera window for replay credit. Inspect the projected image for missing parts, duplicates and unexpected occlusion, including at the screen edges. Keep rule reviews, visual checks and location approval independent of inventory coverage.
+
 ## 4. Camera, light and pixel art
 
 | Adopt as a rule | Check against the original |

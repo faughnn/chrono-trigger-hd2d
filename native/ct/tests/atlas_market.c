@@ -17,5 +17,25 @@ void atlas_market(void)
             first=false;
         }
     }
+#ifdef CT_MARKET_SETTINGS
+    const char *names[]={"pot","mug","dish"};
+    for (int k=FAIR_POT;k<=FAIR_DISH;k++) {
+        const ModelData *m=models+k;
+        for (unsigned j=0;j<m->count;j++) {
+            fprintf(stderr,"%s[\"%s\",%d,%d]",first?"":",",names[k-FAIR_POT],
+                    stock_source[k-FAIR_POT][j].x,stock_source[k-FAIR_POT][j].y);
+            first=false;
+        }
+    }
+    const int tables[]={BANQUET,SIDE_TABLE};
+    for (int k=0;k<2;k++) {
+        const ModelData *m=models+tables[k];
+        for (unsigned j=0;j<m->count;j++) {
+            nshvc_instance p=m->placed[j];
+            fprintf(stderr,"%s[\"banquet\",%d,%d]",first?"":",",(int)p.x,(int)p.y);
+            first=false;
+        }
+    }
+#endif
 #endif
 }

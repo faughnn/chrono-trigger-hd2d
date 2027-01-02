@@ -159,6 +159,21 @@ bool room_plan(const RoomTiles *m, RoomPlan *p)
             if (h>1 && a[0]==388 && below[0]==404) place(p,CHAIR,i,j,1,2);
             if (h>1 && a[0]==389 && below[0]==405) place(p,STOOL,i,j,1,2);
             if (h>1 && a[0]==387 && below[0]==403) place(p,RIGHT_CHAIR,i,j,1,2);
+            /* The same chest can be printed on one plane or both. Its
+               opening script advances the front tile from 510 to 511. */
+            if (m->tile_set==2 && (a[0]==510 || a[0]==511 ||
+                (!a[0] && (b[0]==510 || b[0]==511)))) place(p,CHEST,i,j,1,1);
+            if (m->tile_set==38) {
+                if ((a[0]==471 || a[0]==344) && (b[0]==161 || b[0]==163))
+                    place(p,OPEN_BASKET,i,j,1,1);
+                /* A drum may have a second course. A cable running
+                   into a counter is not by itself a complete tank. */
+                if (h>1 && (a[0]==406 || a[0]==439)) {
+                    if (below[0]==422) place(p,LAB_DRUM,i,j,1,2);
+                    else if (a[0]==406 && h>2 && below[0]==405 && m->front[j+2][i]==421)
+                        place(p,LAB_DRUM,i,j,1,3);
+                }
+            }
             if (m->tile_set==2 && (a[0]==471 || (a[0]==453 && w>1 && a[1]==471)))
                 place(p,OPEN_BASKET,i,j,1,1);
             if (m->tile_set==2 && a[0]==454 && h>=2) {
@@ -692,6 +707,52 @@ static void furnish(Placement f)
         rounded(PLANT,c,y+39,8,14,39,3);
         foliage(c,y+41,11,true);
         break;
+    case CHEST: {
+        int upper=out->map.front[y/16][x/16], lower=out->map.back[y/16][x/16];
+        bool opened=(upper ? upper : lower)==511;
+        cover(x,y,w,h,lower==510 || lower==511 ? BOARDS : BACK);
+        /* Split the live bands across the lid and the latching face.
+           Only the sides of the box borrow the adjacent wood grain. */
+        int hinge=opened ? 8 : 10;
+        timber(WALNUT,c,y+9,0,15,10,7);
+        sample(TRUNK,x,y+hinge,16,16-hinge);
+        inset(TRUNK,c,y+14.2f,0,16,7);
+        if (opened) {
+            sample(TRUNK,x,y,16,5);
+            inset(TRUNK,c,y+4,7,16,6);
+            sample(TRUNK,x,y+5,16,3);
+            top(TRUNK,c,y+9,7.1f,16,10);
+        } else {
+            const float z[]={7,9.3f,10,9.3f,7};
+            sample(TRUNK,x,y,16,hinge);
+            for (int j=0;j<4;j++) {
+                float a=y+4+j*2.55f,b=a+2.55f;
+                panel(TRUNK,pt(x,a,z[j]),pt(x+16,a,z[j]),pt(x,b,z[j+1]),pt(x+16,b,z[j+1]),
+                      0,16*j,64,16*(j+1));
+                for (int side=x;side<=x+16;side+=16)
+                    plane(WALNUT,pt(side,a,z[j]),pt(side,b,z[j+1]),pt(side,a,7),pt(side,b,7));
+            }
+        }
+        break;
+    }
+    case LAB_DRUM: {
+        /* Bend the full live face around the near half of the unit.
+           The socket remains at the foot where the floor cable begins. */
+        cover(x,y,w,h,BACK);
+        float centre=y+h-7;
+        sample(TRUNK,x,y+2,16,10);
+        turn(TRUNK,c,centre,0,6,6,h-9,12);
+        top(TRUNK,c,centre,h-8,13,12);
+        sample(TRUNK,x,y+6,16,h-6);
+        for (int j=0;j<8;j++) {
+            float a=(j-4)*pi/8,b=(j-3)*pi/8;
+            float ax=c+7.7f*sinf(a),bx=c+7.7f*sinf(b);
+            float ay=centre+6.6f*cosf(a),by=centre+6.6f*cosf(b);
+            panel(TRUNK,pt(ax,ay,h-8),pt(bx,by,h-8),pt(ax,ay,0),pt(bx,by,0),
+                  32+32*sinf(a),0,32+32*sinf(b),64);
+        }
+        break;
+    }
     case OPEN_BASKET: case CANE_JAR: {
         Cut leather=print[LEATHER];
         int foot=y+h-6;

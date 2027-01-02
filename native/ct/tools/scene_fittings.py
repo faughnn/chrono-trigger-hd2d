@@ -10,10 +10,28 @@ import struct
 TILE_LABELS = Path(__file__).resolve().parents[3] / 'world/chrono/tiles.json'
 
 
+def tile_labels(singles=TILE_LABELS, families=TILE_LABELS.with_name('tile_families.json')):
+    """Expand reviewed membership only. A neighbouring ID need not be related."""
+    labels = {}
+    def register(ts, tile, row):
+        if (ts,tile) in labels or not all(row.get(k) for k in ('category','name','evidence')):
+            raise ValueError(f'Conflicting or incomplete tile label {ts}/{tile}')
+        labels[ts,tile] = row
+
+    for row in json.loads(singles.read_text()):
+        register(row['set'],row['id'],row)
+    for ts, groups in json.loads(families.read_text()).items():
+        for group in groups:
+            if 'object' in group:
+                raise ValueError('Declare standalone objects individually')
+            for tile in group['ids']:
+                register(int(ts),tile,group)
+    return labels
+
+
 def tile_objects():
     """Only explicit standalone objects qualify. Most labelled tiles are fragments."""
-    return {(r['set'], r['id']): r['object'] for r in json.loads(TILE_LABELS.read_text())
-            if r.get('object')}
+    return {key: r['object'] for key,r in tile_labels().items() if r.get('object')}
 
 
 def placements(sections, fields, block, rooms, parts):
@@ -74,7 +92,7 @@ def placements(sections, fields, block, rooms, parts):
                 if origin == 'room-plan' and (src['layout_id'], src['tileset']) != (int(row['layout']), int(row['tileset'])):
                     raise ValueError(f'Stale room survey for field {field}')
                 kind = row['candidate'].lower().replace('_', '-')
-                source = 'market-plan' if kind in ('market-stall', 'balloon-cart') else origin
+                source = 'market-plan' if kind in ('market-stall', 'balloon-cart', 'banquet') else origin
                 add(field, kind, *(int(row[k]) for k in ('x', 'y', 'width', 'height')), source)
     singles = tile_objects()
     allowed = {ts for ts, _ in singles}
@@ -92,7 +110,14 @@ def placements(sections, fields, block, rooms, parts):
                     if (ts, tile) in singles:
                         add(field, singles[ts, tile], x * 16, y * 16, 16, 16, 'tile-label')
         for x, y, *_ in struct.iter_unpack('<4B2H', block(sections, 'place_chests', field)):
-            add(field, 'chest', x * 16, y * 16, 16, 16, 'chest-table')
+            # A matching live room print and an interaction square
+            # describe one fitting. Preserve its native provenance.
+            same = next((f for f in found[field] if f['feature']=='chest'
+                         and f['x']==x*16 and f['y']==y*16 and f['origin']=='room-plan'), None)
+            if same:
+                same['origin'] = 'chest-table'
+            else:
+                add(field, 'chest', x * 16, y * 16, 16, 16, 'chest-table')
     if not all(any(item['origin'] == source for group in found.values() for item in group)
                for source in ('authored', 'room-plan', 'market-plan')):
         raise ValueError('Missing fitting survey')

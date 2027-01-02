@@ -27,6 +27,10 @@ enum Model {
     BANQUET,
     PIER,
     LOG_POST,
+    SIDE_TABLE,
+    FAIR_POT,
+    FAIR_MUG,
+    FAIR_DISH,
     UPSTAIRS,
     KITCHEN,
     COPSE,
@@ -44,6 +48,9 @@ typedef struct ModelData {
     int cloth[64];
 } ModelData;
 static ModelData models[MODELS];
+/* Map origins for the lifted prints, in draw order within each family. */
+static struct { int x,y; } stock_source[3][64];
+static unsigned stock_count;
 static nshvc_shader shader, interior;
 static nshvc_mesh_vertex *vertices;
 static unsigned used;
@@ -379,6 +386,23 @@ static void banquet(void)
                    point(-24,24,h),point(24,24,h),0,6,48,58);
 }
 
+/* Fold a serving over a horizontal rim and the curved front. Keep
+   the original transparent outline, including the offset mug handle. */
+static void vessel(int model)
+{
+    float h=model==FAIR_DISH ? 3 : model==FAIR_POT ? 9 : 7;
+    float seam=model==FAIR_DISH ? 13 : 10;
+    float front=seam*.5f;
+    for (int i=0;i<8;i++) {
+        float a=i*2-8,b=a+2;
+        float ya=front-2*a*a/64,yb=front-2*b*b/64;
+        impression(LEATHER,14,point(a,-front,h),point(b,-front,h),
+                   point(a,ya,h),point(b,yb,h),2*i,0,2,seam);
+        impression(LEATHER,10+.42f*i,point(a,ya,h),point(b,yb,h),
+                   point(a*.88f,ya-1,0),point(b*.88f,yb-1,0),2*i,seam,2,16-seam);
+    }
+}
+
 static void build_model(int model)
 {
     used = 0;
@@ -433,6 +457,14 @@ static void build_model(int model)
                    point(-25,2,26),point(5,2,26),0,32,32,32);
         impression(PETAL,13,point(-12,-7,91),point(18,-7,91),
                    point(-12,-3,60),point(18,-3,60),16,0,32,32);
+        break;
+    case FAIR_POT: case FAIR_DISH: case FAIR_MUG:
+        vessel(model);
+        break;
+    case SIDE_TABLE:
+        legs(0,0,31,60,10);
+        impression(PAPER,13,point(-16,-32,10.1f),point(16,-32,10.1f),
+                   point(-16,32,10.1f),point(16,32,10.1f),0,0,32,64);
         break;
     case BANQUET:
         banquet();
@@ -749,31 +781,101 @@ static void basin(const Village *v)
     }
 }
 
-/* A full three by three backing with a matching row of feet.
-   The two neighbouring tables have different live arrangements. */
-static void dining(const Village *v)
+/* A missing rail, a clipped table or an empty foreground keeps the
+   original printed setting. Position a raised item on its own support. */
+static void serving(const Village *v,int x,int y,int shelf,int row,int rows,float centre,float z)
+{
+    if (!v->stock || x<v->x-16 || x>=v->x+v->width || y<v->y-16 || y>=v->y+v->height) return;
+    unsigned tile=v->tile(x/16,y/16);
+    if (rows) {
+        if (!v->lower) return;
+        unsigned back=v->lower(x/16,y/16);
+        if (!((back>=454 && back<=457) || (back>=470 && back<=473))) return;
+    }
+    int kind;
+    if (tile==401) kind=FAIR_POT;
+    else if (tile==384 || tile==400 || tile==110 || tile==126) kind=FAIR_MUG;
+    else if (tile==79 || tile==95 || tile==127 || tile==391) kind=FAIR_DISH;
+    else return;
+    ModelData *m=models+kind;
+    if (m->count>=64) return;
+    int address=v->stock(x,y,stock_count,shelf,row,rows);
+    if (address<0) return;
+    stock_count++;
+    unsigned n=m->count++;
+    stock_source[kind-FAIR_POT][n].x=x;
+    stock_source[kind-FAIR_POT][n].y=y;
+    m->placed[n]=(nshvc_instance){x+8,centre,z,rows==32 ? .76f : 1};
+    m->cloth[n]=address;
+    if (shelf<0) {
+        reveal(v,x,y,16,16);
+        shade_floor(v,x+7,y+13,8,4,162);
+    }
+}
+
+static bool loose_print(const Village *v,int i,int j)
+{
+    if (!v->lower || !v->tile || (unsigned)i>=64 || (unsigned)j>=64) return false;
+    unsigned tile=v->tile(i,j);
+    if (tile!=401 && tile!=384 && tile!=400) return false;
+    unsigned b=v->lower(i,j);
+    /* Reject a counter or a damaged display. Only paving, a stair
+       tread and the nine ground mat tiles accept loose goods. */
+    return b==256 || b==257 || b==272 || b==273 || b==346 ||
+           (b>=467 && b<=469) || (b>=483 && b<=485) || (b>=499 && b<=501);
+}
+
+/* A perimeter crown reaches 31 dots sideways and projects towards
+   the rear. Keep the whole 16-dot print clear of that silhouette.
+   Read the map, independent of clipping or available print slots. */
+static void border_tree(const Village *v,int kind,int side,int x,int y,float scale)
+{
+    int radius=(int)ceilf(31*scale);
+    int left=(x-radius)/16, right=(x+radius)/16;
+    /* Only the trunk reaches the foot. Keep trees behind the item
+       in place so the outer edge of the map stays covered. */
+    int top=(y-(int)ceilf(76*scale))/16, bottom=(y+8)/16;
+    for (int j=top;j<=bottom;j++) for (int i=left;i<=right;i++) {
+        if (!loose_print(v,i,j)) continue;
+        int edge=i*16+8+side*(radius+8);
+        if (side*(edge-x)>0) x=edge;
+    }
+    put(v,kind,x,y,scale);
+}
+
+static void loose_goods(const Village *v)
+{
+    if (!v->back || !v->lower || !v->tile || !v->stock) return;
+    for (int j=0;j<64;j++) for (int i=0;i<64;i++) {
+        if (!loose_print(v,i,j)) continue;
+        int y=j*16+11;
+        serving(v,i*16,j*16,-1,0,0,y,v->floor_z(y)+.2f);
+    }
+}
+
+/* Only the broad tables have a print extending above the first row. */
+static void dining(const Village *v,unsigned slot)
 {
     if (!v->lower || !v->tile || !v->layers) return;
-    unsigned slot=0;
-    for (int j=1;j<61;j++) for (int i=0;i<62;i++) {
-        if (v->lower(i,j)!=320) continue;
-        bool whole=true;
-        for (int u=0;u<3;u++) {
-            for (int k=0;k<3;k++)
-                if (v->lower(i+u,j+k)!=320u+16*k+u) whole=false;
-            if (v->tile(i+u,j+3)!=368u+u) whole=false;
-        }
-        if (!whole) continue;
-        int x=i*16,y=j*16;
-        int print=v->layers(x,y-16,slot,48,64,true);
+    for (int j=1;j<61;j++) for (int i=0;i<63;i++) {
+        int width=banquet_width(v->tile,v->lower,i,j);
+        if (!width) continue;
+        int x=i*16,y=j*16,half=width*8,depth=(6-width)*8;
+        int print=v->layers(x,width==3 ? y-16 : y,slot,2*half,64,true);
         if (print<0) continue;
-        slot+=6;
-        ModelData *table=models+BANQUET;
+        slot+=width*2;
+        int kind=width==3 ? BANQUET : SIDE_TABLE;
+        ModelData *table=models+kind;
         unsigned before=table->count;
-        put(v,BANQUET,x+24,y+37,1);
+        put(v,kind,x+half,y+depth+13,1);
         if (table->count==before) continue;
         table->cloth[before]=print;
-        patch(v,x+24,y+24,24,40,PAVING);
+        int trim=width==3 ? 0 : 8;
+        patch(v,x+half,y+depth+trim,half,depth+16-trim,PAVING);
+        if (width==3) {
+            for (int a=0;a<48;a+=16) for (int b=0;b<48;b+=16)
+                serving(v,x+a,y+b,print+a,16+b,0,y+21+b,table->placed[before].z+10.2f);
+        }
     }
 }
 
@@ -811,6 +913,7 @@ static void market(const Village *v)
     unsigned n = roofs(v, sites, sizeof sites / sizeof *sites);
     Site stalls[64];
     int fabric[64];
+    StallPrint display[64];
     unsigned count = 0;
     for (unsigned i = 0; i < n; i++) {
         Site s = sites[i];
@@ -830,6 +933,7 @@ static void market(const Village *v)
                 fabric[count]=v->cloth ? v->cloth(x-16,y,count,print.goods,print.rows) : -1;
                 if (fabric[count]<0) continue;
                 patch(v,x,y+height/2,16,height/2,PAVING);
+                display[count]=print;
                 stalls[count++] = (Site){type,x,y+height-13};
                 i++;
             }
@@ -840,18 +944,29 @@ static void market(const Village *v)
         put(v, s.type, s.x, s.y, s.type == MARQUEE ? 1.55f : 1);
     }
     if (v->scene==SOUTH) benches(v,carts(v,palisade(v,count)));
-    if (v->scene==NORTH) belfry(v,count);
+    if (v->scene==NORTH) {
+        belfry(v,count);
+        dining(v,count+8);
+    }
     for (unsigned i = 0; i < count; i++) {
         Site s = stalls[i];
         ModelData *m = models+s.type;
         unsigned before = m->count;
         put(v,s.type,s.x,s.y,1);
-        if (m->count > before) m->cloth[before] = fabric[i];
+        if (m->count==before) continue;
+        m->cloth[before]=fabric[i];
+        StallPrint p=display[i];
+        for (int a=0;a<32;a+=16) for (int b=0;b<p.rows;b+=16) {
+            float centre=s.y+7+17*((b+8.f)/p.rows-.5f);
+            serving(v,s.x-16+a,s.y+13-p.height+p.goods+b,fabric[i]+a,b,p.rows,
+                    centre,m->placed[before].z+11.7f);
+        }
     }
 }
 
 void village_place(const Village *v)
 {
+    stock_count=0;
     for (int i = 0; i < MODELS; i++) models[i].count = 0;
     switch (v->scene) {
     case BEDROOM:
@@ -868,10 +983,11 @@ void village_place(const Village *v)
         patch(v, 646, 745, 221, 41, GRASS);
         patch(v, 384, 755, 35, 41, PAVING);
         market(v);
+        loose_goods(v);
         basin(v);
         for (int s = -1; s <= 1; s += 2) {
             for (int j = 0; j < 7; j++)
-                put(v, j % 2 ? LINDEN : OAK, 384 + s * (363 - (j > 4 ? 34 : 0)), 386 + 48 * j, 1.14f);
+                border_tree(v, j % 2 ? LINDEN : OAK, s, 384 + s * (363 - (j > 4 ? 34 : 0)), 386 + 48 * j, 1.14f);
         }
         grove(v, 52, 757, 323, 37);
         grove(v, 450, 753, 752, 37);
@@ -890,8 +1006,10 @@ void village_place(const Village *v)
         patch(v, 392, -24, 24, 25, PAVING);
         grove(v, 450, 40, 730, 33);
         market(v);
+        loose_goods(v);
         for (int s = -1; s <= 1; s += 2) {
-            for (int j = 0; j < 6; j++) put(v, j % 2 ? OAK : LINDEN, 384 + s * 360, 79 + 37 * j, 1);
+            for (int j = 0; j < 6; j++)
+                border_tree(v, j % 2 ? OAK : LINDEN, s, 384 + s * 360, 79 + 37 * j, 1);
         }
         break;
     case EAST:
@@ -904,7 +1022,7 @@ void village_place(const Village *v)
                 put(v, sites[i].type, sites[i].x, sites[i].y, 1);
             }
         } else {
-            dining(v);
+            dining(v,0);
         }
         for (int j = 0; j < 6; j++) {
             put(v, LINDEN, 10, j * 39, 1);
@@ -933,7 +1051,7 @@ void village_draw(nshvc_draw_list list, const nshvc_view *view, nshvc_material m
         const ModelData *m = models + i;
         material.shader = (i == UPSTAIRS || i == KITCHEN) ? interior : shader;
         if ((i >= SWEETS && i <= SIDE_STALL) || i==LOG_POST || i==BANQUET || i==BELL_ARCH ||
-            i==BENCH || i==BALLOON_CART) {
+            i==BENCH || i==BALLOON_CART || (i>=SIDE_TABLE && i<=FAIR_DISH)) {
             /* These models have no animated material. The time
                slot holds the address of this instance's live print. */
             nshvc_material stall = material;

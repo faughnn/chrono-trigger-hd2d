@@ -71,7 +71,16 @@ vec4 shade(vec2 uv) {
     }
     if (k==16) p.x+=.79*sin(t*3.4+p.y*.76);
     vec3 c;
-    if (t<0. && ((scene==7. && (k==8 || k==17)) || (scene==5. && (k==17 || k==18)) ||
+    if (t<0. && (k==15 || k==20)) {
+        // Separate live serving prints and the narrow table backing.
+        int row=int(nshvc_input(7)), origin=int(-t-1.);
+        ivec2 at=clamp(ivec2(p),ivec2(0),k==15 ? ivec2(15) : ivec2(31,63));
+        ivec2 location=k==15 ? ivec2(origin,row+129)+at :
+            ivec2(origin+64+at.x+32*(at.y/32),row+65+at.y%32);
+        vec4 paint=nshvc_image(location);
+        if (paint.a==0.) return vec4(0.);
+        c=paint.rgb;
+    } else if (t<0. && ((scene==7. && (k==8 || k==17)) || (scene==5. && (k==17 || k==18)) ||
                  (scene==439. && k==18))) {
         // Source strips for benches, bell, two-layer tables and cart.
         // Match the native alpha holes, including the arch opening.

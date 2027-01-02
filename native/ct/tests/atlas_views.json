@@ -257,6 +257,11 @@
       "scene": "M013",
       "title": "Truce manor, lower"
     },
+    "6870": {
+      "field": 13,
+      "scene": "M013",
+      "title": "Dining room and chest"
+    },
     "7210": {
       "field": 14,
       "scene": "M014",
@@ -349,6 +354,11 @@
       "field": 55,
       "scene": "M055",
       "title": "Porre Inn"
+    },
+    "7610": {
+      "field": 55,
+      "scene": "M055",
+      "title": "Porre Inn, eastern beds"
     }
   },
   "porre-market": {
@@ -416,6 +426,16 @@
     }
   },
   "gato": {
+    "12200": {
+      "field": 439,
+      "scene": "M439",
+      "title": "Western stands and tables"
+    },
+    "12400": {
+      "field": 439,
+      "scene": "M439",
+      "title": "Awnings beside the arena path"
+    },
     "12780": {
       "field": 6,
       "scene": "M006",
@@ -423,10 +443,29 @@
     }
   },
   "dance": {
+    "12016": {
+      "field": 439,
+      "scene": "M439",
+      "title": "Eastern vendors on the dance route"
+    },
     "12400": {
       "field": 7,
       "scene": "M007",
       "title": "Dance square"
+    }
+  },
+  "porre-study": {
+    "7920": {
+      "field": 50,
+      "scene": "M050",
+      "title": "Porre manor, east wing"
+    }
+  },
+  "west-stalls": {
+    "6960": {
+      "field": 5,
+      "scene": "M005",
+      "title": "Western vendors and paving"
     }
   }
 }

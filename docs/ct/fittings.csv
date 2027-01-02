@@ -11,6 +11,12 @@ arch-door,ct-fit-arch-door,b5432ac5bd39,M012,582238b4defc,L60-928-160-32x48,M012
 balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M005,Fair entrance and fountain,ct-fair.5,77,0,0,656,480,48,96,market-plan,1,M005 M080 M252
 balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,656,480,48,96,market-plan,1,M005 M080 M252
 balloon-cart,ct-fit-balloon-cart,aeddc35348cc,M005 M080 M252,fc7787a8a336,L77-656-480-48x96,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,656,480,48,96,market-plan,1,M005 M080 M252
+banquet,ct-fit-banquet,,,d5d24a434a39,L78-688-208-32x80,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,688,208,32,80,market-plan,1,M081 M270 M398 M439
+banquet,ct-fit-banquet,,,d5d24a434a39,L78-688-208-32x80,M270,"Leene's Square (ending, Dino Age)",ct-map270,78,0,0,688,208,32,80,market-plan,1,M081 M270 M398 M439
+banquet,ct-fit-banquet,,,d5d24a434a39,L78-688-208-32x80,M398,"Leene Square (ending, What the Prophet Seeks)",ct-map398,78,0,0,688,208,32,80,market-plan,1,M081 M270 M398 M439
+banquet,ct-fit-banquet,,,d5d24a434a39,L78-688-208-32x80,M439,Leene Square and bell,ct-fair.439,78,0,0,688,208,32,80,market-plan,1,M081 M270 M398 M439
+banquet,ct-fit-banquet,0fffbf7a1907,M007,1f130ba40ed5,L80-64-144-48x64,M007,Dance square,ct-fair.7,80,0,0,64,144,48,64,market-plan,1,M007
+banquet,ct-fit-banquet,5f2abad318f8,M007,8bd75c74f187,L80-144-144-48x64,M007,Dance square,ct-fair.7,80,0,0,144,144,48,64,market-plan,1,M007
 bed,ct-fit-bed,cc4225b27b74,M122,75ab1bc6ad54,L67-664-656-32x64,M122,"Queen’s chamber, Marle’s room",ct-map122,67,4,5,664,656,32,64,authored,1,M122
 bowl,ct-fit-bowl,e4628adfec15,M001 M012 M015 M016 M024 M035 M036 M039 M050 M052 M053 M054 M058 M062 M399,088c97261d47,L60-512-384-16x16,M015,Truce east home,ct-home.15,60,2,2,512,384,16,16,room-plan,1,M015 M052
 bowl,ct-fit-bowl,e4628adfec15,M001 M012 M015 M016 M024 M035 M036 M039 M050 M052 M053 M054 M058 M062 M399,088c97261d47,L60-512-384-16x16,M052,Porre residence,ct-home.52,60,2,2,512,384,16,16,room-plan,1,M015 M052
@@ -69,6 +75,7 @@ chair,ct-fit-chair,33dfa1d44c5b,M001 M003 M015 M018 M024 M036 M052 M055 M338 M39
 chair,ct-fit-chair,33dfa1d44c5b,M001 M003 M015 M018 M024 M036 M052 M055 M338 M399,d42c70d750bf,L60-64-880-16x32,M018,Truce ticket office,ct-truce.18,60,2,2,64,880,16,32,room-plan,1,M018
 chair,ct-fit-chair,33dfa1d44c5b,M001 M003 M015 M018 M024 M036 M052 M055 M338 M399,de1be6f3d935,L61-128-864-16x32,M055,Porre Inn,ct-porre.55,61,2,2,128,864,16,32,room-plan,1,M055
 chest,ct-fit-chest,,,55a9ab12b4f4,L60-784-288-16x16,M012,Truce Inn,ct-truce.12,60,2,2,784,288,16,16,chest-table,1,M012
+chest,ct-fit-chest,,,a7b650217065,L60-368-608-16x16,M017,Truce market,ct-truce.17,60,2,2,368,608,16,16,room-plan,1,M017
 chest,ct-fit-chest,066889b4eb8f,M022 M023 M026 M121 M122 M123 M440 M468 M480 M486 M487 M488 M489,1ff19bea1a14,L68-208-448-16x16,M468,"Guardia Castle, east stair tower",ct-map468,68,4,5,208,448,16,16,chest-table,1,M468 M480 M486 M487 M488 M489
 chest,ct-fit-chest,066889b4eb8f,M022 M023 M026 M121 M122 M123 M440 M468 M480 M486 M487 M488 M489,1ff19bea1a14,L68-208-448-16x16,M480,Guardia King's Tower (Middle Ages),ct-map480,68,4,5,208,448,16,16,chest-table,1,M468 M480 M486 M487 M488 M489
 chest,ct-fit-chest,066889b4eb8f,M022 M023 M026 M121 M122 M123 M440 M468 M480 M486 M487 M488 M489,1ff19bea1a14,L68-208-448-16x16,M486,Guardia King's Tower (Present),ct-map486,68,4,52,208,448,16,16,chest-table,1,M468 M480 M486 M487 M488 M489
@@ -104,9 +111,13 @@ chest,ct-fit-chest,335eb9a54aa4,M245 M246 M260 M495,84a2d52ff67e,L130-944-272-16
 chest,ct-fit-chest,335eb9a54aa4,M245 M246 M260 M495,84a2d52ff67e,L130-400-48-16x16,M495,Death Peak Guardian Spawn,ct-map495,130,8,20,400,48,16,16,chest-table,4,M245 M246 M495
 chest,ct-fit-chest,335eb9a54aa4,M245 M246 M260 M495,84a2d52ff67e,L130-112-592-16x16,M495,Death Peak Guardian Spawn,ct-map495,130,8,20,112,592,16,16,chest-table,4,M245 M246 M495
 chest,ct-fit-chest,335eb9a54aa4,M245 M246 M260 M495,84a2d52ff67e,L130-16-688-16x16,M495,Death Peak Guardian Spawn,ct-map495,130,8,20,16,688,16,16,chest-table,4,M245 M246 M495
-chest,ct-fit-chest,3f86314e6f87,M013 M014 M051,0c8d3e37fb84,L61-720-704-16x16,M051,"Porre manor, upper",ct-porre.51,61,2,2,720,704,16,16,chest-table,1,M051
-chest,ct-fit-chest,3f86314e6f87,M013 M014 M051,c7c7a7e3adf8,L60-176-368-16x16,M013,"Truce manor, lower",ct-truce.13,60,2,2,176,368,16,16,chest-table,2,M013 M014
-chest,ct-fit-chest,3f86314e6f87,M013 M014 M051,c7c7a7e3adf8,L60-656-128-16x16,M014,"Truce manor, upper",ct-truce.14,60,2,2,656,128,16,16,chest-table,2,M013 M014
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,0c8d3e37fb84,L61-720-704-16x16,M051,"Porre manor, upper",ct-porre.51,61,2,2,720,704,16,16,chest-table,1,M051
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,1c0d974d90d6,L60-336-608-16x16,M017,Truce market,ct-truce.17,60,2,2,336,608,16,16,room-plan,2,M017
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,1c0d974d90d6,L60-352-608-16x16,M017,Truce market,ct-truce.17,60,2,2,352,608,16,16,room-plan,2,M017
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,2a61653ab9fd,L60-624-608-16x16,M039,Medina Market,ct-map039,60,2,2,624,608,16,16,room-plan,1,M039 M054
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,2a61653ab9fd,L60-624-608-16x16,M054,Porre market,ct-porre.54,60,2,2,624,608,16,16,room-plan,1,M039 M054
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,c7c7a7e3adf8,L60-176-368-16x16,M013,"Truce manor, lower",ct-truce.13,60,2,2,176,368,16,16,chest-table,2,M013 M014
+chest,ct-fit-chest,3f86314e6f87,M013 M014 M017 M039 M051 M054,c7c7a7e3adf8,L60-656-128-16x16,M014,"Truce manor, upper",ct-truce.14,60,2,2,656,128,16,16,chest-table,2,M013 M014
 chest,ct-fit-chest,4a9bf7013364,M392 M393 M394 M395,,L186-896-48-16x16,M392,Mt. Woe Western Face,ct-map392,186,22,32,896,48,16,16,chest-table,,
 chest,ct-fit-chest,4a9bf7013364,M392 M393 M394 M395,,L186-880-144-16x16,M392,Mt. Woe Western Face,ct-map392,186,22,32,880,144,16,16,chest-table,,
 chest,ct-fit-chest,4a9bf7013364,M392 M393 M394 M395,,L186-304-208-16x16,M392,Mt. Woe Western Face,ct-map392,186,22,32,304,208,16,16,chest-table,,
@@ -190,6 +201,7 @@ chest,ct-fit-chest,8d2a0482e274,M229 M230 M231 M233 M234 M235 M236 M256 M257 M25
 chest,ct-fit-chest,8d2a0482e274,M229 M230 M231 M233 M234 M235 M236 M256 M257 M258 M259 M268 M437,a6d8387670d7,L134-32-656-16x16,M268,Geno Dome Mainframe (Atropos),ct-map268,134,9,72,32,656,16,16,chest-table,4,M268
 chest,ct-fit-chest,8d2a0482e274,M229 M230 M231 M233 M234 M235 M236 M256 M257 M258 M259 M268 M437,a6d8387670d7,L134-720-704-16x16,M268,Geno Dome Mainframe (Atropos),ct-map268,134,9,72,720,704,16,16,chest-table,4,M268
 chest,ct-fit-chest,8d2a0482e274,M229 M230 M231 M233 M234 M235 M236 M256 M257 M258 M259 M268 M437,fda8af0f96a6,L133-976-352-16x16,M258,Geno Dome Robot Hub (north),ct-map258,133,9,72,976,352,16,16,chest-table,1,M258
+chest,ct-fit-chest,9509d9112c0b,M024,9b7ec3f3f16c,L70-240-448-16x16,M024,Guardia Kitchen (Present),ct-map024,70,2,2,240,448,16,16,room-plan,1,M024
 chest,ct-fit-chest,9998f24cb9bc,M171,b35d7ed2c6e6,L91-528-448-16x16,M171,Castle Magus Hall of Deceit,ct-map171,91,35,46,528,448,16,16,chest-table,1,M171
 chest,ct-fit-chest,aaed49c42e87,M209 M211 M215 M220 M344,0d1a5db9d54c,L120-912-80-16x16,M209,Bangor Dome Sealed Room,ct-map209,120,6,9,912,80,16,16,chest-table,5,M209 M211 M220 M344
 chest,ct-fit-chest,aaed49c42e87,M209 M211 M215 M220 M344,0d1a5db9d54c,L120-112-336-16x16,M211,Trann Dome Sealed Room,ct-map211,120,6,9,112,336,16,16,chest-table,5,M209 M211 M220 M344
@@ -370,6 +382,12 @@ dining-table,ct-fit-dining-table,c9d1cea91274,M024,4cb339abc9f9,L70-192-192-80x6
 dining-table,ct-fit-dining-table,cab596446e78,M015 M052,a8ec70c2c966,L60-528-416-48x64,M015,Truce east home,ct-home.15,60,2,2,528,416,48,64,room-plan,1,M015 M052
 dining-table,ct-fit-dining-table,cab596446e78,M015 M052,a8ec70c2c966,L60-528-416-48x64,M052,Porre residence,ct-home.52,60,2,2,528,416,48,64,room-plan,1,M015 M052
 dining-table,ct-fit-dining-table,f381aabcf554,M016,c794cb8f1e9f,L60-64-608-48x64,M016,Truce west home,ct-home.16,60,2,2,64,608,48,64,room-plan,1,M016
+dish,ct-fit-dish,4bd207577f6b,M007,79a3eae877bf,L80-96-144-16x16,M007,Dance square,ct-fair.7,80,0,0,96,144,16,16,tile-label,1,M007
+dish,ct-fit-dish,73e1051c8686,M007,620b3948fe70,L80-160-160-16x16,M007,Dance square,ct-fair.7,80,0,0,160,160,16,16,tile-label,1,M007
+dish,ct-fit-dish,73e1051c8686,M007,68b54b1f512b,L80-80-176-16x16,M007,Dance square,ct-fair.7,80,0,0,80,176,16,16,tile-label,1,M007
+dish,ct-fit-dish,789f809196ec,M007,c80f37712049,L80-80-144-16x16,M007,Dance square,ct-fair.7,80,0,0,80,144,16,16,tile-label,1,M007
+dish,ct-fit-dish,789f809196ec,M007,d8a5b7ca2978,L80-144-160-16x16,M007,Dance square,ct-fair.7,80,0,0,144,160,16,16,tile-label,1,M007
+dish,ct-fit-dish,e1979c0af6d9,M007,18b6a36ba65d,L80-160-144-16x16,M007,Dance square,ct-fair.7,80,0,0,160,144,16,16,tile-label,1,M007
 door-mat,ct-fit-door-mat,8880c1a32508,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399,fd9b8ebd3843,L60-160-192-32x16,M001,Crono’s kitchen,ct-home.1,60,2,2,160,192,32,16,room-plan,13,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399
 door-mat,ct-fit-door-mat,8880c1a32508,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399,fd9b8ebd3843,L83-112-208-32x16,M003,Lab hall and rear room,ct-lab.3,83,2,2,112,208,32,16,room-plan,13,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399
 door-mat,ct-fit-door-mat,8880c1a32508,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399,fd9b8ebd3843,L83-48-768-32x16,M003,Lab hall and rear room,ct-lab.3,83,2,2,48,768,32,16,room-plan,13,M001 M003 M015 M016 M017 M018 M036 M039 M040 M052 M053 M054 M056 M061 M399
@@ -429,6 +447,13 @@ icebox,ct-fit-icebox,,,75f4d7459504,L60-352-848-16x32,M061,Choras Carpenter's Re
 icebox,ct-fit-icebox,,,75f4d7459504,L60-48-48-16x32,M399,"Crono's Kitchen (ending, What the Prophet Seeks)",ct-map399,60,2,2,48,48,16,32,room-plan,12,M001 M003 M013 M016 M024 M033 M036 M040 M050 M058 M061 M399
 icebox,ct-fit-icebox,,,d1502e16547a,L84-224-160-16x32,M004,Lucca’s workshop,ct-lab.4,84,38,51,224,160,16,32,room-plan,1,M004 M345
 icebox,ct-fit-icebox,,,d1502e16547a,L84-224-160-16x32,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,224,160,16,32,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,17b41e0ac24b,M004 M010 M345,b212f3c8a7d5,L84-352-80-16x48,M010,Lab west bedroom,ct-lab.10,84,38,51,352,80,16,48,room-plan,1,M010
+lab-drum,ct-fit-lab-drum,17b41e0ac24b,M004 M010 M345,b908430c6d6a,L84-96-160-16x48,M004,Lucca’s workshop,ct-lab.4,84,38,51,96,160,16,48,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,17b41e0ac24b,M004 M010 M345,b908430c6d6a,L84-96-160-16x48,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,96,160,16,48,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,89a270d776fa,M004 M345,7547ee9dddf9,L84-96-240-16x32,M004,Lucca’s workshop,ct-lab.4,84,38,51,96,240,16,32,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,89a270d776fa,M004 M345,7547ee9dddf9,L84-96-240-16x32,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,96,240,16,32,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,f5f50eff6e30,M004 M345,7abaf9533511,L84-48-160-16x32,M004,Lucca’s workshop,ct-lab.4,84,38,51,48,160,16,32,room-plan,1,M004 M345
+lab-drum,ct-fit-lab-drum,f5f50eff6e30,M004 M345,7abaf9533511,L84-48-160-16x32,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,48,160,16,32,room-plan,1,M004 M345
 lantern-wall,ct-fit-lantern-wall,,,41df10d16846,L84-432-48-16x48,M010,Lab west bedroom,ct-lab.10,84,38,51,432,48,16,48,room-plan,1,M010
 lantern-wall,ct-fit-lantern-wall,,,6a5c85e94bc1,L60-992-32-16x48,M012,Truce Inn,ct-truce.12,60,2,2,992,32,16,48,room-plan,6,M012 M014 M055 M056 M062
 lantern-wall,ct-fit-lantern-wall,,,6a5c85e94bc1,L60-992-160-16x48,M012,Truce Inn,ct-truce.12,60,2,2,992,160,16,48,room-plan,6,M012 M014 M055 M056 M062
@@ -546,6 +571,8 @@ market-stall,ct-fit-market-stall,c226f5903e50,M081 M270 M398 M439,24f730586a5b,L
 market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M005,Fair entrance and fountain,ct-fair.5,77,0,0,416,560,32,80,market-plan,1,M005 M080 M252
 market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,416,560,32,80,market-plan,1,M005 M080 M252
 market-stall,ct-fit-market-stall,c6fb9964ecdb,M005 M080 M252,048b69200374,L77-416-560-32x80,M252,"Millennial Fair (ending, Dino Age)",ct-map252,77,0,0,416,560,32,80,market-plan,1,M005 M080 M252
+mug,ct-fit-mug,8461aa2276a1,M007,f06f2fb42022,L80-176-160-16x16,M007,Dance square,ct-fair.7,80,0,0,176,160,16,16,tile-label,1,M007
+mug,ct-fit-mug,869cfad75af6,M007,227869448f55,L80-64-144-16x16,M007,Dance square,ct-fair.7,80,0,0,64,144,16,16,tile-label,1,M007
 mug,ct-fit-mug,c77ced6b3477,M005 M007 M080 M081 M252 M270 M398 M439,00c619bf78b8,L77-288-592-16x16,M005,Fair entrance and fountain,ct-fair.5,77,0,0,288,592,16,16,tile-label,2,M005 M080 M081 M252 M270 M398 M439
 mug,ct-fit-mug,c77ced6b3477,M005 M007 M080 M081 M252 M270 M398 M439,00c619bf78b8,L77-288-592-16x16,M080,"Millennial Fair (ending, Moonlight Parade)",ct-map080,77,0,82,288,592,16,16,tile-label,2,M005 M080 M081 M252 M270 M398 M439
 mug,ct-fit-mug,c77ced6b3477,M005 M007 M080 M081 M252 M270 M398 M439,00c619bf78b8,L78-560-208-16x16,M081,"Leene Square (ending, Moonlight Parade)",ct-map081,78,0,82,560,208,16,16,tile-label,2,M005 M080 M081 M252 M270 M398 M439
@@ -611,6 +638,11 @@ open-basket,ct-fit-open-basket,9a214e4d8ec8,M002 M003 M013 M024 M033 M035 M036 M
 open-basket,ct-fit-open-basket,9a214e4d8ec8,M002 M003 M013 M024 M033 M035 M036 M039 M040 M050 M051 M054 M056 M058 M062,f7aa443c4aec,L63-192-96-16x16,M036,Medina residence and Gate,ct-map036,63,2,2,192,96,16,16,room-plan,1,M036
 open-basket,ct-fit-open-basket,e60650cc7daa,M003 M024,8ed007d59dcf,L83-64-176-16x16,M003,Lab hall and rear room,ct-lab.3,83,2,2,64,176,16,16,room-plan,2,M003 M024
 open-basket,ct-fit-open-basket,e60650cc7daa,M003 M024,8ed007d59dcf,L70-176-432-16x16,M024,Guardia Kitchen (Present),ct-map024,70,2,2,176,432,16,16,room-plan,2,M003 M024
+open-basket,ct-fit-open-basket,ea7d0904a11b,M004 M010 M345,331134dd11c4,L84-384-160-16x16,M010,Lab west bedroom,ct-lab.10,84,38,51,384,160,16,16,room-plan,2,M010
+open-basket,ct-fit-open-basket,ea7d0904a11b,M004 M010 M345,331134dd11c4,L84-336-208-16x16,M010,Lab west bedroom,ct-lab.10,84,38,51,336,208,16,16,room-plan,2,M010
+open-basket,ct-fit-open-basket,ea7d0904a11b,M004 M010 M345,9de1e557bc12,L84-16-240-16x16,M004,Lucca’s workshop,ct-lab.4,84,38,51,16,240,16,16,room-plan,2,M004 M010 M345
+open-basket,ct-fit-open-basket,ea7d0904a11b,M004 M010 M345,9de1e557bc12,L84-304-192-16x16,M010,Lab west bedroom,ct-lab.10,84,38,51,304,192,16,16,room-plan,2,M004 M010 M345
+open-basket,ct-fit-open-basket,ea7d0904a11b,M004 M010 M345,9de1e557bc12,L84-16-240-16x16,M345,"Lucca's Workshop (ending, The Oath)",ct-map345,84,38,51,16,240,16,16,room-plan,2,M004 M010 M345
 organ,ct-fit-organ,065ed6d36c91,M129 M131,58f53bc5ceb6,L101-32-96-32x64,M129,"Manoria Cathedral, nave and first organ",ct-map129,101,11,14,32,96,32,64,authored,1,M129
 organ,ct-fit-organ,065ed6d36c91,M129 M131,9143a723d3a3,L102-256-272-32x64,M131,"Manoria Cathedral, stairs, spikes and second organ",ct-map131,102,11,14,256,272,32,64,authored,1,M131
 pew,ct-fit-pew,57f6be1fb862,M129,057c093433be,L101-144-296-48x24,M129,"Manoria Cathedral, nave and first organ",ct-map129,101,11,14,144,296,48,24,authored,2,M129

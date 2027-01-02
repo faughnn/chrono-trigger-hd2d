@@ -13,7 +13,10 @@ static uint32_t ground[464 * 928];
 #define DOT(x, y) ground[(y) * 928 + (x)]
 static bool left_table, right_table, used[64][FINISHES];
 static unsigned bell_models, logs, basins, benches, carts, stalls;
-static bool missing_rail, full_shelf;
+static bool missing_rail, full_shelf, no_print;
+static unsigned servings, dishes, side_tables;
+static bool check_border;
+static unsigned moved_tree, rear_tree;
 static int location;
 static unsigned front[64][64], back[64][64], roof_count;
 static int roof_x, roof_y;
@@ -147,10 +150,24 @@ void nshvc_draw_mesh(nshvc_draw_list list, nshvc_mesh model, const nshvc_view *v
         if (used[model.id][k]) {
             /* The southern cart uses a per-instance backing strip. */
             if (location==SOUTH && k==RUG) assert(material->inputs[2]<0 && used[model.id][PETAL]);
-            else assert(art[ART_DIRECTORY + 2 * k + 1]);
+            else if (material->inputs[2]<0 && (k==LEATHER || k==PAPER)) {
+                if (k==PAPER) side_tables++;
+                else {
+                    assert(count==1 && at[0].z>0);
+                    servings++;
+                    if (location==EAST) {
+                        assert(at[0].x==168 && at[0].y==181 && at[0].z>10);
+                        dishes++;
+                    }
+                }
+            } else assert(art[ART_DIRECTORY + 2 * k + 1]);
         }
     for (unsigned i = 0; i < count; i++) {
         assert(at[i].size > 0 && isfinite(at[i].z));
+        if (check_border && used[model.id][LEAVES]) {
+            if (at[i].y==482 && at[i].x>=788) moved_tree++;
+            if (at[i].y==434 && at[i].x==747) rear_tree++;
+        }
         if (at[i].x==roof_x && at[i].y==roof_y && roof_x) roof_count++;
         if (location==SOUTH && at[i].x==168 && at[i].y==528) {
             assert(material->inputs[2]==-65);
@@ -255,6 +272,8 @@ static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
     if (backing && location==SOUTH) {
         assert(x==144 && y==448 && slot==2 && w==48 && h==96);
         if (full_shelf) return -1;
+    } else if (backing && location==NORTH) {
+        assert(x==96 && y==160 && w==32 && h==64);
     } else if (backing) {
         assert(y==128 && w==48 && h==64);
         assert((x==64 && slot==0) || (x==144 && slot==6));
@@ -264,11 +283,23 @@ static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
     return 32*slot;
 }
 
+static int stock(int x,int y,unsigned slot,int shelf,int row,int rows)
+{
+    if (location==EAST) {
+        assert(x==160 && y==160 && shelf==208 && row==32 && !rows);
+    } else if (shelf<0) {
+        assert(!row && !rows);
+        if (check_border) assert(x==736 && y==448);
+        else assert(x==160 && y==432);
+    } else assert(x==96 && y==432 && !shelf && !row && rows==32);
+    return no_print ? -1 : (int)slot*16;
+}
+
 static void scene(int place, int x, int y)
 {
     location = place;
     const Village v = {place, x, y, 928, 464, 928, ground, level, market_tile, market_cloth,
-                       market_cell, field_dot, market_lower, market_layers, support};
+                       market_cell, field_dot, market_lower, market_layers, support, stock};
     memset(ground, 0, sizeof ground);
     instances = 0;
     check_art(place);
@@ -368,10 +399,46 @@ static void check_cart(void)
     memset(back,0,sizeof back);
 }
 
+static void check_settings(void)
+{
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
+    damage_table=false;
+    front[10][10]=391;
+    scene(EAST,0,0);
+    assert(dishes==1);
+    damage_table=true;
+    scene(EAST,0,0);
+    assert(dishes==1);
+    damage_table=false;
+    no_print=true;
+    scene(EAST,0,0);
+    assert(dishes==1);
+    no_print=false;
+    front[10][10]=0;
+    scene(EAST,0,0);
+    assert(dishes==1);
+    for (int j=0;j<4;j++) {
+        int row=j==0 ? 0 : j==3 ? 2 : 1;
+        back[10+j][6]=320+16*row;
+        back[10+j][7]=322+16*row;
+    }
+    front[14][6]=368;
+    front[14][7]=370;
+    scene(NORTH,0,0);
+    assert(side_tables==1);
+    back[12][7]=0;
+    scene(NORTH,0,0);
+    assert(side_tables==1);
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
+}
+
 static void check_stocks(void)
 {
     /* A second course of goods and a longer valance put the counter
        at the same height, but require different source rectangles. */
+    damage_table=true;
     missing_rail=true;
     unsigned before=stalls;
     scene(SOUTH,0,112);
@@ -381,6 +448,19 @@ static void check_stocks(void)
     front[29][6]=488; front[29][7]=489;
     scene(SOUTH,0,0);
     assert(DOT(110,430)>>16);
+    unsigned previous=servings;
+    front[27][6]=400;
+    front[27][10]=401;
+    back[27][6]=470;
+    back[27][10]=469;
+    scene(SOUTH,0,0);
+    assert(servings==previous+2);
+    back[27][6]=0;
+    back[27][10]=470;
+    scene(SOUTH,0,0);
+    assert(servings==previous+2);
+    memset(back,0,sizeof back);
+    front[27][10]=0;
     front[27][6]=42; front[27][7]=43;
     scene(SOUTH,0,0);
     assert(DOT(110,430)>>16);
@@ -393,6 +473,19 @@ static void check_stocks(void)
     assert(!(DOT(110,430)>>16));
     missing_rail=false;
     memset(front,0,sizeof front);
+    /* Clear the near crown without moving the tree behind the pot.
+       A counter backing alone cannot displace either tree. */
+    check_border=true;
+    front[28][46]=401;
+    back[28][46]=272;
+    scene(SOUTH,0,320);
+    assert(moved_tree==1 && rear_tree==1);
+    back[28][46]=471;
+    scene(SOUTH,0,320);
+    assert(moved_tree==1 && rear_tree==2);
+    check_border=false;
+    memset(front,0,sizeof front);
+    memset(back,0,sizeof back);
 }
 
 static void check_figures(void)
@@ -523,6 +616,7 @@ int main(void)
     check_roofs();
     check_figures();
     check_cart();
+    check_settings();
     check_stocks();
     assert(village_ready() && created == models && writes == models);
     /* Remeasurement reuses the meshes. Repeating an unchanged

@@ -68,8 +68,10 @@
    outside:'Outside recorded views',inside:'In a recorded view without a 3D match'};
   const patterns=w.tiles.filter(t=>t[scope]?.suggested&&!t.name).length;
   return '<details id="wGaps"><summary>What still needs work?</summary><div class="inside">'+
-   '<p>Review repeated artwork together. A pattern can explain several unnamed sites.</p>'+
-   '<div class="pillbox">'+link('Inspect '+patterns+' unnamed patterns','unknown','')+'</div>'+
+   (patterns?'<p>Review repeated artwork together. A pattern can explain several unnamed sites.</p>'+
+    '<div class="pillbox">'+link('Inspect '+patterns+' unnamed patterns','unknown','')+'</div>':
+    '<p>Every pattern flagged by the repeat scan has a label. Some are parts of scenery. Check the original views for missed objects and occlusion.</p>'+
+    '<div class="pillbox">'+link('Review repeat scan','tiles','')+'</div>')+
    Object.entries(titles).map(([k,title])=>{
     const groups=Object.entries(w.gaps[scope][k]).sort((a,b)=>b[1]-a[1]);
     if(!groups.length)return '';
@@ -85,7 +87,8 @@
    '<p>Object leads combine named fittings and unmatched positions flagged by the scan. Some may be pieces of scenery. Shared sites count once. Supports include inferred links.</p>'+
    '<p>3D targets exclude flat mats and light-only placements. A live model match needs a recorded placement in view. Rule review also needs a specific checked example. Reloads and repeated visits never earn extra credit.</p>'+
    '<p>Visual checks cover named views in Beads. Only closed location reviews meeting the rubric count as approved. Some scripted states have no tracked view yet.</p></div></details>'+
-   '<div class="pillbox">'+link('Inspect unknowns','unknown','')+link('Explore a location','map','M005')+'</div>';
+   '<div class="pillbox">'+(w.coverage[scope].identified[0]<w.coverage[scope].identified[1]?
+    link('Inspect unknowns','unknown',''):link('Browse labelled tiles','known',''))+link('Explore a location','map','M005')+'</div>';
   for(const [id,name] of [['wPre','Pre-Gate'],['wAll','All']]){
    $(id).setAttribute('aria-pressed',String(scope===name));
    $(id).onclick=()=>{scope=name;progress()};
@@ -96,7 +99,8 @@
   panel.innerHTML='<label class="hint" for="wField">Location</label><div class="row"><select id="wField">'+mapOptions(ids)+'</select></div>'+
     '<h2>'+clean(m.place||byScene.get(field).name)+'</h2><p class="kicker">'+clean(m.era||'Era unassigned')+'</p>'+
     '<div class="pillbox">'+link('Open scene','scene',field)+
-    (byScene.get(field).kind==='Field'?link('View tiles','tiles',field)+link('Unknowns','unknown',field):'')+'</div>'+
+    (byScene.get(field).kind==='Field'?link('View tiles','tiles',field)+
+     (w.coverage[field]?.identified[0]<w.coverage[field]?.identified[1]?link('Unknowns','unknown',field):''):'')+'</div>'+
     '<h3>Objects and supports</h3><p class="hint">Source pixels from the top left. Materials are proposed. Support links are inferred unless verified.</p>'+
     (m.objects.map(o=>{
       const f=fits.get(field)?.find(a=>a.site===o.site&&a.feature===o.family);
@@ -150,15 +154,16 @@
    const label=$('wFilter').value==='unmatched'?countOf(a.count-a.hit,'lead'):t.name||countOf(a.count,'site');
    return '<button data-tile="'+i+'"><img alt="" src="'+t.img+'"><code>'+t.set.slice(1)+' / '+t.id+'</code><small>'+clean(label)+'</small></button>';
   }).join(''));
-  $('wCount').textContent=shown+' of '+hits.length+' patterns';$('wMore').hidden=shown>=hits.length;
+  $('wCount').textContent=hits.length?shown+' of '+hits.length+' patterns':'No patterns match these filters.';
+  $('wMore').hidden=shown>=hits.length;
  }
- function tiles(unknown){
+ function tiles(filter){
   panel.innerHTML='<h2>Foreground tiles</h2><p class="hint">Set / tile ID · Select a tile to see the evidence. Site counts refer to the selected scope.</p>'+
     '<div class="row"><select aria-label="Tile scope" id="wScope"><option value="Pre-Gate">Before the First Time Jump</option><option value="All">Full Game</option></select>'+
     '<select aria-label="Classification" id="wFilter"><option value="">All patterns</option><option value="suggested">Repeat scan</option><option value="unmatched">Unnamed leads</option><option value="unknown">All unlabelled</option><option value="known">Labelled</option><option value="single">Single site</option><option value="joined">Joined pieces</option></select>'+
     '<select aria-label="Map" id="wArea"></select><input id="wQuery" type="search" aria-label="Tile search" placeholder="Tile ID, pot, M005"></div>'+
     '<p class="hint" id="wCount" aria-live="polite"></p><div id="wList" class="wTiles"></div><button id="wMore">Show more</button>';
-  $('wScope').value=scope;$('wFilter').value=unknown?'unmatched':field?'':'suggested';
+  $('wScope').value=scope;$('wFilter').value=filter||(field?'':'suggested');
   const refresh=()=>{
    $('wArea').innerHTML='<option value="">All maps in scope</option>'+mapOptions(ids.filter(k=>byScene.get(k).kind==='Field'&&(scope==='All'||active(k))));
    $('wArea').value=field;results()
@@ -168,12 +173,13 @@
   $('wMore').onclick=more;refresh();
  }
  function open(next,key){
-  view=next==='unknown'?'tiles':next;
+  const filter={unknown:'unmatched',known:'known'}[next];
+  view=filter?'tiles':next;
   field=key;if(key)scope=active(key)?'Pre-Gate':'All';
   $('browse').hidden=true;panel.hidden=false;
   for(const id of tabs)$(id).setAttribute('aria-pressed','false');
   for(const id in buttons)$('w'+id).setAttribute('aria-pressed',String(view===id));
-  if(view==='progress')progress();else if(view==='map')map();else tiles(next==='unknown');
+  if(view==='progress')progress();else if(view==='map')map();else tiles(filter);
   scrollTo(0,0);
  }
  function follow(e){

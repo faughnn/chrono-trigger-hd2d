@@ -33,7 +33,8 @@ static const char *const names[KINDS]={
     NAME(COUNTER), NAME(ICEBOX), NAME(DRAWER), NAME(PLANT_POT), NAME(BOWL), NAME(WRITING_DESK), NAME(SHELF),
     NAME(WINDOW_PANE), NAME(LANTERN_WALL), NAME(STAIRS_UP), NAME(STAIRS_DOWN), NAME(RAILING), NAME(DOOR_MAT),
     NAME(CLOCK_PANEL), NAME(ARCH_DOOR), NAME(SHOP_COUNTER), NAME(GALLERY_STAIRS), NAME(COUNTER_RETURN),
-    NAME(RIGHT_CHAIR), NAME(CANE_JAR), NAME(OPEN_BASKET), NAME(SHORT_LANDING), NAME(LOW_SHELF)
+    NAME(RIGHT_CHAIR), NAME(CANE_JAR), NAME(OPEN_BASKET), NAME(SHORT_LANDING), NAME(LOW_SHELF),
+    NAME(CHEST), NAME(LAB_DRUM)
 };
 #undef NAME
 
@@ -58,6 +59,9 @@ static void market(int id,const PlaceRecord *r,const PlaceLayout *layout,ScrollL
             layout_tiles[layout->tiles[l]+j*layout->sizes[l].columns+i];
     for (int j=limits.top;j<=limits.bottom;j++) for (int i=limits.left;i<=limits.right;i++) {
         StallPrint print;
+        int width=banquet_width(front,back,i,j);
+        if (width)
+            printf("%d,%d,0,banquet,%d,%d,%d,%d\n",id,r->layout,i*16,j*16,width*16,(7-width)*16);
         if (balloon_cart(front,back,i,j))
             printf("%d,%d,0,balloon-cart,%d,%d,48,96\n",id,r->layout,i*16,j*16);
         if (stall_print(front,i,j,&print)) {

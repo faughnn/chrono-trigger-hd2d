@@ -2,7 +2,7 @@
 
 This directory contains a local, rebuildable SQLite index for the [Conversion Atlas](../docs/ct/scene-catalog.md). The [schema](schema.sql), [pattern scanner](discovery.py), [coverage calculations](metrics.py) and [viewer export](export.py) live alongside the [Chrono Trigger adapter](chrono/source.py). The adapter reads the existing converter output. Game-specific object and replay rules live in [chrono/rules.py](chrono/rules.py).
 
-Beads owns the review checklist. Write deliberate classifications in [tiles.json](chrono/tiles.json) and family, location and review declarations in [catalog.json](chrono/catalog.json). Both files use JSON so a fresh clone can read the declarations with Python's standard library. The database is disposable. Editing it directly loses changes on the next build. The game loop never opens SQLite.
+Beads owns the review checklist. Write individual classifications in [tiles.json](chrono/tiles.json), groups of reviewed pieces in [tile_families.json](chrono/tile_families.json) and family, location and review declarations in [catalog.json](chrono/catalog.json). Each group enumerates exact IDs in one tileset and records its visual evidence. Duplicate membership, missing evidence and groups declaring standalone objects fail the build. Only an individual entry can nominate a single tile as an object. The database is disposable. Editing it directly loses changes on the next build. The game loop never opens SQLite.
 
 ## Build locally
 
@@ -43,13 +43,23 @@ Aim to resolve each candidate with evidence. Start with repeated patterns and ch
 
 The scanner runs independently for the two scopes. A partner that always touches a tile in 1000 AD might be absent later. A placement repeated on the same layout under another script is one physical site, keyed by tileset, layout, source rectangle and family. Any supporting replay in the selected scope counts for that site. Each map's own evidence stays separate. The numbers across maps therefore need not add up to the overall figure.
 
+### Reconcile a repeat scan
+
+Keep the previous database in a separate directory. After rebuilding, compare every previously flagged position, including positions now covered by a larger fitting. Both builds must use the same converted data.
+
+```sh
+python3 world/reconcile.py build/previous/world.sqlite build/atlas/world.sqlite > build/repeats.csv
+```
+
+The report deduplicates shared sites and includes an example map, label, evidence and any overlapping families. Check empty labels first. Overlap alone cannot prove that a tile is part of a model. Use `--scope All` to compare full game scans. The [opening review](../docs/ct/scene-reviews.md#opening-inventory-and-replay-evidence) shows the results for the first 41 patterns.
+
 ## Data model
 
 - **Native sources.** `planes` and `cells` store each layout layer once. `layers` assigns a tileset to each map layer. `tile_occurrences` joins them. F sets are field art, O sets are field overlays and W sets identify an overworld definition and layer. `tile_usage` distinguishes full layouts and known starting windows. A null window count means that alignment is uncertain. Ground shapes and both levels are stored in `ground_types`. Floor numbers and priority bits cannot establish a physical height.
 - **Scenes.** `scenes` covers the entire Beads catalogue. `maps` covers 496 field records and eight worlds. Views reference a parent. `travel` contains potential destinations from exits and scripts. `checkpoints` records planned moments and `captures` records each replayed view with its scroll, brightness and mode. Location and era stay empty where we lack an assignment. The flat map index can still find those records.
 - **Objects.** `object_types` gives each family a category, proposed main material, target and possible light source. `object_variants` groups shared front artwork by family and source detector. Each `instances` row retains the two-layer pattern and map. `relationships` connects it to a support on that map. Cross-map links and cycles fail validation. Uncertain links remain absent. The `objects` view joins this evidence for readers.
 - **Review.** `observations` distinguishes inferred, authored, native, recognized and verified findings. `model_evidence` records the matched updates. A room match requires the correct family and exact source rectangle after undoing scroll. The Fair probe checks actual instance origins. Authored parts require a visible cut with the same family and bounds. Other model families need equivalent probes before they earn credit. `reviews` stores the Beads scores and six checks. `coverage` stores integer fractions.
-- **Private media.** `artwork` uses one palette per foreground pattern, preferring the active review. `samples` shows labelled and suggested opening tiles in their surroundings. The static crops have no sprites, live script edits or overlay effects. Field records with no tileset and effects retaining earlier banks have no invented artwork. World weather overlays are outside this first survey.
+- **Private media.** `artwork` uses one palette per foreground pattern, preferring the active review. `samples` shows labelled and suggested opening tiles in their surroundings. For the repeat test the index retains every qualifying context even after a larger fitting covers a site. Other labelled patterns have one representative crop. The static crops have no sprites, live script edits or overlay effects. Field records with no tileset and effects retaining earlier banks have no invented artwork. World weather overlays are outside this first survey.
 
 ### Example queries
 

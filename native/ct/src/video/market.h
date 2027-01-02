@@ -1,5 +1,6 @@
 #ifndef CT_MARKET_H
 #define CT_MARKET_H
+#define CT_MARKET_SETTINGS 1
 
 #include <stdbool.h>
 
@@ -47,6 +48,25 @@ static bool stall_print(MarketTile tile,int i,int j,StallPrint *print)
         }
     }
     return false;
+}
+
+/* The long tables have a centre column. A shorter one uses the same
+   corner tiles with its end posts side by side and a second middle row. */
+static inline int banquet_width(MarketTile tile,MarketTile lower,int i,int j)
+{
+    if (i<0 || j<1 || i+1>=64 || j+3>=64 || lower(i,j)!=320) return 0;
+    int width=lower(i+1,j)==321 ? 3 : 2;
+    int height=6-width;
+    if (i+width>64 || j+height>=64) return 0;
+    for (int u=0;u<width;u++) {
+        unsigned end=u==width-1 ? 2 : u;
+        if (tile(i+u,j+height)!=368+end) return 0;
+        for (int k=0;k<height;k++) {
+            int row=!k ? 0 : k==height-1 ? 2 : 1;
+            if (lower(i+u,j+k)!=320u+16*row+end) return 0;
+        }
+    }
+    return width;
 }
 
 /* The same pots and balloon occur without a cart. Require the axle,

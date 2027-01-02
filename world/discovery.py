@@ -89,5 +89,10 @@ def scan(db, source, scope, scenes):
                     db.execute('INSERT INTO leads VALUES (?,?,?,?,?,?,?)',
                                (scope, *key, scene, f'L{layout}-{x*16}-{y*16}-16x16', x, y))
         if scope == 'Pre-Gate' and (suggested or label):
-            previews[key] = [(min(positions[p][1]), p[1], p[2]) for p in sites]
+            # A newly fitted parent can absorb a former lead. Keep all
+            # contexts for that evidence even after the lead disappears.
+            # Ordinary floor and wall art needs just one example on a phone.
+            repeat = inspect(ink, flags, len(sites), blocked, backs, len(sites))
+            examples = sites if repeat else sites[:1]
+            previews[key] = [(min(positions[p][1]), p[1], p[2]) for p in examples]
     return previews

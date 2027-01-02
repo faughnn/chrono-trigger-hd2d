@@ -63,14 +63,22 @@ def exercise(page, width):
         page.locator('#wAll').click()
         assert 'of 504 maps' in page.locator('#wSampled').inner_text()
         assert page.evaluate('document.documentElement.scrollWidth') == width
-        page.locator('#wPre').click()
         page.locator('#wGaps summary').click()
         assert page.locator('#wGaps [data-action=family]').count()
         assert page.evaluate('document.documentElement.scrollWidth') == width
         page.locator('#wGaps [data-action=unknown]').click()
         assert page.locator('#wFilter').input_value() == 'unmatched'
         assert 'lead' in page.locator('#wList small').first.inner_text()
-        page.locator('#wFilter').select_option(value='')
+        page.locator('#wprogress').click()
+        page.locator('#wPre').click()
+        page.locator('#wGaps summary').click()
+        assert not page.locator('#wPanel [data-action=unknown]').count()
+        page.locator('#wGaps [data-action=tiles]').click()
+        assert page.locator('#wFilter').input_value() == 'suggested'
+        assert page.locator('[data-tile]').count()
+        page.locator('#wprogress').click()
+        page.locator('#wPanel [data-action=known]').click()
+        assert page.locator('#wFilter').input_value() == 'known'
         page.locator('#wQuery').fill('brown pot')
         page.locator('[data-tile]').click()
         assert page.locator('#wSheet .wSamples img').count() == 12
@@ -83,7 +91,8 @@ def exercise(page, width):
         page.locator('details[open] [data-action=tiles]').click()
         assert page.locator('#wArea').input_value() == 'M439'
         page.locator('#wFilter').select_option(value='unknown')
-        assert page.locator('[data-tile]').count()
+        assert page.locator('[data-tile]').count() == 0
+        assert 'No patterns' in page.locator('#wCount').inner_text()
         page.locator('#wScope').select_option(value='All')
         assert page.locator('#wMore').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth') == width

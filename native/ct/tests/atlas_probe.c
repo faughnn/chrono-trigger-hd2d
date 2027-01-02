@@ -104,7 +104,7 @@ void atlas_log(int tick, const char *path)
         }
     }
     fprintf(stderr,"],\"market\":[");
-    if (showing && (game.arrival.place==5 || game.arrival.place==439)) atlas_market();
+    if (showing && (game.arrival.place==5 || game.arrival.place==439 || game.arrival.place==7)) atlas_market();
     fprintf(stderr,"],\"actors\":[");
     if (showing) {
         bool seen[FIELD_OBJECTS]={false},first=true;

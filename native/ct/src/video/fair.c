@@ -29,13 +29,14 @@ enum {
     ROWS = H / STEP + 1,
     ACTOR_SHEET = 256,
     AWNING = 32,
-    MARKET_ROWS = 2 * AWNING,
+    MARKET_ROWS = 2 * AWNING + 16,
     BATCH = 8,
     MASK = FIELD_MAP_CELLS * 8 - 1
 };
 
 _Static_assert(GRID_SIDE == (int)FIELD_MAP_CELLS, "Survey dimensions must match the field");
 _Static_assert(6*(ACTOR_SHEET/16)*(ACTOR_SHEET/16) <= 6*COLS*BATCH, "Actor triangle capacity");
+_Static_assert(LEATHER == 15 && PAPER == 20, "See village.shade");
 _Static_assert(TRAY == 31 && DISHES == 32, "See village.shade");
 _Static_assert(TEAL == 8 && RUG == 17 && PETAL == 18, "See village.shade");
 _Static_assert(BARK == 11 && PINK_CLOTH == 28 && SIDE_CLOTH == 30 && ART_HEIGHT == 64, "See village.shade");
@@ -266,6 +267,13 @@ static u32 dot_at(int x, int y)
     /* The camera can see past the trees at the edge of a map. Continue
        the outside strip of foliage into the unfocused margin. Never wrap
        to the other bank or the Gate tiles kept below the clearing. */
+    if (place==SOUTH || place==NORTH) {
+        /* Border trees can now leave a gap beside a loose pot. Mirror
+           the outer cell only, never the nearby goods or another map. */
+        int left=field_map.limits.left*16, right=(field_map.limits.right+1)*16;
+        if (x<left) x=left+(left-1-x)%8;
+        if (x>=right) x=right-1-(x-right)%8;
+    }
     if (outdoors) {
         if (x < room_left) x = room_left + (room_left-1-x)%24;
         if (x >= room_right) x = room_right-1 - (x-room_right)%24;
@@ -823,6 +831,46 @@ static int market_layers(int x,int y,unsigned slot,int w,int h,bool backing)
     return start;
 }
 
+/* Keep a separate 16-dot print per visible serving. Remove the flat
+   copy only after the winning pixels have been packed successfully. */
+static int market_stock(int x,int y,unsigned slot,int shelf,int row,int rows)
+{
+    if (slot>=W/16 || x<0 || y<0 || x+16>1024 || y+16>1024) return -1;
+    int start=slot*16;
+    u32 *palette=stage->ink+W*H;
+    u32 *cloth=palette+(1+ART_HEIGHT)*W;
+    bool visible=false;
+    for (int j=0;j<16;j++) for (int i=0;i<16;i++) {
+        int cell=(y+j)/8*FIELD_MAP_CELLS+(x+i)/8;
+        u32 dot=tile_dot(field_maps[0].cells+cell,x+i,y+j);
+        u32 back=tile_dot(field_maps[1].cells+cell,x+i,y+j);
+        if ((dot>>24)<(back>>24)) dot=0;
+        cloth[(2*AWNING+j)*W+start+i]=dot ? palette[(dot>>16)&127] : 0;
+        visible|=dot!=0;
+    }
+    if (!visible) return -1;
+    if (shelf>=0) {
+        if (rows) {
+            /* The counter print stretches one or two source rows to
+               32 dots. Reuse its exact sampling phase for the repair. */
+            for (int j=0;j<AWNING;j++) {
+                int v=j*rows/AWNING-row;
+                if (v<0 || v>=16) continue;
+                for (int i=0;i<16;i++) {
+                    int cell=(y+v)/8*FIELD_MAP_CELLS+(x+i)/8;
+                    u32 dot=tile_dot(field_maps[1].cells+cell,x+i,y+v);
+                    cloth[(AWNING+j)*W+shelf+i]=palette[(dot>>16)&127];
+                }
+            }
+        } else {
+            /* Dining uses a transparent strip above a solid tabletop. */
+            for (int j=row;j<row+16;j++)
+                memset(cloth+(j%AWNING)*W+shelf+(j/AWNING)*48,0,16*sizeof(u32));
+        }
+    }
+    return start;
+}
+
 static unsigned market_cell(int i,int j)
 {
     return field_maps[0].cells[j*FIELD_MAP_CELLS+i].tile;
@@ -1054,7 +1102,7 @@ static void draw(void)
     if (!indoor) build_stage();
     paint(left, W-left);
     Village village = {place, origin_x, origin_y, W, H, W, stage->ink, floor_z, market_tile,
-                       market_cloth, market_cell, market_back, market_lower, market_layers, market_support};
+                       market_cloth, market_cell, market_back, market_lower, market_layers, market_support, market_stock};
     village_place(&village);
     if (cap_height) outline(left);
     if (parts) separate_parts(left,W-left);

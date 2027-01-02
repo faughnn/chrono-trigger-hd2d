@@ -22,26 +22,27 @@
     ["1999 AD","Overworld",[503]]
   ],
   "categories": {
-    "furniture":["chair","right-chair","side-chair","stool","table","dining-table","bed","quilted-bed","drawer","low-shelf","shelf","writing-desk","pew","sofa-set","counter","shop-counter","counter-return","furniture"],
+    "furniture":["chair","right-chair","side-chair","stool","table","banquet","dining-table","bed","quilted-bed","drawer","low-shelf","shelf","writing-desk","pew","sofa-set","counter","shop-counter","counter-return","furniture"],
     "structure":["gallery-stairs","stairs-up","stairs-down","short-landing","railing","market-stall","altar","column"],
     "architecture":["arch-door","window-pane"],
     "lighting":["lantern-wall"],
     "decoration":["door-mat","clock-panel"],
-    "container":["mug","plant-pot","pot","cane-jar","open-basket","bowl","chest"],
-    "machinery":["icebox","organ"],
+    "container":["dish","mug","plant-pot","pot","cane-jar","open-basket","bowl","chest"],
+    "machinery":["lab-drum","icebox","organ"],
     "vehicle":["balloon-cart"],
     "terrain":[], "vegetation":[], "water":[], "interactive":[], "effects":[], "character":[], "unknown":[]
   },
   "materials": {
-    "wood":["chair","right-chair","side-chair","stool","table","dining-table","drawer","low-shelf","shelf","writing-desk","pew","balloon-cart","counter","shop-counter","counter-return"],
-    "ceramic":["pot","plant-pot","bowl","cane-jar"],
+    "wood":["chair","right-chair","side-chair","stool","table","banquet","dining-table","drawer","low-shelf","shelf","writing-desk","pew","balloon-cart","counter","shop-counter","counter-return"],
+    "metal":["lab-drum"],
+    "ceramic":["dish","pot","plant-pot","bowl","cane-jar"],
     "fabric":["quilted-bed","bed","door-mat","market-stall","sofa-set"],
     "stone":["altar","column"],
     "glass":["window-pane"]
   },
   "anchors": {
     "wall":["lantern-wall","window-pane","arch-door","clock-panel"],
-    "floor":["quilted-bed","chair","side-chair","right-chair","stool","dining-table","drawer","plant-pot","cane-jar","open-basket","shelf","low-shelf","shop-counter","counter","counter-return","sofa-set","door-mat","writing-desk","icebox","market-stall","balloon-cart"]
+    "floor":["banquet","quilted-bed","chair","side-chair","right-chair","stool","dining-table","drawer","plant-pot","cane-jar","open-basket","shelf","low-shelf","shop-counter","counter","counter-return","sofa-set","door-mat","writing-desk","icebox","market-stall","balloon-cart"]
   },
   "lights":{"window-pane":"daylight","lantern-wall":"lamp"},
   "surface_only":["lantern-wall","door-mat"],

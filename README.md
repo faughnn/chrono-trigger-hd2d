@@ -24,6 +24,8 @@ Our current review covers every known place reachable in **1000 AD before Crono'
 
 **Before the First Time Jump** covers the opening and optional detours. **Full Game** includes all 504 indexed maps across every era, including maps we haven't reached in play. The two charts show how much evidence we have for each task. A replay match confirms a model's placement. It still needs a visual check.
 
+Across the **31 opening maps**, the Atlas has labels for 1,132 foreground patterns and support links for all 300 identified objects. All 259 current 3D targets have a replay match. These counts cover the current inventory. New discoveries can change them, and all 31 locations still await final approval.
+
 <p align="center">
   <a href="docs/ct/conversion-progress.png"><img src="docs/ct/conversion-progress.png" width="48%" alt="Before the First Time Jump. Open the full-size chart of artwork, objects, replay evidence and reviews."></a>
   <a href="docs/ct/full-game-progress.png"><img src="docs/ct/full-game-progress.png" width="48%" alt="Full Game. Open the full-size chart of artwork, objects, replay evidence and reviews across all eras."></a>
@@ -74,7 +76,7 @@ After the Linux setup, install NumPy and ImageMagick 7 with WebP support. Genera
 python3 native/ct/tools/atlas_build.py build/linux build/atlas
 ```
 
-For a focused review, add `--pre-gate` to capture the opening and all 23 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [review notes](docs/ct/scene-reviews.md#before-the-first-time-jump) cover the blanket, balloon cart and individual stall displays.
+For a focused review, add `--pre-gate` to capture the opening and all 25 detours. Add `--previous PATH` for a three-way comparison with a prior build, or `--restore` to compare each capture with a quick reload. The [opening review](docs/ct/scene-reviews.md#opening-inventory-and-replay-evidence) explains how we separated the Fair goods, workshop machinery and residential chests from their surroundings.
 
 Open **Progress** to switch between the two charts. Expand **What still needs work?** to see which objects need another camera angle or a closer look at their geometry. In **Tiles**, search for `brown pot` and tap a crop. **World** shows what holds that pot up, including the one on the counter in Leene Square.
 

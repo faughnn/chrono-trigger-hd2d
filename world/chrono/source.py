@@ -12,7 +12,7 @@ TOOLS = HERE.parents[1] / 'native/ct/tools'
 sys.path.insert(0, str(TOOLS))
 import atlas_media as media
 import scene_catalog as catalog
-from scene_fittings import TILE_LABELS
+from scene_fittings import tile_labels
 
 
 def closed(kind):
@@ -65,7 +65,7 @@ class Source:
         self.art = {}
         self.fronts = {}
         self.names = json.loads((HERE / 'catalog.json').read_text())
-        self.labels = {('F' + str(t['set']), t['id']): t for t in json.loads(TILE_LABELS.read_text())}
+        self.labels = {(f'F{ts}', tile): spec for (ts,tile),spec in tile_labels().items()}
 
     def fields(self, db):
         s = self.data
